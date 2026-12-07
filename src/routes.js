@@ -47,6 +47,14 @@ router.get('/prices', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req,
   res.set('Cache-Control', 'no-store').json(out);
 }));
 
+// وضعیت سرویس (برای پایش): اتصال پایگاه داده و منبع قیمت
+router.get('/health', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
+  let db = 'ok';
+  try { await st().count('coin'); } catch (e) { db = 'error'; }
+  const r = await prices.getBasePrices();
+  res.set('Cache-Control', 'no-store').json({ db, storage: config.databaseUrl ? 'postgres' : 'file', priceSource: r.source, priceError: r.error || null, items: Object.keys(r.base).length });
+}));
+
 // استعلام کد سکه
 router.get('/coins/verify', rateLimiter({ windowMs: 60_000, max: 20 }), a(async (req, res) => {
   const code = normalizeCoinCode(req.query.code);
