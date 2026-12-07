@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حساب کاربری | ملک ثابت کوین</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+  <div class="notice" id="notice" hidden><div class="wrap"></div></div>
+  <main class="page">
+    <div class="wrap narrow">
+
+      <!-- ورود -->
+      <section class="panel" id="login" hidden>
+        <h2>ورود یا ثبت‌نام</h2>
+        <p class="muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
+        <form id="otp-form" novalidate>
+          <div class="field"><label for="mobile">شماره موبایل</label><input id="mobile" class="ltr num" inputmode="numeric" autocomplete="tel" placeholder="09121234567" required></div>
+          <button class="btn btn-primary" type="submit">ارسال کد تأیید</button>
+        </form>
+        <form id="code-form" hidden novalidate>
+          <div class="field"><label for="otp">کد ۵ رقمی پیامک‌شده</label><input id="otp" class="ltr num" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required></div>
+          <button class="btn btn-primary" type="submit">ورود</button>
+          <button class="btn btn-ghost" type="button" id="change-mobile">تغییر شماره</button>
+        </form>
+        <div id="login-msg"></div>
+      </section>
+
+      <!-- پروفایل -->
+      <section class="panel" id="profile" hidden>
+        <h2>مشخصات حساب</h2>
+        <div id="status-line"></div>
+        <form id="profile-form" novalidate>
+          <fieldset class="choice bare">
+            <legend class="sr">نوع حساب</legend>
+            <label><input type="radio" name="type" value="retail" checked> <b>مشتری بدون مجوز</b><small>خرید شخصی؛ نرخ مصرف‌کننده</small></label>
+            <label><input type="radio" name="type" value="licensed"> <b>همکار دارای پروانه کسب</b><small>واحد صنفی؛ نرخ همکاری پس از تأیید</small></label>
+          </fieldset>
+          <div class="grid2">
+            <div class="field"><label for="fullName">نام و نام خانوادگی</label><input id="fullName" name="fullName" autocomplete="name" required></div>
+            <div class="field"><label for="nationalCode">کد ملی</label><input id="nationalCode" name="nationalCode" class="ltr num" inputmode="numeric" maxlength="10" required></div>
+            <div class="field"><label for="city">شهر</label><input id="city" name="city"></div>
+          </div>
+          <div id="licensed-fields" hidden>
+            <div class="grid2">
+              <div class="field"><label for="shopName">نام واحد صنفی</label><input id="shopName" name="shopName"></div>
+              <div class="field"><label for="licenseNumber">شماره پروانه کسب</label><input id="licenseNumber" name="licenseNumber" class="ltr num"></div>
+              <div class="field"><label for="guild">اتحادیه</label><input id="guild" name="guild" placeholder="طلا و جواهر"></div>
+              <div class="field"><label for="economicCode">کد اقتصادی (اختیاری)</label><input id="economicCode" name="economicCode" class="ltr num"></div>
+            </div>
+            <div class="field"><label for="address">نشانی واحد صنفی</label><input id="address" name="address"></div>
+          </div>
+          <button class="btn btn-primary" type="submit">ذخیره مشخصات</button>
+          <button class="btn btn-ghost" type="button" id="logout">خروج از حساب</button>
+        </form>
+        <div id="profile-msg"></div>
+      </section>
+
+      <!-- سفارش -->
+      <section class="panel" id="order" hidden>
+        <h2>ثبت سفارش</h2>
+        <form id="order-form" novalidate>
+          <fieldset class="choice bare">
+            <legend class="sr">نوع معامله</legend>
+            <label><input type="radio" name="side" value="buy" checked> <b>می‌خواهم بخرم</b><small>به قیمت «فروش به شما»</small></label>
+            <label><input type="radio" name="side" value="sell"> <b>می‌خواهم بفروشم</b><small>به قیمت «خرید از شما»</small></label>
+          </fieldset>
+          <div class="grid2">
+            <div class="field"><label for="item">قلم</label><select id="item" name="item"></select></div>
+            <div class="field"><label for="qty" id="qty-label">تعداد</label><input id="qty" name="qty" class="ltr num" inputmode="decimal" value="1"></div>
+          </div>
+          <div class="summary-box" aria-live="polite">قیمت واحد: <span class="num" id="unit-price">—</span> تومان<br>مبلغ کل: <strong class="num" id="total">—</strong> تومان</div>
+          <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
+          <button class="btn btn-gold" type="submit">ثبت سفارش</button>
+        </form>
+        <div id="order-msg"></div>
+      </section>
+
+      <section class="panel" id="my-orders" hidden>
+        <h2>سفارش‌های من</h2>
+        <div class="table-wrap"><table class="table"><thead><tr><th>تاریخ</th><th>معامله</th><th>مقدار</th><th>مبلغ (تومان)</th><th>وضعیت</th></tr></thead><tbody id="orders-body"></tbody></table></div>
+      </section>
+    </div>
+  </main>
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/account.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+'use strict';
+(() => {
+  const { api, fmt, fmtUsd, esc, $, time, renderChrome } = MSC;
+  let items = [];
+  let group = 'coin';
+
+  const priceCell = (it, v) => (it.unit === 'usd' ? fmtUsd(v) + '<small>دلار</small>' : fmt(v));
+
+  function renderTable() {
+    const rows = items.filter((i) => i.group === group);
+    $('#price-body').innerHTML = rows.length
+      ? rows.map((it) => `<tr>
+          <th scope="row">${esc(it.title)}</th>
+          <td class="p">${priceCell(it, it.buy)}</td>
+          <td class="p sell">${priceCell(it, it.sell)}</td>
+          <td>${it.group === 'market' ? '' : `<a class="btn btn-ghost btn-sm" href="/account?item=${it.key}">سفارش</a>`}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="4" class="muted">قیمتی برای این دسته ثبت نشده است.</td></tr>';
+  }
+
+  async function loadPrices() {
+    try {
+      const r = await api('/prices');
+      items = r.items;
+      renderTable();
+      const live = r.source === 'api';
+      const label = { api: 'متصل به نرخ لحظه‌ای', stale: 'آخرین نرخ دریافت‌شده', manual: 'نرخ اعلامی مدیریت', none: 'قیمت در دسترس نیست' }[r.source];
+      $('#price-status').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${label}${r.updatedAt ? ' · ' + time(r.updatedAt) : ''}`;
+      $('#tier-label').innerHTML = r.tier === 'licensed'
+        ? '<span class="tier licensed">نرخ همکاران</span>'
+        : '<span class="tier retail">نرخ مشتریان</span>';
+      for (const el of document.querySelectorAll('[data-q]')) {
+        const it = items.find((i) => i.key === el.dataset.q);
+        el.textContent = it ? fmt(it.sell) : '—';
+      }
+      const tick = items.map((it) => `<span>${esc(it.title)}<b>${it.unit === 'usd' ? fmtUsd(it.sell) : fmt(it.sell)}</b></span>`).join('');
+      // دو بار تکرار برای حرکت پیوسته
+      $('#ticker').innerHTML = tick ? tick + tick : '<span>قیمتی در دسترس نیست</span>';
+    } catch (e) {
+      $('#price-status').innerHTML = `<span class="live-dot off"></span>${esc(e.message)}`;
+    }
+  }
+
+  document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
+    group = b.dataset.group;
+    document.querySelectorAll('.tabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
+    renderTable();
+  }));
+
+  // ---------- استعلام سکه ----------
+  const form = $('#verify-form');
+  const pack = $('#pack');
+  const stamp = $('#stamp');
+  const out = $('#verify-result');
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const code = $('#coin-code').value.trim();
+    stamp.className = 'stamp';
+    out.className = 'result';
+    if (!code) { $('#coin-code').focus(); return; }
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    pack.classList.add('checking');
+    try {
+      const r = await api('/coins/verify?code=' + encodeURIComponent(code));
+      let cls; let word;
+      if (!r.found) { cls = 'bad'; word = 'نامعتبر'; }
+      else if (r.status === 'blocked') { cls = 'bad'; word = 'مسدود'; }
+      else if (r.warning) { cls = 'warn'; word = 'اصل · دقت'; }
+      else { cls = 'ok'; word = 'اصل'; }
+      stamp.textContent = word;
+      stamp.className = 'stamp show ' + cls;
+      let html = `<strong>${esc(r.message)}</strong>`;
+      if (r.found) {
+        html += `<dl>
+          <dt>کد</dt><dd class="code">${esc(r.code)}</dd>
+          <dt>نوع</dt><dd>${esc(r.coin.typeTitle)}</dd>
+          ${r.coin.weight ? `<dt>وزن</dt><dd class="num">${fmtUsd(r.coin.weight)} گرم</dd>` : ''}
+          <dt>عیار</dt><dd class="num">${fmt(r.coin.purity)}</dd>
+          ${r.coin.year ? `<dt>سال ضرب</dt><dd class="num">${esc(new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(Number(r.coin.year)) || r.coin.year)}</dd>` : ''}
+          <dt>استعلام‌های قبلی</dt><dd class="num">${fmt(r.previousChecks)} بار${r.lastCheckAt ? ' · آخرین: ' + time(r.lastCheckAt) : ''}</dd>
+        </dl>`;
+        if (r.warning) html += `<p>${esc(r.warning)}</p>`;
+      }
+      out.innerHTML = html;
+      out.className = 'result show ' + cls;
+    } catch (e) {
+      out.textContent = e.message;
+      out.className = 'result show bad';
+    } finally {
+      btn.disabled = false;
+      setTimeout(() => pack.classList.remove('checking'), 600);
+    }
+  });
+
+  // کد از لینک QR روی بسته: /?code=XXXX#verify
+  const qcode = new URLSearchParams(location.search).get('code');
+  if (qcode) { $('#coin-code').value = qcode; form.requestSubmit(); }
+
+  renderChrome();
+  loadPrices();
+  setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
+})();

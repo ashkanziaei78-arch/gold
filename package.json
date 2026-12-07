@@ -1,0 +1,29 @@
+{
+  "name": "malek-sabet-coin",
+  "version": "1.0.0",
+  "description": "سایت خرید و فروش طلا و سکه و استعلام کد سکه - ملک ثابت کوین",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js",
+    "mock-prices": "node scripts/mock-price-source.js",
+    "seed": "node scripts/seed.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashkanziaei78-arch/gold.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ashkanziaei78-arch/gold/issues"
+  },
+  "homepage": "https://github.com/ashkanziaei78-arch/gold#readme",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "express": "^4.22.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
