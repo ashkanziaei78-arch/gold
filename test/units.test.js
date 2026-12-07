@@ -44,3 +44,25 @@ test('parse JSON in several shapes', () => {
   assert.deepEqual(prices.parseJson({ data: { emami: { price: 75000000 } } }).emami, { buy: 75000000, sell: 75000000 });
   assert.deepEqual(prices.parseJson({ gold18: 6900000 }).gold18, { buy: 6900000, sell: 6900000 });
 });
+
+test('parse maleksabet.ir getProductService response', () => {
+  const sample = { status: 'OK', category: [], list: [
+    { id: 814167, title: 'نیم سکه طرح جدید', price: '136,400,000', currency: 'تومان', summary: 'ریال' },
+    { id: 814168, title: 'ربع سکه طرح جدید', price: '73,800,000' },
+    { id: 814169, title: 'سکه گرمی', price: '0' },
+    { id: 813799, title: 'انس جهانی ', price: '0', summary: 'دلار' },
+    { id: 813800, title: 'طلای 18 عیار(یک گرم )', price: '25,922,000' },
+    { id: 813801, title: 'سکه طرح قدیم', price: '256,400,000' },
+    { id: 813802, title: 'سکه طرح جدید', price: '260,800,000' },
+    { id: 813806, title: 'مظنه آبشده', price: '112,159,411' },
+  ] };
+  const r = prices.parseJson(sample);
+  assert.deepEqual(r.nim, { buy: 136400000, sell: 136400000 });
+  assert.equal(r.rob.sell, 73800000);
+  assert.equal(r.gold18.sell, 25922000);
+  assert.equal(r.bahar.sell, 256400000);
+  assert.equal(r.emami.sell, 260800000);
+  assert.equal(r.abshodeh.sell, 112159411);
+  assert.equal(r.gerami, undefined); // قیمت صفر نادیده گرفته می‌شود
+  assert.equal(r.ons, undefined);
+});

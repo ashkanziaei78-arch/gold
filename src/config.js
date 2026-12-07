@@ -26,7 +26,7 @@ module.exports = {
   adminPassword: env('ADMIN_PASSWORD', 'admin1234'),
 
   // منبع قیمت: آدرس API یا صفحه نرخ سایت دیگر
-  priceSourceUrl: env('PRICE_SOURCE_URL', 'https://maleksabet.ir/goldprice'),
+  priceSourceUrl: env('PRICE_SOURCE_URL', 'https://maleksabet.ir/product/getProductService/1-getProductService?id=48925'),
   // اگر سایت منبع توکن می‌خواهد
   priceSourceToken: env('PRICE_SOURCE_TOKEN', ''),
   // واحد قیمت در منبع: rial یا toman

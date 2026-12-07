@@ -106,8 +106,16 @@ function parseJson(obj) {
   return out;
 }
 
+// یک بار تلاش مجدد، چون سایت منبع گاهی پاسخ نمی‌دهد
 async function fetchSource() {
-  const headers = { 'User-Agent': 'MalekSabetCoin/1.0', Accept: 'application/json, text/html;q=0.9' };
+  try { return await fetchSourceOnce(); } catch (e) {
+    await new Promise((r) => setTimeout(r, 400));
+    return fetchSourceOnce();
+  }
+}
+
+async function fetchSourceOnce() {
+  const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; MalekSabetCoin/1.0)', Accept: 'application/json, text/html;q=0.9', 'X-Requested-With': 'XMLHttpRequest' };
   if (config.priceSourceToken) headers.Authorization = 'Bearer ' + config.priceSourceToken;
   const res = await fetch(config.priceSourceUrl, { headers, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
