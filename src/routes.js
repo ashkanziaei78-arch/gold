@@ -55,6 +55,18 @@ router.get('/health', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, 
   res.set('Cache-Control', 'no-store').json({ db, storage: config.databaseUrl ? 'postgres' : 'file', priceSource: r.source, priceError: r.error || null, items: Object.keys(r.base).length });
 }));
 
+// عیب‌یابی موقت منبع قیمت؛ فقط وقتی DEBUG_TOKEN تنظیم شده باشد فعال است
+router.get('/debug/source', a(async (req, res) => {
+  const tok = process.env.DEBUG_TOKEN;
+  if (!tok || req.query.token !== tok) return res.status(404).json({ error: 'یافت نشد' });
+  const url = req.query.url && /^https:\/\/([a-z0-9-]+\.)*maleksabet\.ir\//.test(req.query.url) ? req.query.url : config.priceSourceUrl;
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 MalekSabetCoin/1.0', Accept: 'text/html,application/json' }, signal: AbortSignal.timeout(10000) });
+  const body = await r.text();
+  const urls = [...new Set(body.match(/(https?:)?\/\/[^"'\s<>]+|\/(api|wp-json|ajax|_next\/data)[^"'\s<>]*/gi) || [])].filter((u) => /api|json|ajax|price|gold|nerkh|\.js/i.test(u)).slice(0, 80);
+  const i = body.search(/سکه|امامی|طلا/);
+  res.json({ status: r.status, type: r.headers.get('content-type'), length: body.length, urls, head: body.slice(0, 3000), around: i >= 0 ? body.slice(Math.max(0, i - 1500), i + 2500) : null });
+}));
+
 // استعلام کد سکه
 router.get('/coins/verify', rateLimiter({ windowMs: 60_000, max: 20 }), a(async (req, res) => {
   const code = normalizeCoinCode(req.query.code);
