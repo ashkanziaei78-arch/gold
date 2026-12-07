@@ -132,27 +132,27 @@ async function fetchSource() {
 let cache = { at: 0, base: null, source: null, error: null };
 
 async function getBasePrices({ force = false } = {}) {
-  const s = store.get().data.settings;
+  const s = await store.get().settings();
   const manual = s.manualPrices || {};
-  if (s.useManualOnly) return { base: manual, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null };
+  if (s.useManualOnly) return { base: manual, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
 
   const fresh = Date.now() - cache.at < config.priceCacheSeconds * 1000;
-  if (!force && cache.base && fresh) return { base: { ...manual, ...cache.base }, source: cache.source, updatedAt: new Date(cache.at).toISOString(), error: null };
+  if (!force && cache.base && fresh) return { base: { ...manual, ...cache.base }, source: cache.source, updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
   try {
     const base = await fetchSource();
     cache = { at: Date.now(), base, source: 'api', error: null };
-    return { base: { ...manual, ...base }, source: 'api', updatedAt: new Date(cache.at).toISOString(), error: null };
+    return { base: { ...manual, ...base }, source: 'api', updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
   } catch (e) {
     cache.error = e.message;
     cache.at = Date.now() - (config.priceCacheSeconds - 15) * 1000; // ۱۵ ثانیه بعد دوباره تلاش شود
-    if (cache.base) return { base: { ...manual, ...cache.base }, source: 'stale', updatedAt: null, error: e.message };
-    return { base: manual, source: Object.keys(manual).length ? 'manual' : 'none', updatedAt: s.manualUpdatedAt || null, error: e.message };
+    if (cache.base) return { base: { ...manual, ...cache.base }, source: 'stale', updatedAt: null, error: e.message, settings: s };
+    return { base: manual, source: Object.keys(manual).length ? 'manual' : 'none', updatedAt: s.manualUpdatedAt || null, error: e.message, settings: s };
   }
 }
 
 /** اعمال حاشیه سود بر اساس نوع مشتری */
-function applyMargins(base, tier) {
-  const m = store.get().data.settings.margins[tier] || { buy: 0, sell: 0 };
+function applyMargins(base, tier, settings) {
+  const m = settings.margins[tier] || { buy: 0, sell: 0 };
   return ITEMS.filter((it) => base[it.key]).map((it) => {
     const b = base[it.key];
     if (it.group === 'market') return { key: it.key, title: it.title, group: it.group, buy: b.buy, sell: b.sell, unit: it.unit || 'toman' };

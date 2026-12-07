@@ -16,10 +16,12 @@ const env = (k, d) => (process.env[k] !== undefined && process.env[k] !== '' ? p
 
 module.exports = {
   port: Number(env('PORT', 3000)),
-  isProd: env('NODE_ENV', 'development') === 'production',
+  isProd: env('NODE_ENV', 'development') === 'production' || env('VERCEL_ENV', '') === 'production',
   brandFa: env('BRAND_FA', 'ملک ثابت کوین'),
   brandEn: env('BRAND_EN', 'Malek Sabet Coin'),
-  dataDir: env('DATA_DIR', path.join(__dirname, '..', 'data')),
+  // روی Vercel فقط /tmp قابل نوشتن است؛ برای ذخیره دائمی DATABASE_URL لازم است
+  dataDir: env('DATA_DIR', process.env.VERCEL ? '/tmp/msc-data' : path.join(__dirname, '..', 'data')),
+  databaseUrl: env('DATABASE_URL', env('POSTGRES_URL', '')),
   sessionSecret: env('SESSION_SECRET', 'dev-only-change-me'),
   adminPassword: env('ADMIN_PASSWORD', 'admin1234'),
 
@@ -38,6 +40,8 @@ module.exports = {
   kavenegarApiKey: env('KAVENEGAR_API_KEY', ''),
   kavenegarTemplate: env('KAVENEGAR_OTP_TEMPLATE', 'verify'),
 
+  // بدون سرویس پیامک، نمایش کد ورود روی صفحه (فقط برای نسخه نمایشی)
+  otpDemo: env('OTP_DEMO', '') === '1',
   contactPhone: env('CONTACT_PHONE', '021-00000000'),
   contactAddress: env('CONTACT_ADDRESS', 'تهران، بازار بزرگ'),
 };

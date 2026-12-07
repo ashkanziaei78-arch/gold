@@ -20,8 +20,10 @@ function readToken(tok) {
   const [body, sig] = tok.split('.');
   const expected = sign(body);
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  const p = JSON.parse(Buffer.from(body, 'base64url').toString());
-  return p.exp > Date.now() ? p : null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return p.exp > Date.now() ? p : null;
+  } catch { return null; }
 }
 
 function parseCookies(req) {
@@ -40,31 +42,32 @@ function setCookie(res, name, value, maxAge = MAX_AGE) {
 }
 
 // ---------- OTP ----------
-const otps = new Map(); // mobile -> { hash, exp, tries }
-
-function createOtp(mobile) {
+// کد در پایگاه داده ذخیره می‌شود (فقط هش آن) تا بین نمونه‌های serverless مشترک باشد
+async function createOtp(mobile) {
   const code = String(crypto.randomInt(10000, 100000));
-  otps.set(mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0 });
+  await store.get().put('otp', mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0 });
   return code;
 }
 
-function verifyOtp(mobile, code) {
-  const o = otps.get(mobile);
-  if (!o || o.exp < Date.now()) return false;
-  if (++o.tries > 5) { otps.delete(mobile); return false; }
-  const ok = sign(mobile + ':' + String(code).trim()) === o.hash;
-  if (ok) otps.delete(mobile);
+async function verifyOtp(mobile, code) {
+  const s = store.get();
+  const before = await s.incr('otp', mobile, 'tries');
+  if (!before || before.exp < Date.now() || before.tries >= 5) { if (before) await s.del('otp', mobile); return false; }
+  const ok = sign(mobile + ':' + String(code).trim()) === before.hash;
+  if (ok) await s.del('otp', mobile);
   return ok;
 }
 
 // ---------- middleware ----------
-function attachUser(req, _res, next) {
-  const c = parseCookies(req);
-  const p = readToken(c[COOKIE]);
-  req.user = p ? store.get().data.users.find((u) => u.id === p.uid) || null : null;
-  const a = readToken(c[ADMIN_COOKIE]);
-  req.isAdmin = !!(a && a.admin);
-  next();
+async function attachUser(req, _res, next) {
+  try {
+    const c = parseCookies(req);
+    const p = readToken(c[COOKIE]);
+    req.user = p ? await store.get().get('user', p.uid) : null;
+    const a = readToken(c[ADMIN_COOKIE]);
+    req.isAdmin = !!(a && a.admin);
+    next();
+  } catch (e) { next(e); }
 }
 
 const requireUser = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'ابتدا وارد حساب کاربری شوید.' }));

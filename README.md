@@ -36,6 +36,12 @@ PRICE_SOURCE_URL=http://localhost:4000/goldprice npm run dev
 - واحد قیمت منبع را در `PRICE_SOURCE_UNIT` تعیین کنید (`toman` یا `rial`).
 - حاشیه سود هر گروه از مشتریان، درصدی از میانگین قیمت خرید و فروش منبع است و از پنل مدیریت تنظیم می‌شود.
 
+## استقرار روی Vercel
+- پروژه به صورت Express روی Vercel اجرا می‌شود؛ فایل‌های `public/` از CDN و `/api/*` از تابع serverless (منطقه `fra1`) سرو می‌شوند.
+- چون دیسک Vercel دائمی نیست، `DATABASE_URL` (PostgreSQL / Neon) الزامی است. جدول `records` در اولین درخواست خودکار ساخته می‌شود.
+- متغیرهای لازم در Vercel: `DATABASE_URL`، `SESSION_SECRET`، `ADMIN_PASSWORD`، `PRICE_SOURCE_URL`، `MELTED_GOLD_URL` و `KAVENEGAR_API_KEY`.
+- `OTP_DEMO=1` کد ورود را روی صفحه نشان می‌دهد و فقط برای نسخه نمایشی است. بعد از تنظیم کلید کاوه‌نگار حتماً آن را حذف کنید.
+
 ## نکات استقرار در ایران
 - فونت وزیرمتن داخل پروژه است و سایت به هیچ CDN خارجی وابسته نیست.
 - در حالت `production`، باید `SESSION_SECRET` و `ADMIN_PASSWORD` را تنظیم کنید؛ وگرنه سرور اجرا نمی‌شود.
