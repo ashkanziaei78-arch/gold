@@ -143,7 +143,8 @@ async function getBasePrices({ force = false } = {}) {
     cache = { at: Date.now(), base, source: 'api', error: null };
     return { base: { ...manual, ...base }, source: 'api', updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
   } catch (e) {
-    cache.error = e.message;
+    console.warn('[prices] دریافت از منبع ناموفق:', config.priceSourceUrl, e.message, e.cause?.code || e.cause?.message || '');
+    cache.error = e.message + (e.cause?.code ? ' (' + e.cause.code + ')' : '');
     cache.at = Date.now() - (config.priceCacheSeconds - 15) * 1000; // ۱۵ ثانیه بعد دوباره تلاش شود
     if (cache.base) return { base: { ...manual, ...cache.base }, source: 'stale', updatedAt: null, error: e.message, settings: s };
     return { base: manual, source: Object.keys(manual).length ? 'manual' : 'none', updatedAt: s.manualUpdatedAt || null, error: e.message, settings: s };
