@@ -18,11 +18,21 @@
       : '<tr><td colspan="4" class="muted">قیمتی برای این دسته ثبت نشده است.</td></tr>';
   }
 
+  function renderCards() {
+    $('#coin-cards').innerHTML = items.filter((i) => i.group === 'coin').map((it) => `<article class="coin-card">
+        <div class="mini" aria-hidden="true"></div>
+        <h3>${esc(it.title)}</h3>
+        <dl><dt>فروش به شما</dt><dd class="sell">${fmt(it.sell)}</dd><dt>خرید از شما</dt><dd>${fmt(it.buy)}</dd></dl>
+        <a class="btn btn-primary btn-sm" href="/account?item=${it.key}">خرید ${esc(it.title)}</a>
+      </article>`).join('');
+  }
+
   async function loadPrices() {
     try {
       const r = await api('/prices');
       items = r.items;
       renderTable();
+      renderCards();
       const live = r.source === 'api';
       const label = { api: 'متصل به نرخ لحظه‌ای', stale: 'آخرین نرخ دریافت‌شده', manual: 'نرخ اعلامی مدیریت', none: 'قیمت در دسترس نیست' }[r.source];
       $('#price-status').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${label}${r.updatedAt ? ' · ' + time(r.updatedAt) : ''}`;
