@@ -1,44 +1,112 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, time, toEn, renderChrome } = MSC;
+  const { api, site, fmt, esc, $, time, toEn } = MSC;
   const STATUS = { pending: 'در انتظار', confirmed: 'تأیید شده', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
-  const SOURCE = { api: 'متصل به منبع', stale: 'آخرین قیمت ذخیره‌شده (منبع قطع است)', manual: 'قیمت دستی', none: 'بدون قیمت' };
+  const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', settings: 'قیمت و تنظیمات' };
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
-  const select = (opts, cur, attrs) => `<select ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
+  const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
+  const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
+  const norm = (s) => toEn(String(s ?? '')).toLowerCase();
+  const isToday = (iso) => iso && new Date(iso).toDateString() === new Date().toDateString();
   let data;
+  const view = { order: 'pending', orderQ: '', user: 'all', userQ: '', coinQ: '' };
 
-  async function load() {
-    data = await api('/admin/overview');
+  // ---------- داشبورد ----------
+  function renderDashboard() {
     const d = data;
-    $('#orders').innerHTML = d.orders.map((o) => `<tr>
-      <td>${time(o.createdAt)}</td>
-      <td>${esc(o.fullName)}<br><span class="num muted">${esc(o.mobile)}</span></td>
-      <td><span class="tier ${o.tier}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
-      <td>${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<br><span class="muted">واحد: <span class="num">${fmt(o.unitPrice)}</span></span>${o.note ? '<br>' + esc(o.note) : ''}</td>
-      <td class="num">${fmt(o.total)}</td>
-      <td>${select(['pending', 'confirmed', 'done', 'cancelled'], o.status, `data-order="${esc(o.id)}"`)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">سفارشی ثبت نشده است.</td></tr>';
+    const pending = d.orders.filter((o) => o.status === 'pending');
+    const today = d.orders.filter((o) => isToday(o.createdAt) && o.status !== 'cancelled');
+    const lic = d.users.filter((u) => u.type === 'licensed' && u.status === 'pending');
+    $('#k-pending').textContent = fmt(pending.length);
+    $('#k-pending-sub').textContent = pending.length ? `قدیمی‌ترین: ${time(pending[pending.length - 1].createdAt)}` : 'همه سفارش‌ها رسیدگی شده‌اند';
+    $('#k-today').textContent = fmt(today.filter((o) => o.side === 'buy').reduce((s, o) => s + (o.total || 0), 0));
+    $('#k-today-sub').textContent = `${fmt(today.length)} سفارش امروز`;
+    $('#k-lic').textContent = fmt(lic.length);
+    $('#k-lic-sub').textContent = `${fmt(d.users.length)} کاربر ثبت‌نام‌شده`;
+    $('#k-coins').textContent = fmt(d.coins.total);
+    const checks = d.coins.recent.reduce((s, c) => s + (c.checks || 0), 0);
+    $('#k-coins-sub').textContent = `${fmt(checks)} استعلام روی ${fmt(d.coins.recent.length)} کد آخر`;
 
-    $('#users').innerHTML = d.users.map((u) => `<tr>
-      <td>${esc(u.fullName || '—')}<br><span class="muted">${esc(u.city || '')}</span></td>
-      <td class="num">${esc(u.mobile)}<br>${esc(u.nationalCode || '')}</td>
-      <td>${u.type === 'licensed' ? 'دارای پروانه' : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
-      <td>${u.type === 'licensed' ? esc(u.shopName) + '<br><span class="num">' + esc(u.licenseNumber) + '</span>' : ''}</td>
-      <td><span class="badge ${u.status}">${STATUS[u.status] || u.status}</span></td>
-      <td>${u.role === 'admin' ? `<span class="badge admin">مدیر</span><br><button class="btn btn-ghost btn-sm" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ghost btn-sm" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</td>
-      <td>${u.type === 'licensed' ? `<button class="btn btn-primary btn-sm" data-user="${esc(u.id)}" data-status="approved">تأیید</button> <button class="btn btn-ghost btn-sm" data-user="${esc(u.id)}" data-status="rejected">رد</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">کاربری ثبت نشده است.</td></tr>';
+    for (const [id, n] of [['n-orders', pending.length], ['n-users', lic.length]]) {
+      $('#' + id).hidden = !n; $('#' + id).textContent = fmt(n);
+    }
 
-    $('#coin-types').textContent = Object.entries(d.coinTypes).map(([k, v]) => `${k} (${v})`).join('، ');
-    $('#coins-total').textContent = fmt(d.coins.total);
-    $('#coins').innerHTML = d.coins.recent.map((c) => `<tr>
-      <td class="code">${esc(c.code)}</td><td class="code">${esc(c.barcode || '—')}</td><td>${esc(d.coinTypes[c.type] || c.type)}</td><td class="num">${esc(c.year || '')}</td>
-      <td class="num">${fmt(c.checks || 0)}</td>
-      <td>${select(['valid', 'sold', 'blocked'], c.status, `data-coin="${esc(c.code)}"`)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">هنوز سکه‌ای ثبت نشده است.</td></tr>';
+    $('#todo-orders').innerHTML = pending.slice(0, 6).map((o) => `<li>
+        <div><b>${esc(o.fullName)}</b><span>${o.side === 'buy' ? 'خرید' : 'فروش'} ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> · <span class="num">${fmt(o.total)}</span> تومان</span></div>
+        <div class="acts"><button class="btn btn-crimson btn-xs" data-order-set="${esc(o.id)}" data-status="confirmed"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>تأیید</button></div>
+      </li>`).join('') || '<li class="none">سفارشی منتظر نیست.</li>';
+
+    $('#todo-users').innerHTML = lic.slice(0, 6).map((u) => `<li>
+        <div><b>${esc(u.fullName || u.mobile)}</b><span>${esc(u.shopName || '')} · پروانه <span class="num">${esc(u.licenseNumber || '—')}</span></span></div>
+        <div class="acts"><button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button><button class="btn btn-ink-outline btn-xs" data-user="${esc(u.id)}" data-status="rejected">رد</button></div>
+      </li>`).join('') || '<li class="none">پروانه‌ای منتظر بررسی نیست.</li>';
 
     const p = d.price;
-    $('#price-source').innerHTML = `<p>آدرس منبع: <span class="code">${esc(p.sourceUrl)}</span><br>وضعیت: <b>${SOURCE[p.source] || p.source}</b>${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}${p.error ? `<br><span class="msg error">${esc(p.error)}</span>` : ''}</p>`;
+    $('#rates').innerHTML = d.items.map((it) => {
+      const b = p.base[it.key] || {};
+      return `<tr><th scope="row">${esc(it.title)}</th><td class="num">${fmt(b.buy)}</td><td class="num">${fmt(b.sell)}</td></tr>`;
+    }).join('');
+    $('#rates-time').textContent = p.updatedAt ? 'به‌روزرسانی: ' + time(p.updatedAt) : '';
+    const live = p.source === 'api';
+    $('#source-pill').className = 'source-pill ' + (live ? 'ok' : 'warn');
+    $('#source-pill').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${SOURCE[p.source] || esc(p.source)}`;
+  }
 
-    const f = $('#settings-form');
-    const s = d.settings;
+  // ---------- سفارش‌ها ----------
+  function renderOrders() {
+    const counts = { all: data.orders.length };
+    for (const o of data.orders) counts[o.status] = (counts[o.status] || 0) + 1;
+    $('#order-filter').innerHTML = ['pending', 'confirmed', 'done', 'cancelled', 'all'].map((k) => `<button type="button" aria-pressed="${view.order === k}" data-of="${k}">${k === 'all' ? 'همه' : STATUS[k]} <span class="num">${fmt(counts[k] || 0)}</span></button>`).join('');
+    const q = norm(view.orderQ);
+    const rows = data.orders.filter((o) => (view.order === 'all' || o.status === view.order) && (!q || norm(o.fullName + ' ' + o.mobile).includes(q)));
+    $('#orders-body').innerHTML = rows.map((o) => `<tr>
+      <td class="nowrap">${time(o.createdAt)}</td>
+      <td><b>${esc(o.fullName)}</b><span class="sub num">${esc(o.mobile)}</span> <span class="tier ${esc(o.tier)}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
+      <td>${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span></td>
+      <td class="num strong">${fmt(o.total)}</td>
+      <td>${select(['pending', 'confirmed', 'done', 'cancelled'], o.status, `data-order="${esc(o.id)}"`, 'وضعیت سفارش')}</td></tr>`).join('')
+      || empty(5, data.orders.length ? 'سفارشی با این فیلتر نیست.' : 'هنوز سفارشی ثبت نشده است.');
+  }
+
+  // ---------- کاربران ----------
+  function renderUsers() {
+    const groups = { all: 'همه', pendingLic: 'پروانه در انتظار', licensed: 'دارای پروانه', retail: 'بدون مجوز', admin: 'مدیران' };
+    const match = (u, k) => k === 'all' || (k === 'pendingLic' ? u.type === 'licensed' && u.status === 'pending' : k === 'admin' ? u.role === 'admin' : u.type === k);
+    $('#user-filter').innerHTML = Object.entries(groups).map(([k, v]) => `<button type="button" aria-pressed="${view.user === k}" data-uf="${k}">${v} <span class="num">${fmt(data.users.filter((u) => match(u, k)).length)}</span></button>`).join('');
+    const q = norm(view.userQ);
+    const rows = data.users.filter((u) => match(u, view.user) && (!q || norm([u.fullName, u.mobile, u.nationalCode, u.shopName, u.licenseNumber].join(' ')).includes(q)));
+    $('#users-body').innerHTML = rows.map((u) => `<tr>
+      <td><b>${esc(u.fullName || '—')}</b>${u.city ? `<span class="sub">${esc(u.city)}</span>` : ''}</td>
+      <td class="num">${esc(u.mobile)}<span class="sub">${esc(u.nationalCode || '')}</span></td>
+      <td>${u.type === 'licensed' ? `دارای پروانه<span class="sub">${esc(u.shopName || '')} · <span class="num">${esc(u.licenseNumber || '')}</span></span>` : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
+      <td><span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status)}</span></td>
+      <td>${u.role === 'admin' ? '<span class="badge admin">مدیر</span>' : '<span class="muted-s">کاربر</span>'}</td>
+      <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}${u.type === 'licensed' && u.status === 'pending' ? `<button class="btn btn-ink-outline btn-xs" data-user="${esc(u.id)}" data-status="rejected">رد</button>` : ''}
+        ${u.role === 'admin' ? `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</div></td></tr>`).join('')
+      || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
+  }
+
+  // ---------- سکه‌ها ----------
+  function renderCoins() {
+    const d = data;
+    $('#coin-types').innerHTML = Object.entries(d.coinTypes).map(([k, v]) => `<code>${esc(k)}</code> ${esc(v)}`).join('، ');
+    $('#coins-total').textContent = fmt(d.coins.total);
+    const q = norm(view.coinQ);
+    const rows = d.coins.recent.filter((c) => !q || norm(c.code + ' ' + (c.barcode || '')).includes(q));
+    $('#coins-body').innerHTML = rows.map((c) => `<tr>
+      <td class="code">${esc(c.code)}</td><td class="code">${esc(c.barcode || '—')}</td>
+      <td>${esc(d.coinTypes[c.type] || c.type)}${c.year ? `<span class="sub num">${esc(c.year)}</span>` : ''}</td>
+      <td class="num">${fmt(c.checks || 0)}</td>
+      <td>${select(['valid', 'sold', 'blocked'], c.status, `data-coin="${esc(c.code)}"`, 'وضعیت سکه')}</td></tr>`).join('')
+      || empty(5, d.coins.recent.length ? 'کدی با این جستجو در ۱۰۰ کد آخر نیست. برای کدهای قدیمی‌تر از استعلام صفحه اول استفاده کنید.' : 'هنوز سکه‌ای ثبت نشده است. لیست را از کادر کناری وارد کنید.');
+  }
+
+  // ---------- تنظیمات ----------
+  function renderSettings() {
+    const d = data; const p = d.price; const f = $('#settings-form'); const s = d.settings;
+    $('#price-source').innerHTML = `<dl class="kv-list"><dt>وضعیت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd>
+      <dt>آدرس منبع</dt><dd class="code small">${esc(p.sourceUrl)}</dd></dl>${p.error ? `<div class="msg error">${esc(p.error)}</div>` : ''}`;
     f['licensed.buy'].value = s.margins.licensed.buy; f['licensed.sell'].value = s.margins.licensed.sell;
     f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
@@ -48,31 +116,56 @@
     f.useManualOnly.checked = s.useManualOnly;
     $('#manual').innerHTML = d.items.map((it) => {
       const m = s.manualPrices[it.key] || {}; const b = p.base[it.key] || {};
-      return `<tr><td>${esc(it.title)}</td>
-        <td><input class="ltr num" name="m.${it.key}.buy" value="${m.buy ?? ''}" placeholder="${b.buy ?? ''}"></td>
-        <td><input class="ltr num" name="m.${it.key}.sell" value="${m.sell ?? ''}" placeholder="${b.sell ?? ''}"></td></tr>`;
+      return `<tr><th scope="row">${esc(it.title)}</th>
+        <td><input class="ltr num" aria-label="خرید ${esc(it.title)}" name="m.${esc(it.key)}.buy" value="${esc(m.buy ?? '')}" placeholder="${esc(b.buy ?? '')}"></td>
+        <td><input class="ltr num" aria-label="فروش ${esc(it.title)}" name="m.${esc(it.key)}.sell" value="${esc(m.sell ?? '')}" placeholder="${esc(b.sell ?? '')}"></td></tr>`;
     }).join('');
   }
 
+  async function load({ keepSettings } = {}) {
+    data = await api('/admin/overview');
+    renderDashboard(); renderOrders(); renderUsers(); renderCoins();
+    if (!keepSettings) renderSettings();
+  }
+
+  // ---------- برگه‌ها: در آدرس صفحه می‌مانند ----------
+  function show(tab) {
+    if (!TITLES[tab]) tab = 'dashboard';
+    document.querySelectorAll('.side-nav [data-tab]').forEach((a) => {
+      if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+    $('#page-title').textContent = TITLES[tab];
+    document.title = `${TITLES[tab]} | پنل مدیریت ملک ثابت کوین`;
+  }
+  addEventListener('hashchange', () => { show(location.hash.slice(1)); scrollTo(0, 0); });
+
+  // ---------- رویدادها ----------
   document.addEventListener('change', async (e) => {
     const t = e.target;
     try {
-      if (t.dataset.order) await api(`/admin/orders/${t.dataset.order}/status`, { body: { status: t.value } });
-      if (t.dataset.coin) await api(`/admin/coins/${t.dataset.coin}/status`, { body: { status: t.value } });
+      if (t.dataset.order) { await api(`/admin/orders/${t.dataset.order}/status`, { body: { status: t.value } }); load({ keepSettings: true }); }
+      if (t.dataset.coin) { await api(`/admin/coins/${t.dataset.coin}/status`, { body: { status: t.value } }); load({ keepSettings: true }); }
     } catch (err) { alert(err.message); }
   });
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-user]');
-    const r = e.target.closest('[data-role-user]');
+    const of = e.target.closest('[data-of]'); const uf = e.target.closest('[data-uf]');
+    if (of) { view.order = of.dataset.of; renderOrders(); return; }
+    if (uf) { view.user = uf.dataset.uf; renderUsers(); return; }
+    const t = e.target.closest('[data-user]'); const r = e.target.closest('[data-role-user]'); const o = e.target.closest('[data-order-set]');
     try {
       if (t) await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } });
+      else if (o) await api(`/admin/orders/${o.dataset.orderSet}/status`, { body: { status: o.dataset.status } });
       else if (r) {
         if (r.dataset.role === 'admin' && !confirm('این کاربر به همه بخش‌های پنل مدیریت دسترسی پیدا می‌کند. ادامه می‌دهید؟')) return;
         await api(`/admin/users/${r.dataset.roleUser}/role`, { body: { role: r.dataset.role } });
       } else return;
-      load();
+      load({ keepSettings: true });
     } catch (err) { alert(err.message); }
   });
+  for (const [id, key, fn] of [['order-q', 'orderQ', renderOrders], ['user-q', 'userQ', renderUsers], ['coin-q', 'coinQ', renderCoins]]) {
+    $('#' + id).addEventListener('input', (e) => { view[key] = e.target.value; fn(); });
+  }
 
   $('#user-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -84,22 +177,17 @@
       } });
       msg('user-msg', `${r.user.fullName} ذخیره شد${r.user.role === 'admin' ? ' (مدیر)' : ''}.`, 'ok');
       f.reset();
-      load();
+      load({ keepSettings: true });
     } catch (err) { msg('user-msg', err.message); }
   });
-
-  document.querySelectorAll('.admin-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.admin-tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-    document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
-  }));
 
   $('#coins-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const r = await api('/admin/coins', { body: { lines: toEn($('#coin-lines').value) } });
       msg('coins-msg', `${fmt(r.added)} کد ثبت شد.${r.errors.length ? ' خطاها: ' + r.errors.join(' | ') : ''}`, r.errors.length ? 'error' : 'ok');
-      if (r.added) $('#coin-lines').value = '';
-      load();
+      if (r.added && !r.errors.length) $('#coin-lines').value = '';
+      load({ keepSettings: true });
     } catch (err) { msg('coins-msg', err.message); }
   });
 
@@ -110,7 +198,7 @@
     for (const it of data.items) manualPrices[it.key] = { buy: toEn(f[`m.${it.key}.buy`].value), sell: toEn(f[`m.${it.key}.sell`].value) };
     try {
       await api('/admin/settings', { body: {
-        margins: { licensed: { buy: f['licensed.buy'].value, sell: f['licensed.sell'].value }, retail: { buy: f['retail.buy'].value, sell: f['retail.sell'].value } },
+        margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
       } });
@@ -119,9 +207,12 @@
     } catch (err) { msg('settings-msg', err.message); }
   });
 
-  $('#refresh-prices').addEventListener('click', async () => { await api('/admin/prices/refresh', { body: {} }); load(); });
+  $('#refresh-prices').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { await api('/admin/prices/refresh', { body: {} }); await load({ keepSettings: true }); renderSettings(); } catch (err) { alert(err.message); } finally { b.disabled = false; }
+  });
   $('#admin-logout').addEventListener('click', async () => {
-    await Promise.all([api('/admin/logout', { body: {} }), api('/auth/logout', { body: {} })]);
+    await Promise.allSettled([api('/admin/logout', { body: {} }), api('/auth/logout', { body: {} })]);
     location.href = '/';
   });
   $('#admin-login-form').addEventListener('submit', async (e) => {
@@ -129,6 +220,10 @@
     try { await api('/admin/login', { body: { password: $('#pw').value } }); location.reload(); } catch (err) { msg('login-msg', err.message); }
   });
 
-  renderChrome();
-  load().then(() => { $('#admin').hidden = false; }).catch(() => { $('#admin-login').hidden = false; });
+  load().then(async () => {
+    $('#admin').hidden = false;
+    show(location.hash.slice(1));
+    const s = await site().catch(() => ({}));
+    $('#who').textContent = s.user ? `${s.user.fullName || s.user.mobile} · مدیر` : 'ورود با رمز مدیر';
+  }).catch(() => { $('#admin-login').hidden = false; });
 })();

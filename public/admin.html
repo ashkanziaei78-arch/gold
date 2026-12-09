@@ -8,92 +8,192 @@
   <meta name="theme-color" content="#0c231c">
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
-  <header id="site-header" class="site-header"></header>
-  <main class="page"><div class="wrap">
+<body class="admin-body">
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.820 2.82"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  </svg>
 
-    <section class="panel narrow" id="admin-login" hidden>
-      <h2>ورود مدیر</h2>
+  <!-- ورود -->
+  <main class="admin-login" id="admin-login" hidden>
+    <section class="login-card">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true">م</span><span>ملک ثابت کوین<small dir="ltr">MALEK SABET COIN</small></span></a>
+      <h1>ورود به پنل مدیریت</h1>
       <form id="admin-login-form">
-        <div class="field"><label for="pw">رمز عبور</label><input id="pw" type="password" autocomplete="current-password" required></div>
-        <button class="btn btn-primary">ورود</button>
+        <div class="field"><label for="pw">رمز عبور مدیر</label><input id="pw" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-crimson btn-block">ورود</button>
       </form>
       <div id="login-msg"></div>
-      <p class="muted mt">مدیرانی که با شماره موبایل تعریف شده‌اند از <a href="/account">صفحه ورود با موبایل</a> وارد شوند و سپس به این صفحه برگردند.</p>
+      <p class="login-alt">مدیری که با شماره موبایل تعریف شده، از <a href="/account">ورود با موبایل</a> وارد شود و دوباره به این صفحه بیاید.</p>
     </section>
+  </main>
 
-    <div id="admin" hidden>
-      <div class="admin-tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-tab="orders">سفارش‌ها</button>
-        <button role="tab" aria-selected="false" data-tab="users">مشتریان و همکاران</button>
-        <button role="tab" aria-selected="false" data-tab="coins">بارکد و کد سکه‌ها</button>
-        <button role="tab" aria-selected="false" data-tab="prices">قیمت و تنظیمات</button>
-        <button class="btn btn-ghost btn-sm" id="admin-logout">خروج</button>
+  <!-- پنل -->
+  <div class="shell" id="admin" hidden>
+    <aside class="side">
+      <a class="side-brand" href="/"><span class="mark" aria-hidden="true">م</span><span>ملک ثابت کوین<small>پنل مدیریت</small></span></a>
+      <nav class="side-nav" aria-label="بخش‌های پنل">
+        <p class="side-label">کار روزانه</p>
+        <a href="#dashboard" data-tab="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>داشبورد</span></a>
+        <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders" hidden></b></a>
+        <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان و همکاران</span><b class="count num" id="n-users" hidden></b></a>
+        <a href="#coins" data-tab="coins"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><span>بارکد و کد سکه‌ها</span></a>
+        <p class="side-label">تنظیمات</p>
+        <a href="#settings" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>قیمت و تنظیمات</span></a>
+      </nav>
+      <div class="side-foot">
+        <a href="/" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg><span>مشاهده سایت</span></a>
+        <button type="button" id="admin-logout"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>خروج</span></button>
+        <p class="who" id="who"></p>
       </div>
+    </aside>
 
-      <section class="panel" data-pane="orders">
-        <h2>سفارش‌ها</h2>
-        <div class="table-wrap"><table class="table"><thead><tr><th>زمان</th><th>مشتری</th><th>نوع</th><th>معامله</th><th>مبلغ (تومان)</th><th>وضعیت</th></tr></thead><tbody id="orders"></tbody></table></div>
-      </section>
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <p class="crumb">پنل مدیریت</p>
+          <h1 id="page-title">داشبورد</h1>
+        </div>
+        <span class="source-pill" id="source-pill"><span class="live-dot off"></span>…</span>
+      </header>
 
-      <section class="panel" data-pane="users" hidden>
-        <h2>افزودن کاربر</h2>
-        <form id="user-form" novalidate>
-          <div class="grid3">
-            <div class="field"><label for="u-mobile">موبایل</label><input id="u-mobile" name="mobile" class="ltr num" inputmode="numeric" placeholder="09121234567" required></div>
-            <div class="field"><label for="u-name">نام و نام خانوادگی</label><input id="u-name" name="fullName" required></div>
-            <div class="field"><label for="u-nc">کد ملی (اختیاری)</label><input id="u-nc" name="nationalCode" class="ltr num" inputmode="numeric"></div>
-            <div class="field"><label for="u-type">نوع</label><select id="u-type" name="type"><option value="retail">بدون مجوز</option><option value="licensed">دارای پروانه (تأییدشده)</option></select></div>
-            <div class="field"><label for="u-shop">واحد صنفی (برای دارای پروانه)</label><input id="u-shop" name="shopName"></div>
-            <div class="field"><label for="u-lic">شماره پروانه</label><input id="u-lic" name="licenseNumber" class="ltr num"></div>
+      <div class="content">
+        <!-- داشبورد -->
+        <section data-pane="dashboard">
+          <div class="kpis">
+            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>سفارش‌های در انتظار</h2><p class="kv num" id="k-pending">—</p><p class="ks" id="k-pending-sub"></p></article>
+            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>فروش امروز (تومان)</h2><p class="kv num" id="k-today">—</p><p class="ks" id="k-today-sub"></p></article>
+            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>همکاران منتظر تأیید</h2><p class="kv num" id="k-lic">—</p><p class="ks" id="k-lic-sub"></p></article>
+            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg>سکه‌های ثبت‌شده</h2><p class="kv num" id="k-coins">—</p><p class="ks" id="k-coins-sub"></p></article>
           </div>
-          <div class="field"><label><input type="checkbox" name="admin"> دسترسی مدیر داشته باشد</label></div>
-          <button class="btn btn-primary">افزودن کاربر</button>
-        </form>
-        <div id="user-msg"></div>
-        <h2 class="mt">مشتریان، همکاران و مدیران</h2>
-        <p class="muted">همکاران دارای پروانه پس از تأیید شما نرخ همکاری می‌بینند. شماره پروانه را با سامانه اتحادیه یا پروانه فیزیکی تطبیق دهید.</p>
-        <div class="table-wrap"><table class="table"><thead><tr><th>نام</th><th>موبایل / کد ملی</th><th>نوع</th><th>واحد صنفی / پروانه</th><th>وضعیت</th><th>نقش</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
-      </section>
-
-      <section class="panel" data-pane="coins" hidden>
-        <h2>ثبت سکه‌های ضرب‌شده</h2>
-        <p class="muted">هر خط یک سکه به این ترتیب: <b>کد پشت سکه، بارکد بسته، نوع، وزن، سال، سری</b> (جدا با ویرگول انگلیسی) — بارکد اختیاری است. نوع یکی از: <span id="coin-types"></span>. می‌توانید ستون‌ها را از اکسل کپی کنید (جداکننده تب).</p>
-        <p class="muted">مردم با هر کدام از «کد پشت سکه» یا «بارکد بسته» در صفحه اول استعلام می‌گیرند.</p>
-        <form id="coins-form">
-          <div class="field"><label for="coin-lines">لیست سکه‌ها</label><textarea id="coin-lines" rows="8" class="code-in" placeholder="MSC10000001,6260000000017,emami,8.133,1403,A1"></textarea></div>
-          <button class="btn btn-primary">ثبت لیست</button>
-        </form>
-        <div id="coins-msg"></div>
-        <h2 class="mt">آخرین کدها (<span id="coins-total" class="num"></span> کد)</h2>
-        <div class="table-wrap"><table class="table"><thead><tr><th>کد پشت سکه</th><th>بارکد</th><th>نوع</th><th>سال</th><th>استعلام</th><th>وضعیت</th></tr></thead><tbody id="coins"></tbody></table></div>
-      </section>
-
-      <section class="panel" data-pane="prices" hidden>
-        <h2>منبع قیمت</h2>
-        <div id="price-source"></div>
-        <button class="btn btn-ghost btn-sm" id="refresh-prices">دریافت دوباره از منبع</button>
-        <form id="settings-form" class="mt">
-          <h2>حاشیه سود (درصد نسبت به میانگین خرید و فروش منبع)</h2>
-          <div class="grid2">
-            <div class="field"><label>همکاران · خرید از آن‌ها</label><input name="licensed.buy" class="ltr num"></div>
-            <div class="field"><label>همکاران · فروش به آن‌ها</label><input name="licensed.sell" class="ltr num"></div>
-            <div class="field"><label>مشتریان · خرید از آن‌ها</label><input name="retail.buy" class="ltr num"></div>
-            <div class="field"><label>مشتریان · فروش به آن‌ها</label><input name="retail.sell" class="ltr num"></div>
-            <div class="field"><label>سقف هر سفارش آنلاین مشتریان (تومان)</label><input name="retailOrderCap" class="ltr num"></div>
+          <div class="dash-grid">
+            <article class="card">
+              <div class="card-head"><h2>سفارش‌های منتظر تأیید</h2><a href="#orders">همه سفارش‌ها</a></div>
+              <ul class="todo" id="todo-orders"></ul>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>پروانه‌های منتظر بررسی</h2><a href="#users">همه کاربران</a></div>
+              <ul class="todo" id="todo-users"></ul>
+            </article>
+            <article class="card span-2">
+              <div class="card-head"><h2>نرخ پایه منبع</h2><span class="muted-s" id="rates-time"></span></div>
+              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody id="rates"></tbody></table></div>
+            </article>
           </div>
-          <div class="field"><label for="branches-in">شعب — هر خط: شهر | نشانی | تلفن (برای یزد عکس شهر نمایش داده می‌شود)</label><textarea id="branches-in" name="branches" rows="3"></textarea></div>
-          <div class="field"><label for="notice-in">پیام بالای سایت (خالی = بدون پیام)</label><input id="notice-in" name="notice"></div>
-          <div class="field"><label><input type="checkbox" name="tradingOpen"> معاملات باز است</label></div>
-          <h2>قیمت دستی (تومان) — جایگزین در صورت قطعی منبع</h2>
-          <div class="field"><label><input type="checkbox" name="useManualOnly"> فقط از قیمت دستی استفاده شود</label></div>
-          <div class="table-wrap"><table class="table"><thead><tr><th>قلم</th><th>خرید</th><th>فروش</th></tr></thead><tbody id="manual"></tbody></table></div>
-          <button class="btn btn-primary mt">ذخیره تنظیمات</button>
-        </form>
-        <div id="settings-msg"></div>
-      </section>
+        </section>
+
+        <!-- سفارش‌ها -->
+        <section data-pane="orders" hidden>
+          <div class="card">
+            <div class="toolbar">
+              <div class="chips" role="group" aria-label="فیلتر وضعیت" id="order-filter"></div>
+              <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">جستجوی سفارش</span><input id="order-q" type="search" placeholder="نام یا موبایل مشتری"></label>
+            </div>
+            <div class="table-wrap"><table class="dtable stack s-orders"><thead><tr><th>زمان</th><th>مشتری</th><th>معامله</th><th>مبلغ (تومان)</th><th>وضعیت</th></tr></thead><tbody id="orders-body"></tbody></table></div>
+          </div>
+        </section>
+
+        <!-- کاربران -->
+        <section data-pane="users" hidden>
+          <details class="card add-card" id="add-user">
+            <summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>افزودن کاربر</summary>
+            <form id="user-form" novalidate>
+              <div class="grid3">
+                <div class="field"><label for="u-mobile">موبایل</label><input id="u-mobile" name="mobile" class="ltr num" inputmode="numeric" placeholder="09121234567" required></div>
+                <div class="field"><label for="u-name">نام و نام خانوادگی</label><input id="u-name" name="fullName" required></div>
+                <div class="field"><label for="u-nc">کد ملی (اختیاری)</label><input id="u-nc" name="nationalCode" class="ltr num" inputmode="numeric"></div>
+                <div class="field"><label for="u-type">نوع</label><select id="u-type" name="type"><option value="retail">بدون مجوز</option><option value="licensed">دارای پروانه (تأییدشده)</option></select></div>
+                <div class="field"><label for="u-shop">واحد صنفی</label><input id="u-shop" name="shopName"></div>
+                <div class="field"><label for="u-lic">شماره پروانه</label><input id="u-lic" name="licenseNumber" class="ltr num"></div>
+              </div>
+              <label class="check"><input type="checkbox" name="admin"> دسترسی مدیر داشته باشد</label>
+              <button class="btn btn-crimson">افزودن کاربر</button>
+            </form>
+            <div id="user-msg"></div>
+          </details>
+          <div class="card">
+            <div class="toolbar">
+              <div class="chips" role="group" aria-label="فیلتر نوع" id="user-filter"></div>
+              <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">جستجوی کاربر</span><input id="user-q" type="search" placeholder="نام، موبایل یا پروانه"></label>
+            </div>
+            <div class="table-wrap"><table class="dtable stack s-users"><thead><tr><th>نام</th><th>موبایل / کد ملی</th><th>نوع و پروانه</th><th>وضعیت</th><th>نقش</th><th><span class="sr">اقدام</span></th></tr></thead><tbody id="users-body"></tbody></table></div>
+          </div>
+        </section>
+
+        <!-- سکه‌ها -->
+        <section data-pane="coins" hidden>
+          <div class="coins-grid">
+            <article class="card">
+              <div class="card-head"><h2>ثبت سکه‌های ضرب‌شده</h2></div>
+              <p class="help">هر خط یک سکه: <b>کد پشت سکه، بارکد بسته، نوع، وزن، سال، سری</b>. بارکد اختیاری است. ستون‌ها را می‌توانید مستقیم از اکسل کپی کنید.</p>
+              <p class="help">نوع‌ها: <span id="coin-types"></span></p>
+              <form id="coins-form">
+                <div class="field"><label for="coin-lines" class="sr">لیست سکه‌ها</label><textarea id="coin-lines" rows="9" class="code-in" placeholder="MSC10000001,6260000000017,emami,8.133,1403,A1"></textarea></div>
+                <button class="btn btn-crimson">ثبت لیست</button>
+              </form>
+              <div id="coins-msg"></div>
+            </article>
+            <article class="card">
+              <div class="toolbar">
+                <h2 class="toolbar-title">آخرین کدها · <span id="coins-total" class="num"></span> کد</h2>
+                <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">جستجوی کد</span><input id="coin-q" type="search" placeholder="کد یا بارکد" dir="ltr"></label>
+              </div>
+              <div class="table-wrap"><table class="dtable wide"><thead><tr><th>کد پشت سکه</th><th>بارکد</th><th>نوع</th><th>استعلام</th><th>وضعیت</th></tr></thead><tbody id="coins-body"></tbody></table></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- تنظیمات -->
+        <section data-pane="settings" hidden>
+          <form id="settings-form" class="settings">
+            <article class="card">
+              <div class="card-head"><h2>منبع قیمت</h2><button type="button" class="btn btn-ink-outline btn-sm" id="refresh-prices"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>دریافت دوباره</button></div>
+              <div id="price-source"></div>
+              <label class="check"><input type="checkbox" name="tradingOpen"> معاملات باز است</label>
+              <label class="check"><input type="checkbox" name="useManualOnly"> فقط از قیمت دستی استفاده شود</label>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>حاشیه سود</h2></div>
+              <p class="help">درصد نسبت به میانگین خرید و فروش منبع.</p>
+              <div class="grid2">
+                <div class="field"><label for="m-lb">همکاران · خرید از آن‌ها</label><input id="m-lb" name="licensed.buy" class="ltr num"></div>
+                <div class="field"><label for="m-ls">همکاران · فروش به آن‌ها</label><input id="m-ls" name="licensed.sell" class="ltr num"></div>
+                <div class="field"><label for="m-rb">مشتریان · خرید از آن‌ها</label><input id="m-rb" name="retail.buy" class="ltr num"></div>
+                <div class="field"><label for="m-rs">مشتریان · فروش به آن‌ها</label><input id="m-rs" name="retail.sell" class="ltr num"></div>
+              </div>
+              <div class="field"><label for="cap">سقف هر سفارش آنلاین مشتریان (تومان)</label><input id="cap" name="retailOrderCap" class="ltr num"></div>
+            </article>
+            <article class="card span-2">
+              <div class="card-head"><h2>شعب و پیام سایت</h2></div>
+              <div class="grid2">
+                <div class="field"><label for="branches-in">شعب — هر خط: شهر | نشانی | تلفن</label><textarea id="branches-in" name="branches" rows="3" placeholder="یزد | میدان امیرچخماق | 035-36200000"></textarea></div>
+                <div class="field"><label for="notice-in">پیام بالای سایت (خالی یعنی بدون پیام)</label><input id="notice-in" name="notice"></div>
+              </div>
+            </article>
+            <article class="card span-2">
+              <div class="card-head"><h2>قیمت دستی (تومان)</h2></div>
+              <p class="help">اگر منبع قطع شود یا «فقط قیمت دستی» روشن باشد، این قیمت‌ها نمایش داده می‌شوند. خانه خالی یعنی آن قلم قیمت دستی ندارد.</p>
+              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید</th><th>فروش</th></tr></thead><tbody id="manual"></tbody></table></div>
+            </article>
+            <div class="save-bar span-2"><span id="settings-msg"></span><button class="btn btn-crimson">ذخیره تنظیمات</button></div>
+          </form>
+        </section>
+      </div>
     </div>
-  </div></main>
+  </div>
   <script src="/js/common.js"></script>
   <script src="/js/admin.js"></script>
 </body>
