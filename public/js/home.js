@@ -153,6 +153,35 @@
     }).join('');
     reveal($('#branch-list'));
   });
+  // ---------- اسلایدر بنر: کشیدن با انگشت با scroll-snap، پخش خودکار فقط وقتی دیده می‌شود ----------
+  (() => {
+    const track = $('#slides'); if (!track) return;
+    const slides = [...track.children]; const dots = $('#dots');
+    let cur = 0; let paused = false; let seen = false;
+    dots.innerHTML = slides.map((_, i) => `<button type="button" aria-label="بنر ${(i + 1).toLocaleString('fa-IR')}"></button>`).join('');
+    const mark = (i) => { cur = i; [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === i))); };
+    const go = (i) => {
+      const n = (i + slides.length) % slides.length;
+      const t = slides[n].getBoundingClientRect(); const r = track.getBoundingClientRect();
+      track.scrollBy({ left: t.left - r.left });
+      mark(n);
+    };
+    mark(0);
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(slides.indexOf(e.target)); }), { root: track, threshold: 0.6 });
+      slides.forEach((sl) => io.observe(sl));
+      new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.3 }).observe(track);
+    }
+    dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go([...dots.children].indexOf(b)); });
+    $('.slider .prev').addEventListener('click', () => go(cur - 1));
+    $('.slider .next').addEventListener('click', () => go(cur + 1));
+    const sl = $('.slider');
+    sl.addEventListener('pointerenter', () => { paused = true; });
+    sl.addEventListener('pointerleave', () => { paused = false; });
+    sl.addEventListener('focusin', () => { paused = true; });
+    sl.addEventListener('focusout', () => { paused = false; });
+    if (motion && slides.length > 1) setInterval(() => { if (!paused && seen && !document.hidden) go(cur + 1); }, 6000);
+  })();
   loadPrices();
   setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
 })();
