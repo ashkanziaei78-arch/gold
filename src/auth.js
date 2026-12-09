@@ -65,7 +65,8 @@ async function attachUser(req, _res, next) {
     const p = readToken(c[COOKIE]);
     req.user = p ? await store.get().get('user', p.uid) : null;
     const a = readToken(c[ADMIN_COOKIE]);
-    req.isAdmin = !!(a && a.admin);
+    // مدیر: ورود با رمز اصلی یا کاربری که نقش admin دارد
+    req.isAdmin = !!(a && a.admin) || !!(req.user && req.user.role === 'admin');
     next();
   } catch (e) { next(e); }
 }

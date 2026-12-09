@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ملک ثابت کوین | خرید و فروش سکه و طلا، استعلام کد سکه</title>
   <meta name="description" content="قیمت لحظه‌ای سکه امامی، بهار آزادی، نیم، ربع و طلای ۱۸ عیار. استعلام اصالت سکه با کد اختصاصی. نرخ ویژه همکاران دارای پروانه کسب.">
-  <meta name="theme-color" content="#0d0d0f">
-  <link rel="preload" href="/fonts/vazirmatn-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#0c231c">
+  <link rel="preload" href="/fonts/dana-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/reem-kufi-arabic-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d4af37'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c9a45c'/%3E%3C/svg%3E">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
@@ -17,37 +18,49 @@
   <div class="notice" id="notice" hidden><div class="wrap"></div></div>
 
   <main>
-    <section class="hero" id="verify">
+    <section class="hero">
       <div class="wrap">
-        <div>
-          <div class="eyebrow">پیش از خرید، کد سکه را استعلام کنید</div>
-          <h1>اصالت سکه را<br>با <em>کد روی بسته</em> بسنجید.</h1>
-          <p class="lead">سکه‌هایی که ما می‌فروشیم وکیوم و پلمب می‌شوند و کد اختصاصی روی بسته چاپ می‌شود. کد را وارد کنید تا نوع سکه، وزن و وضعیت آن را ببینید.</p>
-          <div class="hero-quote" id="hero-quote">
-            <div><span>سکه امامی · فروش</span><strong class="num" data-q="emami">—</strong> <small>تومان</small></div>
-            <div><span>طلای ۱۸ عیار · هر گرم</span><strong class="num" data-q="gold18">—</strong> <small>تومان</small></div>
-          </div>
-        </div>
-
-        <div class="pack" id="pack">
-          <div class="pack-head"><b>ملک ثابت کوین</b><span>بسته‌بندی پلمب · عیار ۹۰۰</span></div>
-          <div class="coin" aria-hidden="true"><div>ملک ثابت<small>MALEK SABET</small></div></div>
-          <div class="stamp" id="stamp" aria-hidden="true"></div>
-          <form class="verify-form" id="verify-form" novalidate>
-            <label for="coin-code">کد درج‌شده روی بسته سکه</label>
-            <div class="verify-row">
-              <input id="coin-code" name="code" autocomplete="off" inputmode="latin" maxlength="24" placeholder="MSC-0000-0000" aria-describedby="code-hint">
-              <button class="btn btn-primary" type="submit">استعلام</button>
-            </div>
-            <p class="hint" id="code-hint">کد زیر بارکد پشت بسته چاپ شده است؛ خط تیره لازم نیست.</p>
-          </form>
-          <div class="result" id="verify-result" role="status" aria-live="polite"></div>
+        <div class="seal" aria-hidden="true">م</div>
+        <h1>ملک ثابت کوین</h1>
+        <p class="latin">MALEK SABET COIN</p>
+        <p class="lead">خرید و فروش سکه و طلا با نرخ لحظه‌ای؛ هر سکه پلمب‌شده با بارکد و کد اختصاصی.</p>
+        <div class="apps">
+          <a class="app-btn retail" href="/account?type=retail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span><b>اپلیکیشن مشتریان بدون مجوز</b><small>دسترسی سریع و آسان</small></span></a>
+          <a class="app-btn licensed" href="/account?type=licensed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span><b>اپلیکیشن مشتریان دارای مجوز</b><small>دسترسی کامل با احراز هویت</small></span></a>
         </div>
       </div>
       <p class="photo-credit">عکس: <a href="https://unsplash.com/@zlataky?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Zlaťáky.cz</a> در <a href="https://unsplash.com/?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Unsplash</a></p>
     </section>
 
-    <section class="block" id="prices">
+    <section class="verify" id="verify">
+      <div class="wrap">
+        <h2>اصالت‌سنجی</h2>
+        <p class="sub">استعلام اصالت بسته‌بندی سکه با بارکد بسته یا کد پشت سکه</p>
+        <div class="verify-card pack" id="pack">
+          <form id="verify-form" novalidate>
+            <label class="sr" for="coin-code">بارکد بسته یا کد پشت سکه</label>
+            <div class="verify-row">
+              <input id="coin-code" name="code" autocomplete="off" inputmode="latin" maxlength="30" placeholder="بارکد یا کد پشت سکه" aria-describedby="code-hint">
+              <button class="btn btn-primary" type="submit">استعلام</button>
+            </div>
+            <p class="hint" id="code-hint">عدد زیر بارکد روی بسته، یا کد حک‌شده پشت سکه را وارد کنید؛ فاصله و خط تیره لازم نیست.</p>
+          </form>
+          <div class="result-wrap"><div class="stamp" id="stamp" aria-hidden="true"></div><div class="result" id="verify-result" role="status" aria-live="polite"></div></div>
+        </div>
+        <div class="more">
+          <a class="btn btn-outline" href="#branches">لیست شعب</a>
+          <a class="btn btn-ghost" href="#site-footer">تماس با ما</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap features" aria-label="ویژگی‌ها">
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg><span><b>پشتیبانی ۲۴/۷</b><small>پاسخ‌گویی تلفنی و آنلاین</small></span></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M9.5 9l1.8 1.8L15 7.2"/><path d="M8.5 14.2L7 22l5-2.5 5 2.5-1.5-7.8"/></svg><span><b>تضمین خلوص</b><small>عیار ۹۰۰ با کد اختصاصی</small></span></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/></svg><span><b>تراکنش‌های امن</b><small>فاکتور رسمی و قیمت قفل‌شده</small></span></div>
+    </div>
+
+    <section class="block board" id="prices">
       <div class="wrap">
         <div class="section-head">
           <div>
@@ -91,7 +104,7 @@
               <li><span>فعال‌سازی</span><span>پس از بررسی پروانه توسط کارشناس</span></li>
               <li><span>تسویه</span><span>حواله، چک صیادی یا حضوری</span></li>
             </ul>
-            <a class="btn btn-gold" href="/account?type=licensed">ثبت‌نام همکاران</a>
+            <a class="btn btn-crimson" href="/account?type=licensed">ثبت‌نام همکاران</a>
           </article>
           <article class="cust">
             <h3>مشتریان بدون مجوز</h3>
@@ -103,9 +116,16 @@
               <li><span>فعال‌سازی</span><span>بلافاصله پس از تأیید پیامکی</span></li>
               <li><span>تحویل</span><span>حضوری در شعبه با فاکتور رسمی</span></li>
             </ul>
-            <a class="btn btn-primary" href="/account?type=retail">ثبت‌نام و خرید</a>
+            <a class="btn btn-outline" href="/account?type=retail">ثبت‌نام و خرید</a>
           </article>
         </div>
+      </div>
+    </section>
+
+    <section class="block" id="branches">
+      <div class="wrap">
+        <div class="section-head"><div><h2>شعب ملک ثابت کوین</h2><p>تحویل حضوری سکه با فاکتور رسمی در شعب</p></div></div>
+        <div class="branches" id="branch-list"></div>
       </div>
     </section>
 
@@ -116,7 +136,7 @@
             <h2>خرید طلای آبشده</h2>
             <p>معاملات آبشده نقدی و فردایی در سایت مجموعه ما انجام می‌شود. با زدن دکمه به آن‌جا منتقل می‌شوید.</p>
           </div>
-          <a class="btn" href="/api/go/melted" rel="noopener">رفتن به سایت آبشده ←</a>
+          <a class="btn btn-primary" href="/api/go/melted" rel="noopener">رفتن به سایت آبشده</a>
         </div>
       </div>
     </section>
@@ -136,7 +156,7 @@
     <section class="block" id="faq">
       <div class="wrap">
         <div class="section-head"><div><h2>پرسش‌های پرتکرار</h2></div></div>
-        <details><summary>اگر کد سکه پیدا نشد چه کنم؟</summary><p>سکه را نخرید و با شماره پشتیبانی تماس بگیرید. کدهای واقعی فقط از بسته‌بندی ملک ثابت کوین صادر می‌شوند.</p></details>
+        <details><summary>اگر بارکد یا کد سکه پیدا نشد چه کنم؟</summary><p>سکه را نخرید و با شماره پشتیبانی تماس بگیرید. کدهای واقعی فقط از بسته‌بندی ملک ثابت کوین صادر می‌شوند.</p></details>
         <details><summary>چرا یک کد چند بار استعلام شده است؟</summary><p>هر استعلام ثبت می‌شود. اگر سکه را تازه خریده‌اید و کد چند بار استعلام شده، ممکن است کد از روی بسته دیگری کپی شده باشد؛ سلامت پلمب را بررسی کنید.</p></details>
         <details><summary>تفاوت «خرید از شما» و «فروش به شما» چیست؟</summary><p>«فروش به شما» قیمتی است که شما می‌پردازید و «خرید از شما» قیمتی که ما برای سکه یا طلای شما پرداخت می‌کنیم.</p></details>
         <details><summary>همکاران چه زمانی قیمت همکاری را می‌بینند؟</summary><p>پس از تأیید پروانه کسب توسط کارشناس؛ تا آن زمان حساب با نرخ مصرف‌کننده فعال است.</p></details>

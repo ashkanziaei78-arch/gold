@@ -32,13 +32,15 @@ const MSC = (() => {
       const acc = s.user ? (s.user.fullName ? esc(s.user.fullName.split(' ')[0]) : 'حساب من') : 'ورود / ثبت‌نام';
       hdr.className = 'site-header';
       hdr.innerHTML = `<div class="wrap">
-        <a class="brand" href="/"><span class="mark" aria-hidden="true">م</span><span>${esc(s.brandFa)}<small>${esc(s.brandEn).toUpperCase()}</small></span></a>
+        <a class="brand" href="/"><span class="mark" aria-hidden="true">م</span><span>${esc(s.brandFa)}<small dir="ltr">${esc(s.brandEn).toUpperCase()}</small></span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav">منو</button>
         <nav class="nav" id="nav" aria-label="منوی اصلی">
           <a href="/#prices">نرخ لحظه‌ای</a>
-          <a href="/#verify">استعلام کد سکه</a>
+          <a href="/#verify">اصالت‌سنجی</a>
           <a href="/#customers">همکاران و مشتریان</a>
+          <a href="/#branches">شعب</a>
           <a href="/api/go/melted" rel="noopener">خرید آبشده</a>
+          ${s.isAdmin ? '<a href="/admin">پنل مدیریت</a>' : ''}
           <a class="cta" href="/account">${acc}</a>
         </nav></div>`;
       const btn = $('.menu-btn', hdr);
@@ -57,7 +59,7 @@ const MSC = (() => {
       ftr.innerHTML = `<div class="wrap">
         <div><h4>${esc(s.brandFa)}</h4><p>خرید و فروش سکه و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه.</p>
         <p>تلفن: <span class="num">${esc(s.contactPhone || '')}</span><br>نشانی: ${esc(s.contactAddress || '')}</p></div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/#verify">استعلام کد سکه</a><a href="/account">ثبت سفارش</a><a href="/api/go/melted">خرید طلای آبشده</a></div>
+        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/account">ثبت سفارش</a><a href="/api/go/melted">خرید طلای آبشده</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a><a href="/#faq">پرسش‌های پرتکرار</a></div>
       </div><div class="copy wrap">© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</div>`;
     }

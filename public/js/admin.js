@@ -24,14 +24,15 @@
       <td>${u.type === 'licensed' ? 'دارای پروانه' : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
       <td>${u.type === 'licensed' ? esc(u.shopName) + '<br><span class="num">' + esc(u.licenseNumber) + '</span>' : ''}</td>
       <td><span class="badge ${u.status}">${STATUS[u.status] || u.status}</span></td>
-      <td>${u.type === 'licensed' ? `<button class="btn btn-primary btn-sm" data-user="${esc(u.id)}" data-status="approved">تأیید</button> <button class="btn btn-ghost btn-sm" data-user="${esc(u.id)}" data-status="rejected">رد</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">کاربری ثبت نشده است.</td></tr>';
+      <td>${u.role === 'admin' ? `<span class="badge admin">مدیر</span><br><button class="btn btn-ghost btn-sm" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ghost btn-sm" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</td>
+      <td>${u.type === 'licensed' ? `<button class="btn btn-primary btn-sm" data-user="${esc(u.id)}" data-status="approved">تأیید</button> <button class="btn btn-ghost btn-sm" data-user="${esc(u.id)}" data-status="rejected">رد</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">کاربری ثبت نشده است.</td></tr>';
 
     $('#coin-types').textContent = Object.entries(d.coinTypes).map(([k, v]) => `${k} (${v})`).join('، ');
     $('#coins-total').textContent = fmt(d.coins.total);
     $('#coins').innerHTML = d.coins.recent.map((c) => `<tr>
-      <td class="code">${esc(c.code)}</td><td>${esc(d.coinTypes[c.type] || c.type)}</td><td class="num">${esc(c.year || '')}</td>
+      <td class="code">${esc(c.code)}</td><td class="code">${esc(c.barcode || '—')}</td><td>${esc(d.coinTypes[c.type] || c.type)}</td><td class="num">${esc(c.year || '')}</td>
       <td class="num">${fmt(c.checks || 0)}</td>
-      <td>${select(['valid', 'sold', 'blocked'], c.status, `data-coin="${esc(c.code)}"`)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">هنوز کدی ثبت نشده است.</td></tr>';
+      <td>${select(['valid', 'sold', 'blocked'], c.status, `data-coin="${esc(c.code)}"`)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">هنوز سکه‌ای ثبت نشده است.</td></tr>';
 
     const p = d.price;
     $('#price-source').innerHTML = `<p>آدرس منبع: <span class="code">${esc(p.sourceUrl)}</span><br>وضعیت: <b>${SOURCE[p.source] || p.source}</b>${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}${p.error ? `<br><span class="msg error">${esc(p.error)}</span>` : ''}</p>`;
@@ -42,6 +43,7 @@
     f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
     f.notice.value = s.notice || '';
+    f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
     f.useManualOnly.checked = s.useManualOnly;
     $('#manual').innerHTML = d.items.map((it) => {
@@ -61,8 +63,29 @@
   });
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-user]');
-    if (!t) return;
-    try { await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } }); load(); } catch (err) { alert(err.message); }
+    const r = e.target.closest('[data-role-user]');
+    try {
+      if (t) await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } });
+      else if (r) {
+        if (r.dataset.role === 'admin' && !confirm('این کاربر به همه بخش‌های پنل مدیریت دسترسی پیدا می‌کند. ادامه می‌دهید؟')) return;
+        await api(`/admin/users/${r.dataset.roleUser}/role`, { body: { role: r.dataset.role } });
+      } else return;
+      load();
+    } catch (err) { alert(err.message); }
+  });
+
+  $('#user-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const r = await api('/admin/users', { body: {
+        mobile: toEn(f.mobile.value), fullName: f.fullName.value, nationalCode: toEn(f.nationalCode.value), type: f.type.value,
+        shopName: f.shopName.value, licenseNumber: toEn(f.licenseNumber.value), role: f.admin.checked ? 'admin' : undefined,
+      } });
+      msg('user-msg', `${r.user.fullName} ذخیره شد${r.user.role === 'admin' ? ' (مدیر)' : ''}.`, 'ok');
+      f.reset();
+      load();
+    } catch (err) { msg('user-msg', err.message); }
   });
 
   document.querySelectorAll('.admin-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
@@ -88,7 +111,7 @@
     try {
       await api('/admin/settings', { body: {
         margins: { licensed: { buy: f['licensed.buy'].value, sell: f['licensed.sell'].value }, retail: { buy: f['retail.buy'].value, sell: f['retail.sell'].value } },
-        retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value,
+        retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');
@@ -97,7 +120,10 @@
   });
 
   $('#refresh-prices').addEventListener('click', async () => { await api('/admin/prices/refresh', { body: {} }); load(); });
-  $('#admin-logout').addEventListener('click', async () => { await api('/admin/logout', { body: {} }); location.reload(); });
+  $('#admin-logout').addEventListener('click', async () => {
+    await Promise.all([api('/admin/logout', { body: {} }), api('/auth/logout', { body: {} })]);
+    location.href = '/';
+  });
   $('#admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await api('/admin/login', { body: { password: $('#pw').value } }); location.reload(); } catch (err) { msg('login-msg', err.message); }

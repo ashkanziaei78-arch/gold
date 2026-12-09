@@ -39,10 +39,6 @@
       $('#tier-label').innerHTML = r.tier === 'licensed'
         ? '<span class="tier licensed">نرخ همکاران</span>'
         : '<span class="tier retail">نرخ مشتریان</span>';
-      for (const el of document.querySelectorAll('[data-q]')) {
-        const it = items.find((i) => i.key === el.dataset.q);
-        el.textContent = it ? fmt(it.sell) : '—';
-      }
       const tick = items.map((it) => `<span>${esc(it.title)}<b>${it.unit === 'usd' ? fmtUsd(it.sell) : fmt(it.sell)}</b></span>`).join('');
       // دو بار تکرار برای حرکت پیوسته
       $('#ticker').innerHTML = tick ? tick + tick : '<span>قیمتی در دسترس نیست</span>';
@@ -84,7 +80,8 @@
       let html = `<strong>${esc(r.message)}</strong>`;
       if (r.found) {
         html += `<dl>
-          <dt>کد</dt><dd class="code">${esc(r.code)}</dd>
+          <dt>کد پشت سکه</dt><dd class="code">${esc(r.code)}</dd>
+          ${r.barcode ? `<dt>بارکد بسته</dt><dd class="code">${esc(r.barcode)}</dd>` : ''}
           <dt>نوع</dt><dd>${esc(r.coin.typeTitle)}</dd>
           ${r.coin.weight ? `<dt>وزن</dt><dd class="num">${fmtUsd(r.coin.weight)} گرم</dd>` : ''}
           <dt>عیار</dt><dd class="num">${fmt(r.coin.purity)}</dd>
@@ -108,7 +105,23 @@
   const qcode = new URLSearchParams(location.search).get('code');
   if (qcode) { $('#coin-code').value = qcode; form.requestSubmit(); }
 
-  renderChrome();
+  // شعب: عکس برای شهرهایی که عکس دارند (Unsplash)
+  const PHOTOS = {
+    تهران: ['tehran', 'Mohammad Amirahmadi', 'm_amirahmadi'],
+    یزد: ['yazd', 'Hasan Almasi', 'hasanalmasi'],
+  };
+  const utm = '?utm_source=malek_sabet_coin&utm_medium=referral';
+  renderChrome().then((s) => {
+    $('#branch-list').innerHTML = (s.branches || []).map((b) => {
+      const ph = PHOTOS[b.city];
+      return `<article class="branch ${ph ? ph[0] : ''}">
+        ${ph ? `<p class="credit">عکس: <a href="https://unsplash.com/@${ph[2]}${utm}" rel="noopener">${esc(ph[1])}</a> / <a href="https://unsplash.com/${utm}" rel="noopener">Unsplash</a></p>` : ''}
+        <div class="body"><h3>شعبه ${esc(b.city)}</h3>
+        ${b.address ? `<p>${esc(b.address)}</p>` : ''}
+        ${b.phone ? `<a class="btn btn-outline btn-sm" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">تماس: <span class="num" dir="ltr">${esc(b.phone)}</span></a>` : ''}</div>
+      </article>`;
+    }).join('');
+  });
   loadPrices();
   setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
 })();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#0d0d0f">
+  <meta name="theme-color" content="#0c231c">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -19,13 +19,14 @@
         <button class="btn btn-primary">ورود</button>
       </form>
       <div id="login-msg"></div>
+      <p class="muted mt">مدیرانی که با شماره موبایل تعریف شده‌اند از <a href="/account">صفحه ورود با موبایل</a> وارد شوند و سپس به این صفحه برگردند.</p>
     </section>
 
     <div id="admin" hidden>
       <div class="admin-tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="orders">سفارش‌ها</button>
         <button role="tab" aria-selected="false" data-tab="users">مشتریان و همکاران</button>
-        <button role="tab" aria-selected="false" data-tab="coins">کدهای سکه</button>
+        <button role="tab" aria-selected="false" data-tab="coins">بارکد و کد سکه‌ها</button>
         <button role="tab" aria-selected="false" data-tab="prices">قیمت و تنظیمات</button>
         <button class="btn btn-ghost btn-sm" id="admin-logout">خروج</button>
       </div>
@@ -36,21 +37,36 @@
       </section>
 
       <section class="panel" data-pane="users" hidden>
-        <h2>مشتریان و همکاران</h2>
+        <h2>افزودن کاربر</h2>
+        <form id="user-form" novalidate>
+          <div class="grid3">
+            <div class="field"><label for="u-mobile">موبایل</label><input id="u-mobile" name="mobile" class="ltr num" inputmode="numeric" placeholder="09121234567" required></div>
+            <div class="field"><label for="u-name">نام و نام خانوادگی</label><input id="u-name" name="fullName" required></div>
+            <div class="field"><label for="u-nc">کد ملی (اختیاری)</label><input id="u-nc" name="nationalCode" class="ltr num" inputmode="numeric"></div>
+            <div class="field"><label for="u-type">نوع</label><select id="u-type" name="type"><option value="retail">بدون مجوز</option><option value="licensed">دارای پروانه (تأییدشده)</option></select></div>
+            <div class="field"><label for="u-shop">واحد صنفی (برای دارای پروانه)</label><input id="u-shop" name="shopName"></div>
+            <div class="field"><label for="u-lic">شماره پروانه</label><input id="u-lic" name="licenseNumber" class="ltr num"></div>
+          </div>
+          <div class="field"><label><input type="checkbox" name="admin"> دسترسی مدیر داشته باشد</label></div>
+          <button class="btn btn-primary">افزودن کاربر</button>
+        </form>
+        <div id="user-msg"></div>
+        <h2 class="mt">مشتریان، همکاران و مدیران</h2>
         <p class="muted">همکاران دارای پروانه پس از تأیید شما نرخ همکاری می‌بینند. شماره پروانه را با سامانه اتحادیه یا پروانه فیزیکی تطبیق دهید.</p>
-        <div class="table-wrap"><table class="table"><thead><tr><th>نام</th><th>موبایل / کد ملی</th><th>نوع</th><th>واحد صنفی / پروانه</th><th>وضعیت</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>نام</th><th>موبایل / کد ملی</th><th>نوع</th><th>واحد صنفی / پروانه</th><th>وضعیت</th><th>نقش</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
       </section>
 
       <section class="panel" data-pane="coins" hidden>
-        <h2>ثبت کد سکه</h2>
-        <p class="muted">هر خط یک سکه: <span class="code">کد,نوع,وزن,سال,سری</span> — نوع یکی از: <span id="coin-types"></span></p>
+        <h2>ثبت سکه‌های ضرب‌شده</h2>
+        <p class="muted">هر خط یک سکه به این ترتیب: <b>کد پشت سکه، بارکد بسته، نوع، وزن، سال، سری</b> (جدا با ویرگول انگلیسی) — بارکد اختیاری است. نوع یکی از: <span id="coin-types"></span>. می‌توانید ستون‌ها را از اکسل کپی کنید (جداکننده تب).</p>
+        <p class="muted">مردم با هر کدام از «کد پشت سکه» یا «بارکد بسته» در صفحه اول استعلام می‌گیرند.</p>
         <form id="coins-form">
-          <div class="field"><label for="coin-lines">کدها</label><textarea id="coin-lines" rows="6" class="ltr" placeholder="MSC10000001,emami,8.133,1403,A1"></textarea></div>
-          <button class="btn btn-primary">ثبت کدها</button>
+          <div class="field"><label for="coin-lines">لیست سکه‌ها</label><textarea id="coin-lines" rows="8" class="code-in" placeholder="MSC10000001,6260000000017,emami,8.133,1403,A1"></textarea></div>
+          <button class="btn btn-primary">ثبت لیست</button>
         </form>
         <div id="coins-msg"></div>
         <h2 class="mt">آخرین کدها (<span id="coins-total" class="num"></span> کد)</h2>
-        <div class="table-wrap"><table class="table"><thead><tr><th>کد</th><th>نوع</th><th>سال</th><th>استعلام</th><th>وضعیت</th></tr></thead><tbody id="coins"></tbody></table></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>کد پشت سکه</th><th>بارکد</th><th>نوع</th><th>سال</th><th>استعلام</th><th>وضعیت</th></tr></thead><tbody id="coins"></tbody></table></div>
       </section>
 
       <section class="panel" data-pane="prices" hidden>
@@ -66,6 +82,7 @@
             <div class="field"><label>مشتریان · فروش به آن‌ها</label><input name="retail.sell" class="ltr num"></div>
             <div class="field"><label>سقف هر سفارش آنلاین مشتریان (تومان)</label><input name="retailOrderCap" class="ltr num"></div>
           </div>
+          <div class="field"><label for="branches-in">شعب — هر خط: شهر | نشانی | تلفن (برای تهران و یزد عکس شهر نمایش داده می‌شود)</label><textarea id="branches-in" name="branches" rows="3"></textarea></div>
           <div class="field"><label for="notice-in">پیام بالای سایت (خالی = بدون پیام)</label><input id="notice-in" name="notice"></div>
           <div class="field"><label><input type="checkbox" name="tradingOpen"> معاملات باز است</label></div>
           <h2>قیمت دستی (تومان) — جایگزین در صورت قطعی منبع</h2>

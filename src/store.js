@@ -75,6 +75,7 @@ class PgBackend {
         created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (kind, id))`;
       await this.sql`CREATE INDEX IF NOT EXISTS records_kind_created ON records (kind, created_at DESC)`;
       await this.sql`CREATE INDEX IF NOT EXISTS records_user_mobile ON records ((data->>'mobile')) WHERE kind = 'user'`;
+      await this.sql`CREATE INDEX IF NOT EXISTS records_coin_barcode ON records ((data->>'barcode')) WHERE kind = 'coin'`;
       await this.sql`CREATE INDEX IF NOT EXISTS records_order_user ON records ((data->>'userId')) WHERE kind = 'order'`;
     })().catch((e) => { this.ready = null; throw e; }));
   }

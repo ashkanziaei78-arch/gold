@@ -26,8 +26,9 @@ const ORDER_STATUS = ['pending', 'confirmed', 'done', 'cancelled'];
 const publicUser = (u) => u && ({
   id: u.id, mobile: u.mobile, type: u.type, status: u.status, fullName: u.fullName,
   nationalCode: u.nationalCode, shopName: u.shopName, licenseNumber: u.licenseNumber,
-  city: u.city, createdAt: u.createdAt, tier: auth.tierOf(u),
+  city: u.city, createdAt: u.createdAt, tier: auth.tierOf(u), role: u.role === 'admin' ? 'admin' : 'user',
 });
+const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 
 // ---------------- عمومی ----------------
 router.get('/site', a(async (req, res) => {
@@ -35,7 +36,8 @@ router.get('/site', a(async (req, res) => {
   res.json({
     brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: config.contactPhone,
     contactAddress: config.contactAddress, notice: s.notice, tradingOpen: s.tradingOpen,
-    coinTypes: COIN_TYPES, user: publicUser(req.user),
+    coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
+    branches: s.branches && s.branches.length ? s.branches : [{ city: 'تهران', address: config.contactAddress, phone: config.contactPhone }],
   });
 }));
 
@@ -55,15 +57,21 @@ router.get('/health', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, 
   res.set('Cache-Control', 'no-store').json({ db, storage: config.databaseUrl ? 'postgres' : 'file', priceSource: r.source, priceError: r.error || null, items: Object.keys(r.base).length });
 }));
 
-// استعلام کد سکه
+// استعلام سکه با کد پشت سکه یا بارکد بسته‌بندی
 router.get('/coins/verify', rateLimiter({ windowMs: 60_000, max: 20 }), a(async (req, res) => {
-  const code = normalizeCoinCode(req.query.code);
-  if (!/^[A-Z0-9]{6,20}$/.test(code)) return res.status(400).json({ error: 'کد سکه باید ۶ تا ۲۰ کاراکتر (حروف انگلیسی و عدد) باشد.' });
+  const q = normalizeCoinCode(req.query.code);
+  if (!BARCODE_RE.test(q)) return res.status(400).json({ error: 'کد یا بارکد باید ۶ تا ۲۴ کاراکتر (حروف انگلیسی و عدد) باشد.' });
   // شمارنده استعلام به صورت اتمیک افزایش می‌یابد؛ مقدار قبلی برگردانده می‌شود
-  const coin = await st().incr('coin', code, 'checks', { lastCheckAt: new Date().toISOString() });
+  const bump = (id) => st().incr('coin', id, 'checks', { lastCheckAt: new Date().toISOString() });
+  let coin = await bump(q);
   if (!coin) {
-    return res.json({ found: false, code, message: 'این کد در سامانه ملک ثابت کوین ثبت نشده است. از خرید این سکه خودداری کنید و با پشتیبانی تماس بگیرید.' });
+    const byBarcode = await st().findOne('coin', 'barcode', q);
+    if (byBarcode) coin = await bump(byBarcode.code);
   }
+  if (!coin) {
+    return res.json({ found: false, code: q, message: 'این کد یا بارکد در سامانه ملک ثابت کوین ثبت نشده است. از خرید این سکه خودداری کنید و با پشتیبانی تماس بگیرید.' });
+  }
+  const code = coin.code;
   const previousChecks = coin.checks || 0;
   const lastCheckAt = coin.lastCheckAt || null;
   const statusMsg = {
@@ -74,6 +82,8 @@ router.get('/coins/verify', rateLimiter({ windowMs: 60_000, max: 20 }), a(async 
   res.json({
     found: true,
     code,
+    barcode: coin.barcode || null,
+    matchedBy: q === code ? 'code' : 'barcode',
     status: coin.status,
     message: statusMsg,
     coin: {
@@ -226,6 +236,36 @@ router.get('/admin/overview', a(async (req, res) => {
   });
 }));
 
+// افزودن کاربر توسط مدیر (یا به‌روزرسانی با همان موبایل)
+router.post('/admin/users', a(async (req, res) => {
+  const b = req.body || {};
+  const mobile = normalizeMobile(b.mobile);
+  if (!mobile) return res.status(400).json({ error: 'شماره موبایل معتبر نیست.' });
+  const type = b.type === 'licensed' ? 'licensed' : 'retail';
+  const fullName = cleanText(b.fullName, 80);
+  if (fullName.length < 3) return res.status(400).json({ error: 'نام و نام خانوادگی را کامل وارد کنید.' });
+  const nationalCode = toEnDigits(b.nationalCode || '').trim();
+  if (nationalCode && !isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
+  const now = new Date().toISOString();
+  const u = (await st().findOne('user', 'mobile', mobile)) || { id: st().id('u'), mobile, createdAt: now };
+  Object.assign(u, { type, fullName, status: type === 'licensed' ? 'approved' : 'active', role: b.role === 'admin' ? 'admin' : (u.role || 'user'), updatedAt: now });
+  if (nationalCode) u.nationalCode = nationalCode;
+  if (type === 'licensed') Object.assign(u, { shopName: cleanText(b.shopName, 80) || u.shopName, licenseNumber: toEnDigits(cleanText(b.licenseNumber, 30)) || u.licenseNumber });
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
+
+// مدیر کردن یا برداشتن دسترسی مدیر
+router.post('/admin/users/:id/role', a(async (req, res) => {
+  const u = await st().get('user', req.params.id);
+  if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
+  const role = req.body.role === 'admin' ? 'admin' : 'user';
+  if (role === 'user' && req.user && req.user.id === u.id) return res.status(400).json({ error: 'نمی‌توانید دسترسی مدیر خودتان را بردارید.' });
+  u.role = role;
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
+
 router.post('/admin/users/:id/status', a(async (req, res) => {
   const u = await st().get('user', req.params.id);
   if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
@@ -246,20 +286,26 @@ router.post('/admin/orders/:id/status', a(async (req, res) => {
   res.json({ order: o });
 }));
 
-// ثبت گروهی کد سکه — هر خط: کد,نوع,وزن,سال,سری
+// ثبت گروهی سکه‌های ضرب‌شده — هر خط: کد پشت سکه,بارکد,نوع,وزن,سال,سری
+// (قالب قدیمی بدون بارکد «کد,نوع,...» هم پذیرفته می‌شود)
 router.post('/admin/coins', a(async (req, res) => {
   const lines = String(req.body.lines || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length > 2000) return res.status(400).json({ error: 'در هر بار حداکثر ۲۰۰۰ کد ثبت کنید.' });
-  const existing = new Set();
+  const seen = new Set();
   const added = []; const errors = [];
   for (const [i, line] of lines.entries()) {
-    const [rawCode, type = 'emami', weight, year, batch] = line.split(/[,،\t]/).map((x) => x.trim());
+    const f = line.split(/[,،\t;]/).map((x) => x.trim());
+    if (COIN_TYPES[f[1]]) f.splice(1, 0, ''); // قالب قدیمی بدون بارکد
+    const [rawCode, rawBarcode, type = 'emami', weight, year, batch] = f;
     const code = normalizeCoinCode(rawCode);
-    if (!/^[A-Z0-9]{6,20}$/.test(code)) { errors.push(`خط ${i + 1}: کد نامعتبر`); continue; }
-    if (existing.has(code) || (await st().get('coin', code))) { errors.push(`خط ${i + 1}: کد ${code} تکراری است`); continue; }
+    const barcode = normalizeCoinCode(rawBarcode);
+    if (!BARCODE_RE.test(code)) { errors.push(`خط ${i + 1}: کد نامعتبر`); continue; }
+    if (barcode && !BARCODE_RE.test(barcode)) { errors.push(`خط ${i + 1}: بارکد نامعتبر`); continue; }
     if (!COIN_TYPES[type]) { errors.push(`خط ${i + 1}: نوع «${type}» نامعتبر است`); continue; }
-    const coin = { code, type, weight: parseNumber(weight) || null, purity: 900, year: toEnDigits(year || ''), batch: cleanText(batch, 30), status: 'valid', checks: 0, createdAt: new Date().toISOString() };
-    await st().put('coin', code, coin); existing.add(code); added.push(code);
+    if (seen.has(code) || (await st().get('coin', code))) { errors.push(`خط ${i + 1}: کد ${code} تکراری است`); continue; }
+    if (barcode && (seen.has(barcode) || (await st().get('coin', barcode)) || (await st().findOne('coin', 'barcode', barcode)))) { errors.push(`خط ${i + 1}: بارکد ${barcode} تکراری است`); continue; }
+    const coin = { code, barcode: barcode || null, type, weight: parseNumber(weight) || null, purity: 900, year: toEnDigits(year || ''), batch: cleanText(batch, 30), status: 'valid', checks: 0, createdAt: new Date().toISOString() };
+    await st().put('coin', code, coin); seen.add(code); if (barcode) seen.add(barcode); added.push(code);
   }
   res.json({ added: added.length, errors });
 }));
@@ -295,6 +341,11 @@ router.post('/admin/settings', a(async (req, res) => {
   if (typeof b.useManualOnly === 'boolean') s.useManualOnly = b.useManualOnly;
   if (typeof b.tradingOpen === 'boolean') s.tradingOpen = b.tradingOpen;
   if (typeof b.notice === 'string') s.notice = cleanText(b.notice, 300);
+  // شعب: هر خط «شهر | نشانی | تلفن»
+  if (typeof b.branches === 'string') {
+    s.branches = b.branches.split(/\r?\n/).map((l) => l.split('|').map((x) => cleanText(x, 200)))
+      .filter(([city]) => city).slice(0, 20).map(([city, address = '', phone = '']) => ({ city, address, phone: toEnDigits(phone) }));
+  }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);
   res.json({ settings: s });

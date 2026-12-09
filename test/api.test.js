@@ -93,3 +93,39 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.equal(r.status, 302);
   assert.match(r.res.headers.get('location'), /utm_source=maleksabetcoin/);
 });
+
+test('admins add users, promote admins, import barcodes', async () => {
+  // super-admin (password) adds a user and makes them admin
+  const add = await call('admin', '/admin/users', { mobile: '۰۹۱۲۵۵۵۶۶۷۷', fullName: 'مریم کاظمی', type: 'retail' });
+  assert.equal(add.status, 200);
+  assert.equal(add.json.user.role, 'user');
+  assert.equal(add.json.user.status, 'active');
+  const promo = await call('admin', `/admin/users/${add.json.user.id}/role`, { role: 'admin' });
+  assert.equal(promo.json.user.role, 'admin');
+
+  // the new admin logs in by OTP and gets admin access without the password
+  const o = await call('maryam', '/auth/otp', { mobile: '09125556677' });
+  await call('maryam', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
+  assert.equal((await call('maryam', '/admin/overview')).status, 200);
+  assert.equal((await call('maryam', '/site')).json.isAdmin, true);
+  // cannot demote self
+  assert.equal((await call('maryam', `/admin/users/${add.json.user.id}/role`, { role: 'user' })).status, 400);
+
+  // barcode import (new format) and lookup by either code or barcode
+  const imp = await call('maryam', '/admin/coins', { lines: 'MSC20000001,6260000000017,rob,2.03,1403,B2\nMSC20000002,6260000000017,rob' });
+  assert.equal(imp.json.added, 1);
+  assert.match(imp.json.errors[0], /بارکد/);
+  const byBarcode = await call('anon', '/coins/verify?code=6260000000017');
+  assert.equal(byBarcode.json.found, true);
+  assert.equal(byBarcode.json.code, 'MSC20000001');
+  assert.equal(byBarcode.json.matchedBy, 'barcode');
+  const byCode = await call('anon', '/coins/verify?code=MSC20000001');
+  assert.equal(byCode.json.matchedBy, 'code');
+  assert.equal(byCode.json.previousChecks, 1);
+
+  // branches setting is public
+  await call('maryam', '/admin/settings', { branches: 'تهران | بازار بزرگ | 021-1\nیزد | میدان امیرچخماق | 035-2' });
+  const site = await call('anon', '/site');
+  assert.deepEqual(site.json.branches.map((b) => b.city), ['تهران', 'یزد']);
+  assert.equal(site.json.isAdmin, false);
+});

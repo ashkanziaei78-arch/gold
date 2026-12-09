@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } },
+    "heydamir": { "source": { "source": "github", "repo": "heydamir/unslop" } },
+    "ui-ux-pro-max-skill": { "source": { "source": "github", "repo": "nextlevelbuilder/ui-ux-pro-max-skill" } },
+    "egm": { "source": { "source": "github", "repo": "google/elephant-goldfish-model" } }
+  },
+  "enabledPlugins": {
+    "ponytail@ponytail": true,
+    "unslop@heydamir": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "egm@egm": true
+  }
+}
