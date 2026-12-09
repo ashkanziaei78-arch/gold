@@ -22,12 +22,12 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></symbol>
     <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
     <symbol id="i-badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></symbol>
   </svg>
-  <div class="progress" aria-hidden="true"></div>
   <header id="site-header" class="site-header"></header>
 
   <div class="ticker" aria-label="نوار قیمت"><div class="ticker-track" id="ticker"><span>در حال دریافت قیمت‌ها…</span></div></div>
@@ -35,73 +35,69 @@
 
   <main>
     <section class="hero">
-      <div class="hero-bg" aria-hidden="true"></div>
-      <div class="wrap hero-inner">
-        <div class="seal" aria-hidden="true">م</div>
-        <h1>ملک ثابت کوین</h1>
-        <p class="latin">MALEK SABET COIN</p>
-        <p class="lead">خرید و فروش سکه و طلا با نرخ لحظه‌ای؛ هر سکه پلمب‌شده با بارکد و کد اختصاصی.</p>
-        <div class="apps">
-          <a class="app-btn retail" href="/account?type=retail"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span><b>اپلیکیشن مشتریان بدون مجوز</b><small>دسترسی سریع و آسان</small></span></a>
-          <a class="app-btn licensed" href="/account?type=licensed"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span><b>اپلیکیشن مشتریان دارای مجوز</b><small>دسترسی کامل با احراز هویت</small></span></a>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>یزد · سکه پلمب‌شده با بارکد اختصاصی</p>
+          <h1>ملک ثابت کوین</h1>
+          <p class="latin">MALEK SABET COIN</p>
+          <p class="lead">خرید و فروش سکه و طلا با نرخ لحظه‌ای. هر سکه در بسته پلمب با بارکد و کد پشت سکه تحویل می‌شود و اصالتش را همین‌جا استعلام می‌کنید.</p>
+          <div class="apps">
+            <a class="app-btn retail" href="/account?type=retail"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg><span><b>مشتریان بدون مجوز</b><small>ورود با موبایل، خرید فوری</small></span></a>
+            <a class="app-btn licensed" href="/account?type=licensed"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span><b>همکاران دارای پروانه</b><small>نرخ همکاری پس از تأیید پروانه</small></span></a>
+          </div>
+          <ul class="hero-points" aria-label="ویژگی‌ها">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-award"/></svg>عیار ۹۰۰ تضمینی</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>فاکتور رسمی</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-headset"/></svg>پشتیبانی ۲۴/۷</li>
+          </ul>
         </div>
-        <a class="scroll-cue" href="#verify">برای اصالت‌سنجی اسکرول کنید <svg class="ic" aria-hidden="true"><use href="#i-down"/></svg></a>
+        <figure class="arch">
+          <div class="arch-photo" role="img" aria-label="سکه‌های طلا"></div>
+          <figcaption class="arch-rate" id="hero-rate" aria-live="polite">
+            <span class="ar-label"><span class="live-dot off"></span><span id="hero-rate-title">نرخ لحظه‌ای</span></span>
+            <b class="num" id="hero-rate-value">—</b>
+            <span class="ar-unit">تومان · فروش به شما</span>
+            <a href="#prices">همه نرخ‌ها<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </figcaption>
+        </figure>
       </div>
       <p class="photo-credit">عکس: <a href="https://unsplash.com/@zlataky?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Zlaťáky.cz</a> در <a href="https://unsplash.com/?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Unsplash</a></p>
     </section>
 
     <section class="verify" id="verify">
-      <div class="wrap">
-        <h2>اصالت‌سنجی</h2>
-        <p class="sub">استعلام اصالت بسته‌بندی سکه با بارکد بسته یا کد پشت سکه</p>
-        <div class="verify-card pack" id="pack">
-          <form id="verify-form" novalidate>
-            <label class="sr" for="coin-code">بارکد بسته یا کد پشت سکه</label>
-            <div class="verify-row">
-              <input id="coin-code" name="code" autocomplete="off" inputmode="latin" maxlength="30" placeholder="بارکد یا کد پشت سکه" aria-describedby="code-hint">
-              <button class="btn btn-primary" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg>استعلام</button>
-            </div>
-            <p class="hint" id="code-hint">عدد زیر بارکد روی بسته، یا کد حک‌شده پشت سکه را وارد کنید؛ فاصله و خط تیره لازم نیست.</p>
-          </form>
-          <div class="result-wrap"><div class="stamp" id="stamp" aria-hidden="true"></div><div class="result" id="verify-result" role="status" aria-live="polite"></div></div>
-        </div>
-        <div class="more">
-          <a class="btn btn-outline" href="#branches"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>لیست شعب</a>
-          <a class="btn btn-ghost" href="#site-footer"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>تماس با ما</a>
-        </div>
-      </div>
-    </section>
-
-    <div class="band"><div class="wrap features" aria-label="ویژگی‌ها">
-      <div><svg class="ic" aria-hidden="true"><use href="#i-headset"/></svg><span><b>پشتیبانی ۲۴/۷</b><small>پاسخ‌گویی تلفنی و آنلاین</small></span></div>
-      <div><svg class="ic" aria-hidden="true"><use href="#i-award"/></svg><span><b>تضمین خلوص</b><small>عیار ۹۰۰ با کد اختصاصی</small></span></div>
-      <div><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span><b>تراکنش‌های امن</b><small>فاکتور رسمی و قیمت قفل‌شده</small></span></div>
-    </div></div>
-
-    <section class="journey" id="journey" aria-labelledby="journey-title">
-      <div class="wrap journey-grid">
-        <div class="journey-stage" aria-hidden="true">
-          <div class="stage" id="stage" data-step="1">
-            <div class="stage-coin"><span>ملک ثابت</span><small>۹۰۰</small></div>
-            <div class="stage-pack"></div>
-            <div class="stage-barcode"><i></i><b dir="ltr">6260000000017</b></div>
-            <div class="stage-stamp">اصل</div>
+      <div class="wrap verify-grid">
+        <div class="verify-main" data-reveal>
+          <h2>اصالت‌سنجی سکه</h2>
+          <p class="sub">بارکد روی بسته یا کد حک‌شده پشت سکه را وارد کنید؛ پاسخ فوری است.</p>
+          <div class="verify-card pack" id="pack">
+            <form id="verify-form" novalidate>
+              <label class="sr" for="coin-code">بارکد بسته یا کد پشت سکه</label>
+              <div class="verify-row">
+                <input id="coin-code" name="code" autocomplete="off" inputmode="latin" maxlength="30" placeholder="بارکد یا کد پشت سکه" aria-describedby="code-hint">
+                <button class="btn btn-crimson" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg>استعلام</button>
+              </div>
+              <p class="hint" id="code-hint">فاصله و خط تیره لازم نیست. اگر کد پیدا نشد، سکه را نخرید.</p>
+            </form>
+            <div class="result-wrap"><div class="stamp" id="stamp" aria-hidden="true"></div><div class="result" id="verify-result" role="status" aria-live="polite"></div></div>
+          </div>
+          <div class="more">
+            <a class="btn btn-ink-outline btn-sm" href="#branches"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>شعبه یزد</a>
+            <a class="btn btn-ink-outline btn-sm" href="#site-footer"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>تماس با ما</a>
           </div>
         </div>
-        <div class="journey-steps">
-          <h2 id="journey-title">سکه‌ای که می‌خرید از کجا می‌آید</h2>
-          <p class="sub">چهار مرحله از ضرب تا استعلام شما؛ همه در سامانه ثبت می‌شود.</p>
-          <ol>
-            <li data-step="1"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><h3>ضرب و عیارسنجی</h3><p>هر سکه پس از ضرب وزن‌کشی می‌شود و عیار ۹۰۰ آن تأیید می‌شود. کد اختصاصی پشت سکه حک می‌شود.</p></li>
-            <li data-step="2"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg><h3>بسته‌بندی پلمب</h3><p>سکه در بسته وکیوم و پلمب‌شده قرار می‌گیرد؛ باز شدن بسته بدون آسیب به پلمب ممکن نیست.</p></li>
-            <li data-step="3"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><h3>ثبت بارکد و کد</h3><p>بارکد بسته و کد پشت سکه کنار هم در سامانه ملک ثابت کوین ثبت می‌شوند.</p></li>
-            <li data-step="4"><svg class="ic" aria-hidden="true"><use href="#i-badge"/></svg><h3>استعلام شما</h3><p>پیش از خرید، بارکد یا کد را در همین صفحه وارد کنید. تعداد استعلام‌های قبلی هم نمایش داده می‌شود.</p><a class="btn btn-primary btn-sm" href="#verify"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg>استعلام کنید</a></li>
+        <div class="trail-wrap" data-reveal>
+          <h3 class="trail-title">مسیر هر سکه تا دست شما</h3>
+          <ol class="trail">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg><div><b>ضرب و عیارسنجی</b><p>وزن‌کشی، تأیید عیار ۹۰۰ و حک کد پشت سکه.</p></div></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg><div><b>بسته‌بندی پلمب</b><p>بسته وکیوم؛ باز کردن آن بدون آسیب به پلمب ممکن نیست.</p></div></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><div><b>ثبت بارکد و کد</b><p>بارکد بسته و کد سکه کنار هم در سامانه ثبت می‌شوند.</p></div></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-badge"/></svg><div><b>استعلام شما</b><p>تعداد استعلام‌های قبلی هم نمایش داده می‌شود.</p></div></li>
           </ol>
         </div>
       </div>
     </section>
 
-    <section class="block board" id="prices">
+    <section class="block prices" id="prices">
       <div class="wrap">
         <div class="section-head" data-reveal>
           <div>
@@ -126,7 +122,7 @@
       </div>
     </section>
 
-    <section class="block alt" id="customers">
+    <section class="block cream" id="customers">
       <div class="wrap">
         <div class="section-head" data-reveal>
           <div>
@@ -145,7 +141,7 @@
               <li><span>فعال‌سازی</span><span>پس از بررسی پروانه توسط کارشناس</span></li>
               <li><span>تسویه</span><span>حواله، چک صیادی یا حضوری</span></li>
             </ul>
-            <a class="btn btn-crimson" href="/account?type=licensed">ثبت‌نام همکاران</a>
+            <a class="btn btn-cream" href="/account?type=licensed">ثبت‌نام همکاران</a>
           </article>
           <article class="cust" data-reveal>
             <h3>مشتریان بدون مجوز</h3>
@@ -157,15 +153,15 @@
               <li><span>فعال‌سازی</span><span>بلافاصله پس از تأیید پیامکی</span></li>
               <li><span>تحویل</span><span>حضوری در شعبه با فاکتور رسمی</span></li>
             </ul>
-            <a class="btn btn-outline" href="/account?type=retail">ثبت‌نام و خرید</a>
+            <a class="btn btn-crimson" href="/account?type=retail">ثبت‌نام و خرید</a>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="block board" id="branches">
+    <section class="block" id="branches">
       <div class="wrap">
-        <div class="section-head" data-reveal><div><h2>شعب ملک ثابت کوین</h2><p>تحویل حضوری سکه با فاکتور رسمی در شعب</p></div></div>
+        <div class="section-head" data-reveal><div><h2>شعبه یزد</h2><p>تحویل حضوری سکه پلمب‌شده با فاکتور رسمی</p></div></div>
         <div class="branches" id="branch-list"></div>
       </div>
     </section>
@@ -177,12 +173,12 @@
             <h2>خرید طلای آبشده</h2>
             <p>معاملات آبشده نقدی و فردایی در سایت مجموعه ما انجام می‌شود. با زدن دکمه به آن‌جا منتقل می‌شوید.</p>
           </div>
-          <a class="btn btn-primary" href="/api/go/melted" rel="noopener">رفتن به سایت آبشده<svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+          <a class="btn btn-cream" href="/api/go/melted" rel="noopener">رفتن به سایت آبشده<svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
         </div>
       </div>
     </section>
 
-    <section class="block board">
+    <section class="block alt">
       <div class="wrap">
         <div class="section-head" data-reveal><div><h2>روند خرید آنلاین</h2><p>از ثبت سفارش تا تحویل سکه پلمب‌شده</p></div></div>
         <ol class="steps">

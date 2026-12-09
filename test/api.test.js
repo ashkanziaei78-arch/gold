@@ -124,8 +124,8 @@ test('admins add users, promote admins, import barcodes', async () => {
   assert.equal(byCode.json.previousChecks, 1);
 
   // branches setting is public
-  await call('maryam', '/admin/settings', { branches: 'تهران | بازار بزرگ | 021-1\nیزد | میدان امیرچخماق | 035-2' });
+  await call('maryam', '/admin/settings', { branches: 'میبد | میدان اصلی | 035-1\nیزد | میدان امیرچخماق | 035-2' });
   const site = await call('anon', '/site');
-  assert.deepEqual(site.json.branches.map((b) => b.city), ['تهران', 'یزد']);
+  assert.deepEqual(site.json.branches.map((b) => b.city), ['میبد', 'یزد']);
   assert.equal(site.json.isAdmin, false);
 });

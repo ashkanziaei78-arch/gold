@@ -42,6 +42,6 @@ module.exports = {
 
   // بدون سرویس پیامک، نمایش کد ورود روی صفحه (فقط برای نسخه نمایشی)
   otpDemo: env('OTP_DEMO', '') === '1',
-  contactPhone: env('CONTACT_PHONE', '021-00000000'),
-  contactAddress: env('CONTACT_ADDRESS', 'تهران، بازار بزرگ'),
+  contactPhone: env('CONTACT_PHONE', '035-00000000'),
+  contactAddress: env('CONTACT_ADDRESS', 'یزد'),
 };

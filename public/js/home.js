@@ -7,7 +7,7 @@
   const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window;
   const revealIO = motion && new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -8% 0px' });
+  }, { rootMargin: '0px 0px -6% 0px' });
   function reveal(root = document) {
     if (!revealIO) return;
     root.querySelectorAll('[data-reveal]:not(.in)').forEach((el) => {
@@ -20,20 +20,6 @@
   if (motion) document.documentElement.classList.add('motion');
   reveal();
 
-  // داستان سکه: مرحله فعال با اسکرول
-  const stage = $('#stage');
-  const steps = document.querySelectorAll('.journey-steps li');
-  if ('IntersectionObserver' in window && stage) {
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const n = e.target.dataset.step;
-        stage.dataset.step = n;
-        steps.forEach((li) => li.classList.toggle('on', li === e.target));
-      }
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    steps.forEach((li) => io.observe(li));
-  } else steps.forEach((li) => li.classList.add('on'));
   let group = 'coin';
 
   const priceCell = (it, v) => (it.unit === 'usd' ? fmtUsd(v) + '<small>دلار</small>' : fmt(v));
@@ -52,12 +38,25 @@
 
   function renderCards() {
     $('#coin-cards').innerHTML = items.filter((i) => i.group === 'coin').map((it) => `<article class="coin-card" data-reveal>
-        <div class="mini" aria-hidden="true"></div>
-        <h3>${esc(it.title)}</h3>
-        <dl><dt>فروش به شما</dt><dd class="sell">${fmt(it.sell)}</dd><dt>خرید از شما</dt><dd>${fmt(it.buy)}</dd></dl>
-        <a class="btn btn-primary btn-sm" href="/account?item=${it.key}">خرید ${esc(it.title)}</a>
+        <div class="cc-head">
+          <div class="cc-name"><span class="mini" aria-hidden="true"></span><h3>${esc(it.title)}</h3></div>
+          <p class="cc-label">فروش به شما</p>
+          <p class="cc-price">${fmt(it.sell)}<small>تومان</small></p>
+          <a class="btn btn-crimson btn-sm btn-block" href="/account?item=${it.key}">خرید ${esc(it.title)}</a>
+        </div>
+        <dl class="cc-body"><dt>خرید از شما</dt><dd>${fmt(it.buy)}</dd></dl>
       </article>`).join('');
     reveal($('#coin-cards'));
+  }
+
+  // نرخ شاخص در قاب طاق‌نمای صفحه اول
+  function renderHeroRate(live) {
+    const coins = items.filter((i) => i.group === 'coin');
+    const it = coins.find((i) => /امامی/.test(i.title)) || coins[0];
+    if (!it) return;
+    $('#hero-rate-title').textContent = it.title;
+    $('#hero-rate-value').textContent = fmt(it.sell);
+    $('#hero-rate .live-dot').classList.toggle('off', !live);
   }
 
   async function loadPrices() {
@@ -67,6 +66,7 @@
       renderTable();
       renderCards();
       const live = r.source === 'api';
+      renderHeroRate(live);
       const label = { api: 'متصل به نرخ لحظه‌ای', stale: 'آخرین نرخ دریافت‌شده', manual: 'نرخ اعلامی مدیریت', none: 'قیمت در دسترس نیست' }[r.source];
       $('#price-status').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${label}${r.updatedAt ? ' · ' + time(r.updatedAt) : ''}`;
       $('#tier-label').innerHTML = r.tier === 'licensed'
@@ -139,16 +139,13 @@
   if (qcode) { $('#coin-code').value = qcode; form.requestSubmit(); }
 
   // شعب: عکس برای شهرهایی که عکس دارند (Unsplash)
-  const PHOTOS = {
-    تهران: ['tehran', 'Mohammad Amirahmadi', 'm_amirahmadi'],
-    یزد: ['yazd', 'Hasan Almasi', 'hasanalmasi'],
-  };
+  const PHOTOS = { یزد: ['yazd', 'Hasan Almasi', 'hasanalmasi'] };
   const utm = '?utm_source=malek_sabet_coin&utm_medium=referral';
   renderChrome().then((s) => {
     $('#branch-list').innerHTML = (s.branches || []).map((b) => {
       const ph = PHOTOS[b.city];
       return `<article class="branch ${ph ? ph[0] : ''}" data-reveal>
-        ${ph ? `<p class="credit">عکس: <a href="https://unsplash.com/@${ph[2]}${utm}" rel="noopener">${esc(ph[1])}</a> / <a href="https://unsplash.com/${utm}" rel="noopener">Unsplash</a></p>` : ''}
+        <div class="photo">${ph ? `<p class="credit">عکس: <a href="https://unsplash.com/@${ph[2]}${utm}" rel="noopener">${esc(ph[1])}</a> / <a href="https://unsplash.com/${utm}" rel="noopener">Unsplash</a></p>` : ''}</div>
         <div class="body"><h3>شعبه ${esc(b.city)}</h3>
         ${b.address ? `<p><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> ${esc(b.address)}</p>` : ''}
         ${b.phone ? `<a class="btn btn-outline btn-sm" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span class="num" dir="ltr">${esc(b.phone)}</span></a>` : ''}</div>

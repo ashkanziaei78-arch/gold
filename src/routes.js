@@ -37,7 +37,7 @@ router.get('/site', a(async (req, res) => {
     brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: config.contactPhone,
     contactAddress: config.contactAddress, notice: s.notice, tradingOpen: s.tradingOpen,
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
-    branches: s.branches && s.branches.length ? s.branches : [{ city: 'تهران', address: config.contactAddress, phone: config.contactPhone }],
+    branches: s.branches && s.branches.length ? s.branches : [{ city: 'یزد', address: config.contactAddress, phone: config.contactPhone }],
   });
 }));
 
