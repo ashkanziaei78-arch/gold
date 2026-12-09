@@ -2,6 +2,38 @@
 (() => {
   const { api, fmt, fmtUsd, esc, $, time, renderChrome } = MSC;
   let items = [];
+
+  // ---------- حرکت اسکرول‌محور (با احترام به کاهش حرکت) ----------
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window;
+  const revealIO = motion && new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
+  }, { rootMargin: '0px 0px -8% 0px' });
+  function reveal(root = document) {
+    if (!revealIO) return;
+    root.querySelectorAll('[data-reveal]:not(.in)').forEach((el) => {
+      // تأخیر پلکانی برای کارت‌های کنار هم
+      const sibs = [...el.parentElement.children].filter((x) => x.hasAttribute('data-reveal'));
+      el.style.setProperty('--i', Math.min(sibs.indexOf(el), 6));
+      revealIO.observe(el);
+    });
+  }
+  if (motion) document.documentElement.classList.add('motion');
+  reveal();
+
+  // داستان سکه: مرحله فعال با اسکرول
+  const stage = $('#stage');
+  const steps = document.querySelectorAll('.journey-steps li');
+  if ('IntersectionObserver' in window && stage) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const n = e.target.dataset.step;
+        stage.dataset.step = n;
+        steps.forEach((li) => li.classList.toggle('on', li === e.target));
+      }
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    steps.forEach((li) => io.observe(li));
+  } else steps.forEach((li) => li.classList.add('on'));
   let group = 'coin';
 
   const priceCell = (it, v) => (it.unit === 'usd' ? fmtUsd(v) + '<small>دلار</small>' : fmt(v));
@@ -19,12 +51,13 @@
   }
 
   function renderCards() {
-    $('#coin-cards').innerHTML = items.filter((i) => i.group === 'coin').map((it) => `<article class="coin-card">
+    $('#coin-cards').innerHTML = items.filter((i) => i.group === 'coin').map((it) => `<article class="coin-card" data-reveal>
         <div class="mini" aria-hidden="true"></div>
         <h3>${esc(it.title)}</h3>
         <dl><dt>فروش به شما</dt><dd class="sell">${fmt(it.sell)}</dd><dt>خرید از شما</dt><dd>${fmt(it.buy)}</dd></dl>
         <a class="btn btn-primary btn-sm" href="/account?item=${it.key}">خرید ${esc(it.title)}</a>
       </article>`).join('');
+    reveal($('#coin-cards'));
   }
 
   async function loadPrices() {
@@ -114,13 +147,14 @@
   renderChrome().then((s) => {
     $('#branch-list').innerHTML = (s.branches || []).map((b) => {
       const ph = PHOTOS[b.city];
-      return `<article class="branch ${ph ? ph[0] : ''}">
+      return `<article class="branch ${ph ? ph[0] : ''}" data-reveal>
         ${ph ? `<p class="credit">عکس: <a href="https://unsplash.com/@${ph[2]}${utm}" rel="noopener">${esc(ph[1])}</a> / <a href="https://unsplash.com/${utm}" rel="noopener">Unsplash</a></p>` : ''}
         <div class="body"><h3>شعبه ${esc(b.city)}</h3>
-        ${b.address ? `<p>${esc(b.address)}</p>` : ''}
-        ${b.phone ? `<a class="btn btn-outline btn-sm" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">تماس: <span class="num" dir="ltr">${esc(b.phone)}</span></a>` : ''}</div>
+        ${b.address ? `<p><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> ${esc(b.address)}</p>` : ''}
+        ${b.phone ? `<a class="btn btn-outline btn-sm" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span class="num" dir="ltr">${esc(b.phone)}</span></a>` : ''}</div>
       </article>`;
     }).join('');
+    reveal($('#branch-list'));
   });
   loadPrices();
   setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
