@@ -59,7 +59,7 @@ const MSC = (() => {
       ftr.innerHTML = `<div class="wrap">
         <div><h4>${esc(s.brandFa)}</h4><p>خرید و فروش سکه و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه.</p>
         <p>تلفن: <span class="num">${esc(s.contactPhone || '')}</span><br>نشانی: ${esc(s.contactAddress || '')}</p></div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/account">ثبت سفارش</a><a href="/api/go/melted">خرید طلای آبشده</a></div>
+        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/account">ثبت سفارش</a><a href="/api/go/melted">خرید طلای آبشده</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a><a href="/#faq">پرسش‌های پرتکرار</a></div>
       </div><div class="copy wrap">© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</div>`;
     }

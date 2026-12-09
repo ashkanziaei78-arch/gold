@@ -54,7 +54,7 @@
         </div>
         <button class="sl-btn prev" type="button" aria-label="بنر قبلی"><svg class="ic" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
         <button class="sl-btn next" type="button" aria-label="بنر بعدی"><svg class="ic" aria-hidden="true"><use href="#i-chev-l"/></svg></button>
-        <div class="dots" id="dots" role="group" aria-label="انتخاب بنر"></div>
+        <div class="sl-foot"><span class="sl-count num" id="sl-count" aria-hidden="true">۱/۲</span><div class="dots" id="dots" role="group" aria-label="انتخاب بنر"></div></div>
       </div>
     </section>
     <section class="hero">
@@ -74,17 +74,25 @@
             <li><svg class="ic" aria-hidden="true"><use href="#i-headset"/></svg>پشتیبانی ۲۴/۷</li>
           </ul>
         </div>
-        <figure class="arch">
-          <div class="arch-photo" role="img" aria-label="سکه‌های طلا"></div>
-          <figcaption class="arch-rate" id="hero-rate" aria-live="polite">
-            <span class="ar-label"><span class="live-dot off"></span><span id="hero-rate-title">نرخ لحظه‌ای</span></span>
-            <b class="num" id="hero-rate-value">—</b>
-            <span class="ar-unit">تومان · فروش به شما</span>
-            <a href="#prices">همه نرخ‌ها<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          </figcaption>
-        </figure>
+        <aside class="calc" aria-labelledby="calc-title">
+          <div class="calc-head"><h2 id="calc-title">محاسبه خرید و فروش</h2><span class="calc-live"><span class="live-dot off" id="calc-dot"></span><span id="calc-src">نرخ لحظه‌ای</span></span></div>
+          <form id="calc" novalidate>
+            <fieldset class="seg"><legend class="sr">نوع معامله</legend>
+              <label><input type="radio" name="side" value="buy" checked><span>خرید</span></label>
+              <label><input type="radio" name="side" value="sell"><span>فروش</span></label>
+            </fieldset>
+            <div class="field"><label for="calc-item">قلم</label><select id="calc-item" name="item"><option>در حال دریافت قیمت…</option></select></div>
+            <div class="calc-rate"><span id="calc-rate-label">نرخ فروش به شما</span><b class="num" id="calc-unit">—</b><small>تومان</small></div>
+            <div class="calc-io">
+              <div class="field"><label for="calc-qty" id="calc-qty-label">تعداد</label><input id="calc-qty" name="qty" class="ltr num" inputmode="decimal" value="1" autocomplete="off"></div>
+              <div class="field"><label for="calc-amt">یا مبلغ (تومان)</label><input id="calc-amt" name="amount" class="ltr num" inputmode="numeric" autocomplete="off"></div>
+            </div>
+            <dl class="calc-sum"><dt id="calc-total-label">مبلغ قابل پرداخت</dt><dd><b class="num" id="calc-total">—</b> تومان</dd></dl>
+            <a class="btn btn-crimson btn-block" id="calc-go" href="/account">ادامه و ثبت سفارش<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <p class="calc-note">قیمت نهایی هنگام ثبت سفارش تا ۵ دقیقه برای شما ثابت می‌ماند.</p>
+          </form>
+        </aside>
       </div>
-      <p class="photo-credit">عکس: <a href="https://unsplash.com/@zlataky?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Zlaťáky.cz</a> در <a href="https://unsplash.com/?utm_source=malek_sabet_coin&amp;utm_medium=referral" rel="noopener">Unsplash</a></p>
     </section>
 
     <section class="verify" id="verify">
@@ -121,20 +129,24 @@
     </section>
 
     <section class="block cream services" id="services">
-      <div class="wrap services-grid">
-        <figure class="services-art" data-reveal>
-          <img src="/img/poster-services-640.webp" srcset="/img/poster-services-640.webp 640w, /img/poster-services-1178.webp 1178w" sizes="(max-width: 900px) 90vw, 560px" width="1178" height="958" alt="سکه امامی، کیف پول، نمودار قیمت در موبایل، فاکتور و بسته‌های پلمب" loading="lazy">
-        </figure>
-        <div class="services-copy">
-          <div class="section-head" data-reveal><div><h2>همه کارهای سکه، یک‌جا</h2><p>از دیدن نرخ تا تحویل بسته پلمب در یزد</p></div></div>
-          <ul class="svc-list">
-            <li data-reveal><b>نرخ لحظه‌ای</b><span>قیمت خرید و فروش هر قلم، همان لحظه‌ای که سفارش می‌دهید.</span></li>
-            <li data-reveal><b>سکه پلمب با بارکد</b><span>هر سکه با کد پشت سکه و بارکد بسته؛ اصالت را بالای همین صفحه استعلام کنید.</span></li>
-            <li data-reveal><b>فاکتور رسمی</b><span>برای هر معامله فاکتور صادر می‌شود، چه حضوری چه آنلاین.</span></li>
-            <li data-reveal><b>تحویل در شعبه یزد</b><span>پس از تأیید کارشناس، سکه را حضوری تحویل می‌گیرید.</span></li>
+      <div class="wrap">
+        <div class="section-head center" data-reveal><div><h2>چرا ملک ثابت کوین؟</h2><p>از دیدن نرخ تا تحویل بسته پلمب در یزد، همه یک‌جا</p></div></div>
+        <div class="adv">
+          <ul class="adv-col">
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg></span><div><b>نرخ لحظه‌ای</b><span>قیمت خرید و فروش هر قلم، همان لحظه‌ای که سفارش می‌دهید.</span></div></li>
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg></span><div><b>سکه پلمب با بارکد</b><span>هر سکه در بسته پلمب با بارکد و کد پشت سکه تحویل می‌شود.</span></div></li>
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></span><div><b>استعلام اصالت آنلاین</b><span>کد پشت سکه یا بارکد بسته را بالای همین صفحه استعلام کنید.</span></div></li>
           </ul>
-          <a class="btn btn-crimson" href="/account" data-reveal>ثبت‌نام و خرید</a>
+          <figure class="adv-art" data-reveal>
+            <img src="/img/poster-services-640.webp" srcset="/img/poster-services-640.webp 640w, /img/poster-services-1178.webp 1178w" sizes="(max-width: 900px) 80vw, 420px" width="1178" height="958" alt="سکه امامی، کیف پول، نمودار قیمت در موبایل، فاکتور و بسته‌های پلمب" loading="lazy">
+          </figure>
+          <ul class="adv-col">
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-badge"/></svg></span><div><b>فاکتور رسمی</b><span>برای هر معامله فاکتور صادر می‌شود، چه حضوری چه آنلاین.</span></div></li>
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></span><div><b>تحویل در شعبه یزد</b><span>پس از تأیید کارشناس، سکه را حضوری تحویل می‌گیرید.</span></div></li>
+          <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div><b>نرخ ویژه همکاران</b><span>طلافروشان دارای پروانه پس از تأیید، با نرخ همکاری معامله می‌کنند.</span></div></li>
+          </ul>
         </div>
+        <p class="adv-cta" data-reveal><a class="btn btn-crimson" href="/account">ثبت‌نام و خرید</a></p>
       </div>
     </section>
 
@@ -159,6 +171,46 @@
         <div class="price-meta">
           <span id="price-status"><span class="live-dot off"></span>در حال اتصال…</span>
           <span>قیمت هنگام ثبت سفارش تا ۵ دقیقه ثابت می‌ماند.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="block alt market" id="market" aria-labelledby="market-title">
+      <div class="wrap">
+        <div class="section-head center" data-reveal><div><h2 id="market-title">روند قیمت و احساسات بازار</h2><p>نوسان‌های اخیر و شاخص تمایل بازار</p></div></div>
+        <p class="sample-flag" id="market-sample" hidden><svg class="ic" aria-hidden="true"><use href="#i-badge"/></svg>داده نمایشی: نمودار و شاخص هنوز به منبع واقعی وصل نشده‌اند و فقط برای نمایش طراحی هستند.</p>
+        <div class="mkt" data-reveal>
+          <article class="mkt-gauge">
+            <h3>شاخص تمایل بازار (امروز)</h3>
+            <svg class="gauge" viewBox="0 0 220 130" role="img" aria-labelledby="g-label">
+              <defs><linearGradient id="g-grad" x1="0" x2="1"><stop offset="0" stop-color="#b3394c"/><stop offset=".5" stop-color="#c9a45c"/><stop offset="1" stop-color="#3fae7a"/></linearGradient></defs>
+              <path class="g-track" d="M20 115 A90 90 0 0 1 200 115"/>
+              <path class="g-fill" id="g-fill" d="M20 115 A90 90 0 0 1 200 115" pathLength="100"/>
+              <g id="g-needle" class="g-needle"><line x1="110" y1="115" x2="110" y2="42"/><circle cx="110" cy="115" r="8"/></g>
+            </svg>
+            <div class="g-read"><span class="g-side sell">عرضه</span><b class="num" id="g-value">—</b><span class="g-side buy">تقاضا</span></div>
+            <p class="g-label" id="g-label">—</p>
+            <p class="g-help">هرچه عدد بزرگ‌تر باشد، تمایل بازار به خرید بیشتر است. تغییر نسبت به قیمت قبلی: <b class="num" id="g-change">—</b></p>
+          </article>
+          <article class="mkt-chart">
+            <div class="mc-head">
+              <div><h3 id="mc-title">روند قیمت</h3><p class="mc-sub">نوسانات اخیر بازار</p></div>
+              <div class="mc-ctrl">
+                <label class="sr" for="mc-item">قلم</label><select id="mc-item"></select>
+                <div class="tabs-mini" role="group" aria-label="بازه زمانی">
+                  <button type="button" data-range="week" aria-pressed="true">هفتگی</button>
+                  <button type="button" data-range="month" aria-pressed="false">ماهانه</button>
+                  <button type="button" data-range="year" aria-pressed="false">سالانه</button>
+                </div>
+              </div>
+            </div>
+            <div class="mc-quotes">
+              <div class="q buy"><span>فروش به شما</span><b class="num" id="mc-sell">—</b></div>
+              <div class="q"><span>خرید از شما</span><b class="num" id="mc-buy">—</b></div>
+              <div class="q delta"><span>تغییر در بازه</span><b class="num" id="mc-delta">—</b></div>
+            </div>
+            <div class="mc-plot" id="mc-plot"><p class="muted">در حال بارگذاری نمودار…</p></div>
+          </article>
         </div>
       </div>
     </section>
@@ -220,7 +272,7 @@
 
     <section class="block alt">
       <div class="wrap">
-        <div class="section-head" data-reveal><div><h2>روند خرید آنلاین</h2><p>از ثبت سفارش تا تحویل سکه پلمب‌شده</p></div></div>
+        <div class="section-head center" data-reveal><div><h2>روند خرید آنلاین</h2><p>از ثبت سفارش تا تحویل سکه پلمب‌شده</p></div></div>
         <ol class="steps">
           <li data-reveal><h3>ورود با موبایل</h3><p>کد تأیید پیامک می‌شود؛ رمز عبور لازم نیست.</p></li>
           <li data-reveal><h3>تکمیل مشخصات</h3><p>کد ملی، و برای همکاران شماره پروانه کسب.</p></li>

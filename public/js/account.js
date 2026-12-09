@@ -94,6 +94,13 @@
     const cur = of.item.value || qs.get('item');
     of.item.innerHTML = prices.map((p) => `<option value="${p.key}">${esc(p.title)}</option>`).join('');
     if (cur && prices.some((p) => p.key === cur)) of.item.value = cur;
+    // پیش‌پر کردن از ماشین‌حساب صفحه اول (فقط یک بار)
+    if (!of.dataset.prefilled) {
+      of.dataset.prefilled = '1';
+      const side = qs.get('side'); const qty = qs.get('qty');
+      if (side === 'buy' || side === 'sell') of.side.value = side;
+      if (qty && /^\d+(\.\d+)?$/.test(qty)) of.qty.value = qty;
+    }
     updateTotal();
   }
 

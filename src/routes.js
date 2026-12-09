@@ -5,6 +5,7 @@ const store = require('./store');
 const auth = require('./auth');
 const sms = require('./sms');
 const prices = require('./prices');
+const market = require('./market');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -46,6 +47,19 @@ router.get('/prices', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req,
   const r = await prices.getBasePrices();
   const out = { tier, source: r.source, updatedAt: r.updatedAt, items: prices.applyMargins(r.base, tier, r.settings) };
   if (req.isAdmin) out.error = r.error;
+  res.set('Cache-Control', 'no-store').json(out);
+}));
+
+// نمودار تاریخچه قیمت و شاخص احساسات بازار (فعلاً داده نمایشی؛ src/market.js)
+router.get('/market', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
+  const range = market.RANGES[req.query.range] ? req.query.range : 'week';
+  const r = await prices.getBasePrices();
+  const list = prices.applyMargins(r.base, 'retail', r.settings).filter((i) => i.group !== 'market');
+  const item = list.find((i) => i.key === req.query.item) || list.find((i) => i.key === 'gold18') || list[0];
+  if (!item) return res.status(503).json({ error: 'قیمتی در دسترس نیست.' });
+  const out = await market.getMarket(item, range, item.sell);
+  out.buy = item.buy; out.sell = item.sell;
+  out.items = list.map((i) => ({ key: i.key, title: i.title }));
   res.set('Cache-Control', 'no-store').json(out);
 }));
 

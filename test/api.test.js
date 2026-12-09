@@ -129,3 +129,15 @@ test('admins add users, promote admins, import barcodes', async () => {
   assert.deepEqual(site.json.branches.map((b) => b.city), ['میبد', 'یزد']);
   assert.equal(site.json.isAdmin, false);
 });
+
+test('market history is flagged as sample and ends at the live retail price', async () => {
+  const m = await call('anon', '/market?item=emami&range=month');
+  assert.equal(m.status, 200);
+  assert.equal(m.json.sample, true);
+  assert.equal(m.json.points.length, 30);
+  assert.equal(m.json.points.at(-1).v, m.json.sell);
+  assert.ok(m.json.sentiment.value >= 0 && m.json.sentiment.value <= 100);
+  const bad = await call('anon', '/market?item=nope&range=zzz');
+  assert.equal(bad.json.range, 'week');
+  assert.equal(bad.json.points.length, 7);
+});
