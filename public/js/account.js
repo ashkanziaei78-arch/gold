@@ -92,7 +92,7 @@
     e.preventDefault();
     try {
       const r = await api('/orders', { body: { side: of.side.value, item: of.item.value, qty: toEn(of.qty.value), note: of.note.value } });
-      msg('order-msg', `سفارش ثبت شد. قیمت تا ${time(r.order.priceValidUntil)} ثابت است و کارشناس برای تأیید تماس می‌گیرد.`, 'ok');
+      msg('order-msg', 'سفارش ثبت شد. کارشناس برای تأیید تماس می‌گیرد.', 'ok');
       loadOrders();
     } catch (err) { msg('order-msg', err.message); }
   });
