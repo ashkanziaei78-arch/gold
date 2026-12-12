@@ -8,6 +8,8 @@ const prices = require('./prices');
 const market = require('./market');
 const shop = require('./shop');
 const notify = require('./notify');
+const content = require('./content');
+const identity = require('./identity');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -24,12 +26,14 @@ const COIN_TYPES = {
   parsian: 'سکه پارسیان',
   other: 'سایر',
 };
-const ORDER_STATUS = ['pending', 'confirmed', 'done', 'cancelled'];
+const ORDER_STATUS = ['pending', 'confirmed', 'ready', 'shipped', 'done', 'cancelled'];
+const PROVINCES = ['آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز', 'ایلام', 'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان جنوبی', 'خراسان رضوی', 'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان', 'فارس', 'قزوین', 'قم', 'کردستان', 'کرمان', 'کرمانشاه', 'کهگیلویه و بویراحمد', 'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد'];
 
 const publicUser = (u) => u && ({
   id: u.id, mobile: u.mobile, type: u.type, status: u.status, fullName: u.fullName,
   nationalCode: u.nationalCode, shopName: u.shopName, licenseNumber: u.licenseNumber,
   city: u.city, createdAt: u.createdAt, tier: auth.tierOf(u), role: u.role === 'admin' ? 'admin' : 'user',
+  shipping: u.shipping || null,
 });
 // خبر سفارش جدید به مدیر؛ نتیجه روی خود سفارش ذخیره می‌شود و خطای آن سفارش را خراب نمی‌کند
 async function announce(order, settings) {
@@ -43,20 +47,26 @@ const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 // ---------------- عمومی ----------------
 router.get('/site', a(async (req, res) => {
   const s = await st().settings();
+  const c = content.siteContent(s);
   res.json({
-    brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: config.contactPhone,
-    contactAddress: config.contactAddress, notice: s.notice, tradingOpen: s.tradingOpen,
+    brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: c.phone,
+    contactAddress: c.address, hours: c.hours, mapUrl: c.mapUrl,
+    enamad: c.enamadId && c.enamadCode ? { id: c.enamadId, code: c.enamadCode } : null,
+    identityCheck: identity.enabled(), provinces: PROVINCES,
+    notice: s.notice, tradingOpen: s.tradingOpen,
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
     telegram: s.telegram || config.telegramChannel || '', panelUrl: config.panelUrl,
     otpDemo: config.otpDemo && !config.kavenegarApiKey,
-    branches: s.branches && s.branches.length ? s.branches : [{ city: 'یزد', address: config.contactAddress, phone: config.contactPhone }],
+    branches: s.branches && s.branches.length ? s.branches : [{ city: 'یزد', address: c.address, phone: c.phone }],
   });
 }));
 
 router.get('/prices', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
   const tier = auth.tierOf(req.user);
   const r = await prices.getBasePrices();
-  const out = { tier, source: r.source, updatedAt: r.updatedAt, items: prices.applyMargins(r.base, tier, r.settings) };
+  const changes = await prices.getChanges();
+  const items = prices.applyMargins(r.base, tier, r.settings).map((i) => (changes[i.key] ? { ...i, change: changes[i.key] } : i));
+  const out = { tier, source: r.source, updatedAt: r.updatedAt, items };
   if (req.isAdmin) out.error = r.error;
   res.set('Cache-Control', 'no-store').json(out);
 }));
@@ -134,10 +144,29 @@ router.get('/go/melted', a(async (req, res) => {
 // ---------------- احراز هویت ----------------
 const otpLimiter = rateLimiter({ windowMs: 10 * 60_000, max: 5, key: (req) => req.ip + ':' + (req.body && req.body.mobile) });
 
+// ورود: موبایل و کد ملی با هم گرفته و پیش از ارسال پیامک بررسی می‌شوند
 router.post('/auth/otp', otpLimiter, a(async (req, res) => {
   const mobile = normalizeMobile(req.body.mobile);
   if (!mobile) return res.status(400).json({ error: 'شماره موبایل معتبر نیست (مثال: 09121234567).' });
-  const code = await auth.createOtp(mobile);
+  const nationalCode = toEnDigits(req.body.nationalCode).trim();
+  if (!isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
+  const existing = await st().findOne('user', 'mobile', mobile);
+  if (existing && existing.nationalCode && existing.nationalCode !== nationalCode) return res.status(400).json({ error: 'کد ملی با این شماره موبایل همخوانی ندارد.' });
+  const owners = await st().findBy('user', 'nationalCode', nationalCode, { limit: 2 });
+  if (owners.some((u) => u.mobile !== mobile)) return res.status(409).json({ error: 'این کد ملی با شماره موبایل دیگری ثبت شده است. برای تغییر شماره با پشتیبانی تماس بگیرید.' });
+  // استعلام شاهکار (اگر وصل شده باشد)
+  let identityChecked = !!(existing && existing.nationalCode === nationalCode && existing.identityChecked);
+  if (!identityChecked) {
+    let r;
+    try { r = await identity.check(mobile, nationalCode); } catch (e) {
+      console.error('[identity]', e.message);
+      return res.status(502).json({ error: 'استعلام تطابق موبایل و کد ملی انجام نشد. چند دقیقه بعد دوباره تلاش کنید.' });
+    }
+    if (r.checked && !r.matched) return res.status(400).json({ error: 'این شماره موبایل به نام صاحب این کد ملی ثبت نشده است. شماره‌ای را وارد کنید که به نام خودتان است.' });
+    identityChecked = r.checked;
+  }
+  const type = ['retail', 'licensed'].includes(req.body.type) ? req.body.type : '';
+  const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked });
   try {
     const r = await sms.sendOtp(mobile, code);
     // بدون سرویس پیامک: در حالت آزمایشی (یا با OTP_DEMO=1) کد در پاسخ برمی‌گردد
@@ -150,12 +179,14 @@ router.post('/auth/otp', otpLimiter, a(async (req, res) => {
 
 router.post('/auth/verify', rateLimiter({ windowMs: 10 * 60_000, max: 20 }), a(async (req, res) => {
   const mobile = normalizeMobile(req.body.mobile);
-  if (!mobile || !(await auth.verifyOtp(mobile, toEnDigits(req.body.code)))) return res.status(400).json({ error: 'کد وارد شده صحیح نیست یا منقضی شده است.' });
+  const otp = mobile && (await auth.verifyOtp(mobile, toEnDigits(req.body.code)));
+  if (!otp) return res.status(400).json({ error: 'کد وارد شده صحیح نیست یا منقضی شده است.' });
   let user = await st().findOne('user', 'mobile', mobile);
-  if (!user) {
-    user = { id: st().id('u'), mobile, type: null, status: 'incomplete', createdAt: new Date().toISOString() };
-    await st().put('user', user.id, user);
-  }
+  if (!user) user = { id: st().id('u'), mobile, type: null, status: 'incomplete', createdAt: new Date().toISOString() };
+  if (otp.nationalCode && !user.nationalCode) user.nationalCode = otp.nationalCode;
+  if (otp.identityChecked) user.identityChecked = true;
+  if (!user.type && otp.type) user.type = otp.type;
+  await st().put('user', user.id, user);
   auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id }));
   res.json({ user: publicUser(user) });
 }));
@@ -175,6 +206,7 @@ router.post('/me/profile', auth.requireUser, a(async (req, res) => {
   const nationalCode = toEnDigits(b.nationalCode).trim();
   if (fullName.length < 3) return res.status(400).json({ error: 'نام و نام خانوادگی را کامل وارد کنید.' });
   if (!isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
+  if (req.user.nationalCode && req.user.nationalCode !== nationalCode) return res.status(400).json({ error: 'کد ملی پس از ورود قابل تغییر نیست. برای اصلاح با پشتیبانی تماس بگیرید.' });
   const dup = await st().findBy('user', 'nationalCode', nationalCode, { limit: 2 });
   if (dup.some((u) => u.id !== req.user.id)) return res.status(409).json({ error: 'این کد ملی قبلاً با شماره دیگری ثبت شده است.' });
 
@@ -224,8 +256,6 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
     side, item: item.key, itemTitle: item.title, qty, unit: isCoin ? 'عدد' : 'گرم', unitPrice, total,
     note: cleanText(req.body.note, 300), status: 'pending', priceSource: r.source,
     createdAt: new Date().toISOString(),
-    // قیمت تا ۵ دقیقه قفل است؛ پس از آن کارشناس قیمت را مجدداً تأیید می‌کند
-    priceValidUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
   };
   await st().put('order', order.id, order);
   await announce(order, r.settings);
@@ -244,7 +274,8 @@ router.get('/products', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (re
 
 router.get('/products/:id', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
   const products = await shop.pricedProducts(st());
-  const p = products.find((x) => x.id === String(req.params.id));
+  const key = String(req.params.id);
+  const p = products.find((x) => x.id === key || x.slug === key);
   if (!p) return res.status(404).json({ error: 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.' });
   const related = products.filter((x) => x.id !== p.id).sort((x, y) => (y.category === p.category) - (x.category === p.category)).slice(0, 8);
   res.set('Cache-Control', 'no-store').json({ product: p, related });
@@ -258,14 +289,48 @@ router.get('/products/:id/image', a(async (req, res) => {
   res.set({ 'Content-Type': 'image/' + m[1], 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(m[2], 'base64'));
 }));
 
-// ثبت سفارش سبد خرید (فقط خرید؛ قیمت‌ها در سرور دوباره محاسبه می‌شوند)
-router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+router.get('/media/:id', a(async (req, res) => {
+  const img = await st().get('media', String(req.params.id));
+  const m = img && IMG_RE.exec(img.data);
+  if (!m) return res.status(404).json({ error: 'تصویر پیدا نشد.' });
+  res.set({ 'Content-Type': 'image/' + m[1], 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(m[2], 'base64'));
+}));
+
+// ثبت سفارش سبد خرید با مشخصات و نشانی مشتری (فقط خرید؛ قیمت‌ها در سرور دوباره محاسبه می‌شوند)
+async function checkout(req, res) {
   const u = req.user;
+  const b = req.body || {};
   const settings = await st().settings();
   if (!settings.tradingOpen) return res.status(423).json({ error: 'فروشگاه در حال حاضر بسته است.' });
-  if (!u.type || !u.nationalCode) return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
-  const want = Array.isArray(req.body.items) ? req.body.items.slice(0, 30) : [];
+  const want = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
   if (!want.length) return res.status(400).json({ error: 'سبد خرید خالی است.' });
+
+  // مشخصات خریدار
+  const fullName = cleanText(b.fullName ?? u.fullName, 80);
+  if (fullName.length < 3) return res.status(400).json({ error: 'نام و نام خانوادگی را کامل وارد کنید.', field: 'fullName' });
+  const nationalCode = toEnDigits(b.nationalCode ?? u.nationalCode ?? '').trim();
+  if (!isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.', field: 'nationalCode' });
+  if (u.nationalCode && u.nationalCode !== nationalCode) return res.status(400).json({ error: 'کد ملی با حساب شما همخوانی ندارد.', field: 'nationalCode' });
+  if (!u.nationalCode) {
+    const dup = await st().findBy('user', 'nationalCode', nationalCode, { limit: 2 });
+    if (dup.some((x) => x.id !== u.id)) return res.status(409).json({ error: 'این کد ملی با شماره دیگری ثبت شده است.', field: 'nationalCode' });
+  }
+  const delivery = b.delivery === 'post' ? 'post' : 'pickup';
+  const phone = toEnDigits(cleanText(b.phone, 20)).replace(/[\s-]/g, '');
+  if (phone && !/^0\d{9,10}$/.test(phone)) return res.status(400).json({ error: 'شماره تلفن ثابت معتبر نیست (مثال: 03536200000).', field: 'phone' });
+  let shipping = null;
+  if (delivery === 'post') {
+    const province = PROVINCES.includes(b.province) ? b.province : '';
+    const city = cleanText(b.city, 40);
+    const address = cleanText(b.address, 300);
+    const postalCode = toEnDigits(String(b.postalCode || '')).replace(/[\s-]/g, '');
+    if (!province) return res.status(400).json({ error: 'استان را انتخاب کنید.', field: 'province' });
+    if (city.length < 2) return res.status(400).json({ error: 'شهر را وارد کنید.', field: 'city' });
+    if (address.length < 10) return res.status(400).json({ error: 'نشانی را کامل وارد کنید (خیابان، کوچه، پلاک، واحد).', field: 'address' });
+    if (!/^\d{10}$/.test(postalCode)) return res.status(400).json({ error: 'کد پستی باید ۱۰ رقم باشد.', field: 'postalCode' });
+    shipping = { province, city, address, postalCode, phone };
+  }
+
   const products = await shop.pricedProducts(st());
   const lines = [];
   for (const w of want) {
@@ -278,22 +343,31 @@ router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, ma
     lines.push({ productId: p.id, title: p.title, weight: p.weight, qty, unitPrice: p.price, total: p.price * qty });
   }
   const total = lines.reduce((t, l) => t + l.total, 0);
+
+  // ذخیره مشخصات در حساب تا دفعه بعد پر باشد
+  Object.assign(u, { fullName, nationalCode, updatedAt: new Date().toISOString() });
+  if (!u.type) { u.type = 'retail'; u.status = 'active'; }
+  if (shipping) { u.shipping = shipping; if (!u.city) u.city = shipping.city; }
+  else if (phone) u.shipping = { ...(u.shipping || {}), phone };
+  const tier = auth.tierOf(u);
   const retailCap = settings.retailOrderCap || 1_000_000_000;
-  if (auth.tierOf(u) === 'retail' && total > retailCap) return res.status(400).json({ error: `سقف هر سفارش آنلاین برای مشتریان بدون مجوز ${retailCap.toLocaleString('fa-IR')} تومان است. برای مبالغ بیشتر تماس بگیرید.` });
-  const delivery = req.body.delivery === 'post' ? 'post' : 'pickup';
-  const address = cleanText(req.body.address, 300);
-  if (delivery === 'post' && address.length < 10) return res.status(400).json({ error: 'برای ارسال پستی، نشانی کامل و کد پستی را وارد کنید.' });
+  if (tier === 'retail' && total > retailCap) return res.status(400).json({ error: `سقف هر سفارش آنلاین برای مشتریان بدون مجوز ${retailCap.toLocaleString('fa-IR')} تومان است. برای مبالغ بیشتر تماس بگیرید.` });
+  await st().put('user', u.id, u);
+
   const order = {
-    id: st().id('o'), kind: 'shop', userId: u.id, mobile: u.mobile, fullName: u.fullName, customerType: u.type, tier: auth.tierOf(u),
+    id: st().id('o'), kind: 'shop', userId: u.id, mobile: u.mobile, fullName, nationalCode, customerType: u.type, tier,
     side: 'buy', item: 'shop', itemTitle: lines.map((l) => `${l.title}${l.qty > 1 ? ' ×' + l.qty : ''}`).join('، ').slice(0, 200),
     qty: lines.reduce((t, l) => t + l.qty, 0), unit: 'عدد', unitPrice: null, total, lines,
-    delivery, address: delivery === 'post' ? address : '', note: cleanText(req.body.note, 300),
-    status: 'pending', createdAt: new Date().toISOString(), priceValidUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
+    delivery, shipping, phone,
+    address: shipping ? `${shipping.province}، ${shipping.city}، ${shipping.address} — کد پستی ${shipping.postalCode}` : '',
+    note: cleanText(b.note, 300), status: 'pending', createdAt: new Date().toISOString(),
   };
   await st().put('order', order.id, order);
   await announce(order, settings);
-  res.json({ order });
-}));
+  res.json({ order, user: publicUser(u) });
+}
+router.post('/checkout', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(checkout));
+router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(checkout)); // نام قدیمی
 
 // ---------------- مدیریت ----------------
 router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), (req, res) => {
@@ -366,6 +440,8 @@ router.post('/admin/orders/:id/status', a(async (req, res) => {
   if (!o) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
   if (!ORDER_STATUS.includes(req.body.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
   o.status = req.body.status;
+  if (typeof req.body.trackingCode === 'string') o.trackingCode = toEnDigits(cleanText(req.body.trackingCode, 40));
+  o.history = [...(o.history || []), { status: o.status, at: new Date().toISOString() }].slice(-20);
   o.updatedAt = new Date().toISOString();
   await st().put('order', o.id, o);
   res.json({ order: o });
@@ -422,8 +498,13 @@ router.post('/admin/products', a(async (req, res) => {
   if (priceMode === 'gold' && !(weight > 0 && weight <= 1000)) return res.status(400).json({ error: 'برای قیمت‌گذاری با نرخ طلا، وزن (گرم) را وارد کنید.' });
   if (priceMode === 'fixed' && !(price > 0)) return res.status(400).json({ error: 'قیمت ثابت را به تومان وارد کنید.' });
   if (!Number.isFinite(premium) || premium < 0 || premium > 200) return res.status(400).json({ error: 'اجرت باید بین ۰ تا ۲۰۰ درصد باشد.' });
+  // نشانی خوانا: دستی یا ساخته‌شده از نام؛ یکتا
+  const others = (await st().list('product', { limit: 500 })).filter((x) => x.id !== p.id);
+  const wantedSlug = content.cleanSlug(b.slug) || p.slug || content.slugify(title) || 'product';
+  if (b.slug && !content.cleanSlug(b.slug)) return res.status(400).json({ error: 'نشانی محصول فقط حروف انگلیسی کوچک، عدد و خط تیره باشد (مثال: shemsh-100-soot).' });
+  const slug = content.uniqueSlug(wantedSlug, new Set(others.map((x) => x.slug).filter(Boolean)));
   Object.assign(p, {
-    title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
+    slug, title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
     weight: weight || null, priceMode, price, premium, inStock: b.inStock !== false, active: b.active !== false,
     sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
   });
@@ -463,6 +544,7 @@ router.post('/admin/settings', a(async (req, res) => {
     }
     s.manualPrices = mp;
     s.manualUpdatedAt = new Date().toISOString();
+    await prices.trackChanges(mp);
   }
   if (typeof b.useManualOnly === 'boolean') s.useManualOnly = b.useManualOnly;
   if (typeof b.tradingOpen === 'boolean') s.tradingOpen = b.tradingOpen;
@@ -487,6 +569,28 @@ router.post('/admin/settings', a(async (req, res) => {
     if (n.adminMobile) { mobile = normalizeMobile(n.adminMobile); if (!mobile) return res.status(400).json({ error: 'شماره موبایل مدیر معتبر نیست.' }); }
     s.notify = { telegram: n.telegram !== false, sms: n.sms !== false, telegramChatId: chat, adminMobile: mobile };
   }
+  // محتوای سایت: تماس، ساعت کاری، اینماد، درباره ما، نظرات مشتریان
+  if (b.content && typeof b.content === 'object') {
+    const c = b.content; const cur = { ...content.DEFAULT_CONTENT, ...(s.content || {}) };
+    const str = (k, max) => (typeof c[k] === 'string' ? cleanText(c[k], max) : cur[k]);
+    const next = {
+      phone: toEnDigits(str('phone', 40)), address: str('address', 200), hours: str('hours', 80),
+      mapUrl: str('mapUrl', 500), enamadId: toEnDigits(str('enamadId', 20)), enamadCode: str('enamadCode', 60),
+      aboutIntro: str('aboutIntro', 600), aboutHistory: str('aboutHistory', 4000), licenses: str('licenses', 1500),
+      managerName: str('managerName', 80), managerTitle: str('managerTitle', 80),
+      managerPhoto: typeof c.managerPhoto === 'string' ? c.managerPhoto.replace(/[^\w]/g, '').slice(0, 40) : cur.managerPhoto,
+      aparat: typeof c.aparat === 'string' ? content.aparatId(c.aparat) : cur.aparat,
+      gallery: Array.isArray(c.gallery) ? c.gallery.slice(0, 24).map((g) => ({ id: String(g.id || '').replace(/[^\w]/g, '').slice(0, 40), caption: cleanText(g.caption, 120) })).filter((g) => g.id) : cur.gallery,
+      testimonials: typeof c.testimonials === 'string'
+        ? c.testimonials.split(/\r?\n/).map((l) => l.split('|').map((x) => cleanText(x, 400))).filter(([n, , t]) => n && t).slice(0, 30).map(([name, city = '', text]) => ({ name, city, text }))
+        : cur.testimonials,
+    };
+    if (next.mapUrl && !/^https:\/\//.test(next.mapUrl)) return res.status(400).json({ error: 'لینک نقشه باید با https:// شروع شود (مثلاً لینک نشان یا گوگل‌مپ).' });
+    if (next.enamadId && !/^\d{3,12}$/.test(next.enamadId)) return res.status(400).json({ error: 'شناسه اینماد باید عدد باشد.' });
+    if (next.enamadCode && !/^[A-Za-z0-9]{4,60}$/.test(next.enamadCode)) return res.status(400).json({ error: 'کد اینماد فقط حروف انگلیسی و عدد است.' });
+    if (typeof c.aparat === 'string' && c.aparat.trim() && !next.aparat) return res.status(400).json({ error: 'لینک ویدئوی آپارات معتبر نیست (مثال: https://www.aparat.com/v/abc123).' });
+    s.content = next;
+  }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);
   res.json({ settings: s });
@@ -503,6 +607,55 @@ router.post('/admin/notify/test', rateLimiter({ windowMs: 60_000, max: 5 }), a(a
   const sample = { id: 'o_test', kind: 'shop', fullName: 'سفارش آزمایشی', customerType: 'retail', mobile: '09120000000',
     lines: [{ title: 'شمش طلا ۱۰۰ سوتی', qty: 1, total: 0 }], total: 0, delivery: 'pickup', note: 'این یک پیام آزمایشی است.' };
   res.json({ result: await notify.newOrder(sample, s, { force: true }) });
+}));
+
+// ---------------- رسانه (تصاویر درباره ما، گالری، وبلاگ) ----------------
+router.get('/admin/media', a(async (req, res) => {
+  const list = await st().list('mediainfo', { limit: 200 });
+  res.json({ media: list.map((m) => ({ ...m, url: '/api/media/' + m.id })) });
+}));
+router.post('/admin/media', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
+  const data = String(req.body.image || '');
+  if (!IMG_RE.test(data) || data.length > 600_000) return res.status(400).json({ error: 'تصویر باید JPG، PNG یا WebP و کمتر از ۴۰۰ کیلوبایت باشد.' });
+  const id = st().id('m');
+  await st().put('media', id, { data });
+  const info = { id, name: cleanText(req.body.name, 80), createdAt: new Date().toISOString() };
+  await st().put('mediainfo', id, info);
+  res.json({ media: { ...info, url: '/api/media/' + id } });
+}));
+router.post('/admin/media/:id/delete', a(async (req, res) => {
+  await st().del('media', req.params.id); await st().del('mediainfo', req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---------------- وبلاگ ----------------
+router.get('/admin/posts', a(async (req, res) => {
+  res.json({ posts: await content.listPosts(st(), { all: true }) });
+}));
+router.post('/admin/posts', a(async (req, res) => {
+  const b = req.body || {};
+  const now = new Date().toISOString();
+  const p = (b.id && (await st().get('post', String(b.id)))) || { id: st().id('post'), createdAt: now };
+  const title = cleanText(b.title, 140);
+  if (title.length < 5) return res.status(400).json({ error: 'عنوان مقاله را وارد کنید.' });
+  const body = String(b.body || '').replace(/[<>]/g, '').slice(0, 20000);
+  if (body.trim().length < 50) return res.status(400).json({ error: 'متن مقاله کوتاه است.' });
+  if (b.slug && !content.cleanSlug(b.slug)) return res.status(400).json({ error: 'نشانی مقاله فقط حروف انگلیسی کوچک، عدد و خط تیره باشد.' });
+  const others = (await st().list('post', { limit: 500 })).filter((x) => x.id !== p.id);
+  const slug = content.uniqueSlug(content.cleanSlug(b.slug) || p.slug || content.slugify(title) || 'post', new Set(others.map((x) => x.slug)));
+  const cover = String(b.cover || '').trim();
+  if (cover && !/^(https:\/\/images\.unsplash\.com\/|\/api\/media\/m_[a-f0-9]+$)/.test(cover)) return res.status(400).json({ error: 'تصویر شاخص باید از بخش رسانه یا لینک images.unsplash.com باشد.' });
+  Object.assign(p, {
+    slug, title, body, excerpt: cleanText(b.excerpt, 300), cover, coverAlt: cleanText(b.coverAlt, 120),
+    coverCredit: b.creditName ? { name: cleanText(b.creditName, 80), url: /^https:\/\//.test(b.creditUrl || '') ? cleanText(b.creditUrl, 300) : '' } : null,
+    published: b.published !== false, updatedAt: now,
+  });
+  await st().put('post', p.id, p);
+  res.json({ ok: true, post: p });
+}));
+router.post('/admin/posts/:id/delete', a(async (req, res) => {
+  await st().del('post', req.params.id);
+  res.json({ ok: true });
 }));
 
 router.post('/admin/prices/refresh', a(async (req, res) => {

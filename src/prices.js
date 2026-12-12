@@ -139,6 +139,41 @@ async function fetchSourceOnce() {
 
 let cache = { at: 0, base: null, source: null, error: null };
 
+// ---------- جهت تغییر قیمت (فلش سبز/قرمز) ----------
+// آخرین میانگین خرید و فروش هر قلم در رکورد pricehist/last نگه داشته می‌شود؛
+// فقط وقتی قیمتی عوض شود رکورد نوشته می‌شود.
+let changeCache = { at: 0, data: {} };
+const midOf = (v) => (v && v.buy && v.sell ? (v.buy + v.sell) / 2 : null);
+async function trackChanges(base) {
+  try {
+    const st = store.get();
+    const last = (await st.get('pricehist', 'last')) || {};
+    let dirty = false;
+    const now = new Date().toISOString();
+    for (const [key, v] of Object.entries(base || {})) {
+      const mid = midOf(v);
+      if (!mid) continue;
+      const cur = last[key];
+      if (!cur) { last[key] = { mid, prev: null, at: now }; dirty = true; }
+      else if (Math.abs(cur.mid - mid) > 1e-9) { last[key] = { mid, prev: cur.mid, at: now }; dirty = true; }
+    }
+    if (dirty) await st.put('pricehist', 'last', last);
+    changeCache = { at: Date.now(), data: last };
+  } catch (e) { console.warn('[prices] ثبت تغییر قیمت:', e.message); }
+}
+async function getChanges() {
+  if (Date.now() - changeCache.at > 30_000) {
+    try { changeCache = { at: Date.now(), data: (await store.get().get('pricehist', 'last')) || {} }; } catch { /* قبلی */ }
+  }
+  const out = {};
+  for (const [key, v] of Object.entries(changeCache.data)) {
+    if (!v.prev) continue;
+    const pct = ((v.mid - v.prev) / v.prev) * 100;
+    out[key] = { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct: Math.round(pct * 100) / 100, at: v.at };
+  }
+  return out;
+}
+
 async function getBasePrices({ force = false } = {}) {
   const s = await store.get().settings();
   const manual = s.manualPrices || {};
@@ -149,6 +184,7 @@ async function getBasePrices({ force = false } = {}) {
   try {
     const base = await fetchSource();
     cache = { at: Date.now(), base, source: 'api', error: null };
+    await trackChanges({ ...manual, ...base });
     return { base: { ...manual, ...base }, source: 'api', updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
   } catch (e) {
     console.warn('[prices] دریافت از منبع ناموفق:', config.priceSourceUrl, e.message, e.cause?.code || e.cause?.message || '');
@@ -180,4 +216,4 @@ function applyMargins(base, tier, settings) {
   });
 }
 
-module.exports = { ITEMS, getBasePrices, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => (cache = { at: 0, base: null }) };
+module.exports = { ITEMS, getBasePrices, trackChanges, getChanges, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => (cache = { at: 0, base: null }) };

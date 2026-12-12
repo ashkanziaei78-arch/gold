@@ -1,9 +1,10 @@
 'use strict';
 (() => {
   const { api, site, fmt, esc, $, time, toEn } = MSC;
-  const STATUS = { pending: 'در انتظار', confirmed: 'تأیید شده', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
+  const STATUS = { pending: 'در انتظار', confirmed: 'تأیید شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', settings: 'قیمت و تنظیمات' };
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', content: 'محتوای سایت', blog: 'وبلاگ', settings: 'قیمت و تنظیمات' };
+  const ORDER_ST = ['pending', 'confirmed', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
   const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
@@ -57,7 +58,7 @@
   function renderOrders() {
     const counts = { all: data.orders.length };
     for (const o of data.orders) counts[o.status] = (counts[o.status] || 0) + 1;
-    $('#order-filter').innerHTML = ['pending', 'confirmed', 'done', 'cancelled', 'all'].map((k) => `<button type="button" aria-pressed="${view.order === k}" data-of="${k}">${k === 'all' ? 'همه' : STATUS[k]} <span class="num">${fmt(counts[k] || 0)}</span></button>`).join('');
+    $('#order-filter').innerHTML = [...ORDER_ST, 'all'].map((k) => `<button type="button" aria-pressed="${view.order === k}" data-of="${k}">${k === 'all' ? 'همه' : STATUS[k]} <span class="num">${fmt(counts[k] || 0)}</span></button>`).join('');
     const q = norm(view.orderQ);
     const rows = data.orders.filter((o) => (view.order === 'all' || o.status === view.order) && (!q || norm(o.fullName + ' ' + o.mobile).includes(q)));
     $('#orders-body').innerHTML = rows.map((o) => `<tr>
@@ -65,14 +66,15 @@
       <td><b>${esc(o.fullName)}</b><span class="sub num">${esc(o.mobile)}</span> <span class="tier ${esc(o.tier)}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
       <td>${o.kind === 'shop' ? orderShopCell(o) : `${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span>`}</td>
       <td class="num strong">${fmt(o.total)}</td>
-      <td>${select(['pending', 'confirmed', 'done', 'cancelled'], o.status, `data-order="${esc(o.id)}"`, 'وضعیت سفارش')}</td></tr>`).join('')
+      <td>${select(ORDER_ST, o.status, `data-order="${esc(o.id)}"`, 'وضعیت سفارش')}${o.delivery === 'post' ? `<input class="track-in ltr num" data-track="${esc(o.id)}" data-st="${esc(o.status)}" value="${esc(o.trackingCode || '')}" placeholder="کد رهگیری پست" aria-label="کد رهگیری مرسوله">` : ''}</td></tr>`).join('')
       || empty(5, data.orders.length ? 'سفارشی با این فیلتر نیست.' : 'هنوز سفارشی ثبت نشده است.');
   }
 
   function orderShopCell(o) {
     const lines = (o.lines || []).map((l) => `${esc(l.title)} × <span class="num">${fmt(l.qty)}</span>`).join('، ');
     const how = o.delivery === 'post' ? `ارسال پستی: ${esc(o.address)}` : 'تحویل حضوری در یزد';
-    return `<span class="tier licensed">فروشگاه</span> ${lines}<span class="sub">${how}${o.note ? ' · ' + esc(o.note) : ''}</span>`;
+    const who = [o.nationalCode && `کد ملی <span class="num">${esc(o.nationalCode)}</span>`, o.phone && `تلفن <span class="num">${esc(o.phone)}</span>`].filter(Boolean).join(' · ');
+    return `<span class="tier licensed">فروشگاه</span> ${lines}<span class="sub">${how}${who ? ' · ' + who : ''}${o.note ? ' · ' + esc(o.note) : ''}</span>`;
   }
 
   // ---------- فروشگاه ----------
@@ -85,7 +87,7 @@
     const f = $('#product-form');
     if (!f.category.options.length) f.category.innerHTML = Object.entries(products.categories).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
     $('#products-body').innerHTML = products.products.map((p) => `<tr>
-      <td><div class="p-cell">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44">` : '<span class="p-noimg" aria-hidden="true"></span>'}<div><b>${esc(p.title)}</b><span class="sub">${esc(p.categoryTitle)}${p.subtitle ? ' · ' + esc(p.subtitle) : ''}</span></div></div></td>
+      <td><div class="p-cell">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44">` : '<span class="p-noimg" aria-hidden="true"></span>'}<div><b>${esc(p.title)}</b><span class="sub">${esc(p.categoryTitle)}${p.subtitle ? ' · ' + esc(p.subtitle) : ''}</span><a class="sub ltr slug-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></div></div></td>
       <td class="num">${p.weight ? fmt3(p.weight) + ' گرم' : '—'}</td>
       <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
       <td>${p.active ? (p.inStock ? '<span class="badge approved">در سایت</span>' : '<span class="badge pending">ناموجود</span>') : '<span class="badge rejected">پنهان</span>'}</td>
@@ -107,7 +109,7 @@
   function editProduct(id) {
     const p = products.products.find((x) => x.id === id); if (!p) return;
     const f = $('#product-form');
-    f.pid.value = p.id; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.description.value = p.description || ''; f.category.value = p.category;
+    f.pid.value = p.id; f.pslug.value = p.slug || ''; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.description.value = p.description || ''; f.category.value = p.category;
     f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
     f.sort.value = p.sort || 0; f.inStock.checked = p.inStock; f.active.checked = p.active; f.image.value = ''; pImage = undefined;
     $('#p-preview').hidden = !p.image; if (p.image) $('#p-preview-img').src = p.image;
@@ -115,9 +117,9 @@
     syncMode(); $('#product-card').open = true; $('#product-card').scrollIntoView({ block: 'start' });
   }
   // کوچک کردن تصویر در مرورگر تا حجم کم بماند
-  async function shrink(file) {
+  async function shrink(file, top = 900) {
     const bmp = await createImageBitmap(file);
-    for (const [max, q] of [[900, 0.85], [720, 0.78], [560, 0.7]]) {
+    for (const [max, q] of [[top, 0.85], [Math.round(top * 0.8), 0.78], [Math.round(top * 0.62), 0.7]]) {
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
@@ -186,11 +188,108 @@
     }).join('');
   }
 
+  // ---------- محتوای سایت و تصاویر ----------
+  let media = [];
+  function renderContent() {
+    const c = data.settings.content || {}; const f = $('#content-form');
+    for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle']) f[k].value = c[k] || (k === 'hours' ? 'پشتیبانی ۹ تا ۲۱' : '');
+    f.aparat.value = c.aparat ? 'https://www.aparat.com/v/' + c.aparat : '';
+    f.testimonials.value = (c.testimonials || []).map((t) => [t.name, t.city, t.text].join(' | ')).join('\n');
+    renderMedia(c);
+  }
+  function renderMedia(c = data.settings.content || {}) {
+    const gal = new Map((c.gallery || []).map((g) => [g.id, g.caption]));
+    const sel = $('#content-form').managerPhoto; const cur = sel.value || c.managerPhoto || '';
+    sel.innerHTML = '<option value="">بدون عکس</option>' + media.map((m) => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
+    sel.value = media.some((m) => m.id === cur) ? cur : '';
+    $('#media-grid').innerHTML = media.map((m) => `<figure class="media-item">
+        <img src="${esc(m.url)}" alt="${esc(m.name || '')}" loading="lazy" width="160" height="120">
+        <figcaption>
+          <label class="check"><input type="checkbox" data-gal="${esc(m.id)}" ${gal.has(m.id) ? 'checked' : ''}> در گالری</label>
+          <input data-cap="${esc(m.id)}" value="${esc(gal.get(m.id) || '')}" placeholder="توضیح عکس" aria-label="توضیح عکس">
+          <div class="acts"><button type="button" class="btn btn-ink-outline btn-xs" data-copy="${esc(m.url)}">کپی نشانی</button><button type="button" class="btn btn-ink-outline btn-xs" data-mdel="${esc(m.id)}">حذف</button></div>
+        </figcaption></figure>`).join('') || '<p class="help">هنوز تصویری بارگذاری نشده است.</p>';
+  }
+  async function loadMedia() { media = (await api('/admin/media')).media; renderMedia(); }
+  $('#media-up').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const file of files) {
+      try { const image = await shrink(file, 1400); await api('/admin/media', { body: { image, name: file.name.replace(/\.[^.]+$/, '') } }); }
+      catch (err) { msg('media-msg', `${file.name}: ${err.message}`); }
+    }
+    loadMedia();
+  });
+  $('#media-grid').addEventListener('click', async (e) => {
+    const cp = e.target.closest('[data-copy]'); const del = e.target.closest('[data-mdel]');
+    if (cp) { await navigator.clipboard.writeText(cp.dataset.copy).catch(() => {}); cp.textContent = 'کپی شد'; }
+    if (del && confirm('این تصویر حذف شود؟ اگر در صفحه‌ای استفاده شده، از آن‌جا هم حذف می‌شود.')) {
+      try { await api(`/admin/media/${del.dataset.mdel}/delete`, { body: {} }); loadMedia(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#content-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const body = {};
+    for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'aparat', 'testimonials']) body[k] = f[k].value;
+    body.phone = toEn(body.phone); body.enamadId = toEn(body.enamadId);
+    body.gallery = [...document.querySelectorAll('[data-gal]:checked')].map((x) => ({ id: x.dataset.gal, caption: $(`[data-cap="${x.dataset.gal}"]`).value }));
+    try { await api('/admin/settings', { body: { content: body } }); msg('content-msg', 'محتوا ذخیره شد.', 'ok'); data = await api('/admin/overview'); }
+    catch (err) { msg('content-msg', err.message); }
+  });
+
+  // ---------- وبلاگ ----------
+  let posts = [];
+  async function loadPosts() {
+    posts = (await api('/admin/posts')).posts;
+    $('#posts-body').innerHTML = posts.map((p) => `<tr>
+      <td><b>${esc(p.title)}</b><a class="sub ltr slug-link" href="/blog/${esc(p.slug)}" target="_blank" rel="noopener">/blog/${esc(p.slug)}</a></td>
+      <td class="nowrap">${time(p.createdAt)}</td>
+      <td>${p.published !== false ? '<span class="badge approved">منتشرشده</span>' : '<span class="badge pending">پیش‌نویس</span>'}</td>
+      <td><div class="acts"><button class="btn btn-ink-outline btn-xs" data-b-edit="${esc(p.id)}">ویرایش</button><button class="btn btn-ink-outline btn-xs" data-b-del="${esc(p.id)}">حذف</button></div></td></tr>`).join('')
+      || empty(4, 'هنوز مقاله‌ای نیست.');
+  }
+  function resetPost() {
+    const f = $('#post-form'); f.reset(); f.pid.value = '';
+    $('#post-form-title').textContent = 'مقاله جدید'; $('#b-submit').textContent = 'انتشار مقاله'; $('#b-cancel').hidden = true;
+  }
+  $('#posts-body').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-b-edit]'); const del = e.target.closest('[data-b-del]');
+    if (ed) {
+      const p = posts.find((x) => x.id === ed.dataset.bEdit); if (!p) return;
+      const f = $('#post-form');
+      f.pid.value = p.id; f.title.value = p.title; f.slug.value = p.slug; f.excerpt.value = p.excerpt || ''; f.cover.value = p.cover || '';
+      f.coverAlt.value = p.coverAlt || ''; f.creditName.value = p.coverCredit?.name || ''; f.creditUrl.value = p.coverCredit?.url || '';
+      f.body.value = p.body || ''; f.published.checked = p.published !== false;
+      $('#post-form-title').textContent = 'ویرایش: ' + p.title; $('#b-submit').textContent = 'ذخیره تغییرات'; $('#b-cancel').hidden = false;
+      $('#post-card').open = true; $('#post-card').scrollIntoView({ block: 'start' });
+    }
+    if (del) {
+      const p = posts.find((x) => x.id === del.dataset.bDel);
+      if (!confirm(`مقاله «${p ? p.title : ''}» حذف شود؟ (برای پنهان کردن، تیک «منتشر شود» را بردارید.)`)) return;
+      try { await api(`/admin/posts/${del.dataset.bDel}/delete`, { body: {} }); loadPosts(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#b-cancel').addEventListener('click', () => { resetPost(); msg('post-msg', ''); });
+  $('#post-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('/admin/posts', { body: {
+        id: f.pid.value || undefined, title: f.title.value, slug: f.slug.value.trim(), excerpt: f.excerpt.value, cover: f.cover.value.trim(),
+        coverAlt: f.coverAlt.value, creditName: f.creditName.value, creditUrl: f.creditUrl.value.trim(), body: f.body.value, published: f.published.checked,
+      } });
+      msg('post-msg', `«${f.title.value}» ذخیره شد.`, 'ok'); resetPost(); loadPosts();
+    } catch (err) { msg('post-msg', err.message); }
+  });
+
   async function load({ keepSettings } = {}) {
     data = await api('/admin/overview');
     renderDashboard(); renderOrders(); renderUsers(); renderCoins();
     loadProducts().catch((err) => msg('product-msg', err.message));
-    if (!keepSettings) renderSettings();
+    if (!keepSettings) {
+      renderSettings(); renderContent();
+      loadMedia().catch((err) => msg('media-msg', err.message));
+      loadPosts().catch((err) => msg('post-msg', err.message));
+    }
   }
 
   // ---------- برگه‌ها: در آدرس صفحه می‌مانند ----------
@@ -210,6 +309,7 @@
     const t = e.target;
     try {
       if (t.dataset.order) { await api(`/admin/orders/${t.dataset.order}/status`, { body: { status: t.value } }); load({ keepSettings: true }); }
+      if (t.dataset.track) { await api(`/admin/orders/${t.dataset.track}/status`, { body: { status: t.dataset.st, trackingCode: toEn(t.value) } }); load({ keepSettings: true }); }
       if (t.dataset.coin) { await api(`/admin/coins/${t.dataset.coin}/status`, { body: { status: t.value } }); load({ keepSettings: true }); }
     } catch (err) { alert(err.message); }
   });
@@ -269,7 +369,7 @@
     e.preventDefault();
     const f = e.target;
     const body = {
-      id: f.pid.value || undefined, title: f.ptitle.value, subtitle: f.subtitle.value, description: f.description.value, category: f.category.value,
+      id: f.pid.value || undefined, slug: f.pslug.value.trim(), title: f.ptitle.value, subtitle: f.subtitle.value, description: f.description.value, category: f.category.value,
       weight: toEn(f.weight.value), priceMode: f.priceMode.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
       sort: toEn(f.sort.value || '0'), inStock: f.inStock.checked, active: f.active.checked,
     };

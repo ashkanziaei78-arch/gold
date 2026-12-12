@@ -50,7 +50,7 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.equal(emamiRetail.sell, 76125000);
 
   // login licensed user via OTP (dev returns code)
-  const o = await call('shop', '/auth/otp', { mobile: '09121112233' });
+  const o = await call('shop', '/auth/otp', { mobile: '09121112233', nationalCode: '0499370899' });
   const v = await call('shop', '/auth/verify', { mobile: '09121112233', code: o.json.dev });
   assert.equal(v.status, 200);
   const bad = await call('shop', '/me/profile', { type: 'licensed', fullName: 'علی رضایی', nationalCode: '0499370898' });
@@ -104,7 +104,7 @@ test('admins add users, promote admins, import barcodes', async () => {
   assert.equal(promo.json.user.role, 'admin');
 
   // the new admin logs in by OTP and gets admin access without the password
-  const o = await call('maryam', '/auth/otp', { mobile: '09125556677' });
+  const o = await call('maryam', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028' });
   await call('maryam', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
   assert.equal((await call('maryam', '/admin/overview')).status, 200);
   assert.equal((await call('maryam', '/site')).json.isAdmin, true);
@@ -151,14 +151,30 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   assert.ok(!one.json.related.some((p) => p.id === first.id));
   assert.equal((await call('anon', '/products/nope')).status, 404);
 
-  const o = await call('buyer', '/auth/otp', { mobile: '09125556677' });
+  // ورود: موبایل و کد ملی باید با هم بخوانند
+  assert.equal((await call('buyer', '/auth/otp', { mobile: '09125556677' })).status, 400);
+  assert.equal((await call('buyer', '/auth/otp', { mobile: '09125556677', nationalCode: '0499370899' })).status, 400);
+  assert.equal((await call('buyer', '/auth/otp', { mobile: '09129990000', nationalCode: '1000000028' })).status, 409);
+  const o = await call('buyer', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028' });
   await call('buyer', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
-  await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '1000000028' });
-  const bad = await call('buyer', '/shop/orders', { items: [{ id: first.id, qty: 1 }], delivery: 'post', address: 'کوتاه' });
+  assert.equal((await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0499370899' })).status, 400);
+
+  // پرداخت: مشخصات و نشانی
+  const bad = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 1 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', postalCode: '123' });
   assert.equal(bad.status, 400);
-  const ord = await call('buyer', '/shop/orders', { items: [{ id: first.id, qty: 2 }], delivery: 'pickup' });
+  assert.equal(bad.json.field, 'postalCode');
+  const ord = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 2 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', postalCode: '۸۹۱۶۷۱۳۱۱۱' });
   assert.equal(ord.status, 200, JSON.stringify(ord.json));
   assert.equal(ord.json.order.total, first.price * 2);
+  assert.equal(ord.json.user.shipping.postalCode, '8916713111');
+  const pick = await call('buyer', '/shop/orders', { items: [{ id: first.id, qty: 1 }], delivery: 'pickup' });
+  assert.equal(pick.status, 200, JSON.stringify(pick.json));
+
+  // وضعیت سفارش و کد رهگیری
+  await call('admin', '/admin/login', { password: 'secret-admin' });
+  const shipped = await call('admin', `/admin/orders/${ord.json.order.id}/status`, { status: 'shipped', trackingCode: '۱۲۳۴۵۶' });
+  assert.equal(shipped.json.order.trackingCode, '123456');
+  assert.equal((await call('buyer', '/orders')).json.orders.find((x) => x.id === ord.json.order.id).status, 'shipped');
 
   await call('admin', '/admin/login', { password: 'secret-admin' });
   const st = await call('admin', '/admin/notify');
@@ -169,4 +185,61 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   const ok = await call('admin', '/admin/settings', { notify: { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '۰۹۱۲۱۲۳۴۵۶۷' } });
   assert.deepEqual(ok.json.settings.notify, { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '09121234567' });
   assert.equal((await call('anon', '/admin/notify')).status, 401);
+});
+
+test('seo: readable product urls, json-ld, sitemap, blog, about, content settings', async () => {
+  const origin = base.replace(/\/api$/, '');
+  const get = (p) => fetch(origin + p, { redirect: 'manual' });
+  const list = (await call('anon', '/products')).json.products;
+  const bar = list.find((p) => p.slug === 'shemsh-100-soot');
+  assert.ok(bar, 'seed product gets a readable slug');
+  assert.equal(bar.url, '/product/shemsh-100-soot');
+  assert.equal((await call('anon', '/products/shemsh-100-soot')).json.product.id, bar.id);
+
+  const page = await get('/product/shemsh-100-soot');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<h1[^>]*>شمش طلا ۱۰۰ سوتی<\/h1>/);
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
+  assert.equal(ld['@type'], 'Product');
+  assert.equal(ld.offers.priceCurrency, 'IRR');
+  assert.equal(ld.offers.price, bar.price * 10);
+  assert.equal(ld.offers.availability, 'https://schema.org/InStock');
+  assert.match(html, /<link rel="canonical" href="http:\/\/[^"]+\/product\/shemsh-100-soot">/);
+
+  const old = await get('/product?id=' + bar.id);
+  assert.equal(old.status, 301);
+  assert.equal(old.headers.get('location'), '/product/shemsh-100-soot');
+  assert.equal((await get('/product/nothing-here')).status, 404);
+
+  const sm = await (await get('/sitemap.xml')).text();
+  assert.match(sm, /\/product\/shemsh-100-soot<\/loc>/);
+  assert.match(sm, /\/blog\/vazn-va-ayar-anvae-sekke<\/loc>/);
+  assert.match(await (await get('/robots.txt')).text(), /Sitemap: http:\/\/.+\/sitemap\.xml/);
+
+  const blog = await (await get('/blog')).text();
+  assert.match(blog, /سوت، گرم و مثقال/);
+  const post = await (await get('/blog/sot-mesghal-geram')).text();
+  assert.match(post, /"@type":"Article"/);
+  assert.match(post, /<h2>سوت<\/h2>/);
+  assert.match(post, /Unsplash/);
+
+  // admin: slug edit, blog post, content
+  await call('admin', '/admin/login', { password: 'secret-admin' });
+  assert.equal((await call('admin', '/admin/products', { id: bar.id, title: bar.title, weight: '0.1', slug: 'شمش!!' })).status, 400);
+  const np = await call('admin', '/admin/posts', { title: 'مقاله آزمایشی درباره طلا', body: 'متن آزمایشی '.repeat(10) });
+  assert.equal(np.status, 200, JSON.stringify(np.json));
+  assert.ok(np.json.post.slug);
+  assert.equal((await call('admin', '/admin/posts', { title: 'عنوان کافی', body: 'x'.repeat(60), cover: 'https://evil.example/x.jpg' })).status, 400);
+
+  assert.equal((await call('admin', '/admin/settings', { content: { enamadId: 'abc' } })).status, 400);
+  const c = await call('admin', '/admin/settings', { content: { phone: '۰۳۵-۳۶۲۰۰۰۰۰', hours: 'پشتیبانی ۹ تا ۲۱', enamadId: '123456', enamadCode: 'AbC123', testimonials: 'نام | یزد | نظر واقعی\nبدون متن', aparat: 'https://www.aparat.com/v/abc123' } });
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  const site = (await call('anon', '/site')).json;
+  assert.equal(site.contactPhone, '035-36200000');
+  assert.deepEqual(site.enamad, { id: '123456', code: 'AbC123' });
+  const about = await (await get('/about')).text();
+  assert.match(about, /نظر واقعی/);
+  assert.match(about, /videohash\/abc123\/vt\/frame/);
+  assert.doesNotMatch(about, /بدون متن/);
 });

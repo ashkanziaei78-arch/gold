@@ -2,6 +2,7 @@
 // فروشگاه: محصولات جدا از سکه (شمش، مدال و ...).
 // قیمت هر محصول یا ثابت است (fixed) یا از نرخ لحظه‌ای طلای ۲۴ عیار × وزن × (۱ + اجرت٪) حساب می‌شود (gold).
 const prices = require('./prices');
+const content = require('./content');
 
 const CATEGORIES = { bar: 'شمش', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
 
@@ -42,6 +43,13 @@ async function pricedProducts(st, { all = false } = {}) {
     await st.saveSettings(settings);
     list = await st.list('product', { limit: 500 });
   }
+  // محصولات قدیمی بدون نشانی خوانا: یک بار ساخته و ذخیره می‌شود
+  const taken = new Set(list.map((p) => p.slug).filter(Boolean));
+  for (const p of list.filter((x) => !x.slug).sort((x, y) => (x.sort || 0) - (y.sort || 0))) {
+    p.slug = content.uniqueSlug(content.slugify(p.title) || 'product', taken);
+    taken.add(p.slug);
+    await st.put('product', p.id, p);
+  }
   const r = await prices.getBasePrices();
   const rate = r.source === 'none' ? null : gold24Rate(prices.applyMargins(r.base, 'retail', r.settings));
   return list
@@ -52,7 +60,7 @@ async function pricedProducts(st, { all = false } = {}) {
 
 function publicProduct(p, unitPrice, withAdmin) {
   const out = {
-    id: p.id, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'gold' ? (Number(p.premium) || 0) : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
+    id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'gold' ? (Number(p.premium) || 0) : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
     weight: p.weight, inStock: p.inStock !== false, price: unitPrice,
     image: p.image ? `/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt || p.createdAt || '')}` : null,
   };

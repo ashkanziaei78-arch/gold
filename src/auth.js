@@ -44,10 +44,11 @@ function setCookie(res, name, value, maxAge = MAX_AGE) {
 // ---------- OTP ----------
 const DEMO_CODE = '0000';
 // کد در پایگاه داده ذخیره می‌شود (فقط هش آن) تا بین نمونه‌های serverless مشترک باشد
-async function createOtp(mobile) {
+// extra: داده‌ای که تا تأیید کد نگه داشته می‌شود (کد ملی، نوع حساب)
+async function createOtp(mobile, extra = {}) {
   // نسخه آزمایشی بدون سرویس پیامک (OTP_DEMO=1): کد ثابت ۰۰۰۰
   const code = config.otpDemo && !config.kavenegarApiKey ? DEMO_CODE : String(crypto.randomInt(10000, 100000));
-  await store.get().put('otp', mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0 });
+  await store.get().put('otp', mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0, extra });
   return code;
 }
 
@@ -56,8 +57,9 @@ async function verifyOtp(mobile, code) {
   const before = await s.incr('otp', mobile, 'tries');
   if (!before || before.exp < Date.now() || before.tries >= 5) { if (before) await s.del('otp', mobile); return false; }
   const ok = sign(mobile + ':' + String(code).trim()) === before.hash;
-  if (ok) await s.del('otp', mobile);
-  return ok;
+  if (!ok) return null;
+  await s.del('otp', mobile);
+  return before.extra || {};
 }
 
 // ---------- middleware ----------

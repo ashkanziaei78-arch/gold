@@ -1,0 +1,266 @@
+'use strict';
+// صفحه‌هایی که در سرور ساخته می‌شوند تا موتورهای جستجو محتوای کامل را ببینند:
+// محصول با نشانی خوانا، وبلاگ، درباره ما، نقشه سایت و robots.txt
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const config = require('./config');
+const store = require('./store');
+const shop = require('./shop');
+const content = require('./content');
+
+const { esc } = content;
+const router = express.Router();
+const st = () => store.get();
+const a = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const LAYOUT = fs.readFileSync(path.join(__dirname, 'views', 'layout.html'), 'utf8');
+const fa = (n, d = 3) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: d }).format(n);
+const faDate = (iso) => new Date(iso).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+const baseUrl = (req) => config.siteUrl || `${req.protocol}://${req.get('host')}`;
+const abs = (req, p) => (/^https?:\/\//.test(p) ? p : baseUrl(req) + p);
+const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
+
+function page(req, res, { title, desc, canonical, ogType = 'website', image, jsonld = [], main, scripts = [], maxAge = 60, status = 200 }) {
+  const html = LAYOUT
+    .replace(/{{TITLE}}/g, esc(title))
+    .replace(/{{DESC}}/g, esc(desc))
+    .replace(/{{CANONICAL}}/g, esc(abs(req, canonical)))
+    .replace('{{OG_TYPE}}', ogType)
+    .replace('{{OG_IMAGE}}', image ? `<meta property="og:image" content="${esc(abs(req, image))}">` : '')
+    .replace('{{JSONLD}}', jsonld.map(ld).join('\n  '))
+    .replace('{{MAIN}}', () => main)
+    .replace('{{SCRIPTS}}', scripts.map((s) => `<script src="${s}"></script>`).join('\n  '));
+  res.status(status).set('Cache-Control', status === 200 ? `public, max-age=0, s-maxage=${maxAge}, stale-while-revalidate=300` : 'no-store').type('html').send(html);
+}
+
+const weightLabel = (w) => (w > 0 ? fa(w) + ' گرم' : '');
+const crumbs = (items) => `<nav class="crumbs" aria-label="مسیر">${items.map(([href, t], i) => (i === items.length - 1
+  ? `<span aria-current="page">${esc(t)}</span>` : `<a href="${href}">${esc(t)}</a><span aria-hidden="true">‹</span>`)).join('')}</nav>`;
+const breadcrumbLd = (req, items) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: items.map(([href, name], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(req, href) })),
+});
+
+function notFound(req, res, title, text, back) {
+  page(req, res, {
+    title: `${title} | ${config.brandFa}`, desc: text, canonical: req.path, status: 404,
+    main: `<main class="page"><div class="wrap narrow"><div class="pd-missing"><h1 class="kufi">${esc(title)}</h1><p>${esc(text)}</p><a class="btn btn-crimson" href="${back[0]}">${esc(back[1])}</a></div></div></main>`,
+  });
+}
+
+// ---------------- محصول ----------------
+router.get('/product', a(async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!id) return res.redirect(301, '/shop');
+  const p = (await shop.pricedProducts(st())).find((x) => x.id === id || x.slug === id);
+  return res.redirect(301, p ? p.url : '/shop');
+}));
+
+router.get('/product/:slug', a(async (req, res) => {
+  const products = await shop.pricedProducts(st());
+  const p = products.find((x) => x.slug === req.params.slug) || products.find((x) => x.id === req.params.slug);
+  if (!p) return notFound(req, res, 'محصول پیدا نشد', 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.', ['/shop', 'رفتن به فروشگاه']);
+  if (p.slug !== req.params.slug) return res.redirect(301, p.url);
+  const desc = `${p.title}${p.weight ? ' — ' + weightLabel(p.weight) : ''}، خرید آنلاین با قیمت روز از ${config.brandFa}. تحویل در یزد و ارسال به سراسر ایران.`;
+  const descLines = (p.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const specs = [];
+  if (p.weight) specs.push(['وزن', weightLabel(p.weight)]);
+  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `نرخ روز طلای ۲۴ عیار${p.premium ? ` + ${fa(p.premium, 2)}٪ اجرت` : ''}`]);
+  specs.push(['وضعیت', p.inStock ? 'موجود' : 'ناموجود']);
+  const trail = [['/', 'خانه'], ['/shop', 'فروشگاه'], [p.url, p.title]];
+  const product = {
+    '@context': 'https://schema.org', '@type': 'Product', name: p.title, sku: p.id,
+    description: descLines.join(' ') || desc, brand: { '@type': 'Brand', name: config.brandFa }, url: abs(req, p.url),
+  };
+  if (p.image) product.image = abs(req, p.image);
+  if (p.weight) product.weight = { '@type': 'QuantitativeValue', value: p.weight, unitCode: 'GRM' };
+  if (p.price) {
+    product.offers = {
+      '@type': 'Offer', url: abs(req, p.url), priceCurrency: 'IRR', price: p.price * 10,
+      availability: p.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: config.brandFa },
+    };
+  }
+  const media = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" width="600" height="600">` : '';
+  const main = `<main class="shop-page product-page" data-product="${esc(p.id)}">
+    <div class="wrap">
+      ${crumbs(trail)}
+      <article class="pd" id="pd">
+        <div class="pd-media" id="pd-media">${media}${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}</div>
+        <div class="pd-info">
+          <p class="eyebrow" id="pd-cat">${esc(p.categoryTitle || 'فروشگاه')}</p>
+          <h1 class="kufi" id="pd-title">${esc(p.title)}</h1>
+          <p class="pd-sub" id="pd-sub"${p.subtitle ? '' : ' hidden'}>${esc(p.subtitle)}</p>
+          <dl class="pd-specs" id="pd-specs">${specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+          <div class="pd-price" id="pd-price" aria-live="polite">${p.price ? `<b class="num">${fa(p.price, 0)}</b> <small>تومان</small>` : '<span class="muted">قیمت در دسترس نیست؛ برای خرید تماس بگیرید.</span>'}</div>
+          <p class="pd-updated muted" id="pd-updated"></p>
+          <div class="pd-buy" id="pd-buy"${p.inStock && p.price ? '' : ' hidden'}>
+            <div class="qty qty-lg" role="group" aria-label="تعداد">
+              <button type="button" id="q-plus" aria-label="افزایش">+</button>
+              <span class="num" id="q-val">۱</span>
+              <button type="button" id="q-minus" aria-label="کاهش">−</button>
+            </div>
+            <button class="btn btn-crimson" type="button" id="pd-add">افزودن به سبد</button>
+            <button class="btn btn-ink-outline" type="button" id="pd-now">خرید فوری</button>
+          </div>
+          <ul class="pd-perks">
+            <li><b>تحویل حضوری در یزد</b><span>پس از تأیید سفارش توسط کارشناس</span></li>
+            <li><b>ارسال به سراسر ایران</b><span>هزینه ارسال را کارشناس اعلام می‌کند</span></li>
+            <li><b>قیمت روز</b><span>قیمت هنگام ثبت سفارش دوباره با نرخ لحظه‌ای محاسبه می‌شود</span></li>
+          </ul>
+        </div>
+      </article>
+      <section class="pd-desc" id="pd-desc"${descLines.length ? '' : ' hidden'} aria-labelledby="desc-title">
+        <h2 class="kufi" id="desc-title">توضیحات</h2>
+        <div id="pd-desc-body">${descLines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+      </section>
+      <section class="pd-related" id="pd-related" hidden aria-labelledby="rel-title">
+        <div class="pd-related-head"><h2 class="kufi" id="rel-title">محصولات دیگر</h2><a class="btn btn-ink btn-sm" href="/shop">همه محصولات</a></div>
+        <div class="prow" id="pd-related-row"></div>
+      </section>
+    </div>
+  </main>`;
+  page(req, res, {
+    title: `${p.title} | فروشگاه ${config.brandFa}`, desc, canonical: p.url, ogType: 'product', image: p.image,
+    jsonld: [product, breadcrumbLd(req, trail)], main, scripts: ['/js/product.js'],
+  });
+}));
+
+// ---------------- وبلاگ ----------------
+const coverImg = (p, size, cls = '') => (p.cover
+  ? `<img class="${cls}" src="${esc(p.cover.startsWith('https://images.unsplash.com/') ? p.cover.replace(/([?&])w=\d+/, `$1w=${size}`) : p.cover)}" alt="${esc(p.coverAlt || p.title)}" loading="lazy" width="${size}" height="${Math.round(size * 0.6)}">`
+  : `<div class="${cls} post-ph" aria-hidden="true"></div>`);
+const postCard = (p) => `<article class="post-card">
+  <a href="/blog/${esc(p.slug)}" class="post-card-media" tabindex="-1" aria-hidden="true">${coverImg(p, 600)}</a>
+  <div class="post-card-body">
+    <time datetime="${esc(p.createdAt)}">${faDate(p.createdAt)}</time>
+    <h2><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a></h2>
+    <p>${esc(p.excerpt || content.plain(p.body))}</p>
+  </div>
+</article>`;
+
+router.get('/blog', a(async (req, res) => {
+  const posts = await content.listPosts(st());
+  const trail = [['/', 'خانه'], ['/blog', 'وبلاگ']];
+  page(req, res, {
+    title: `وبلاگ طلا و سکه | ${config.brandFa}`,
+    desc: 'راهنمای خرید سکه و شمش طلا، واحدهای وزن، اصالت‌سنجی سکه و نکته‌های بازار طلا به زبان ساده.',
+    canonical: '/blog', jsonld: [breadcrumbLd(req, trail)],
+    main: `<main class="page blog-page"><div class="wrap">
+      ${crumbs(trail)}
+      <header class="blog-head"><p class="eyebrow">وبلاگ ${esc(config.brandFa)}</p><h1 class="kufi">راهنمای طلا و سکه</h1>
+      <p class="lead">پیش از خرید بدانید: وزن و عیار، واحدهای بازار، اصالت‌سنجی و قیمت‌گذاری.</p></header>
+      ${posts.length ? `<div class="post-grid">${posts.map(postCard).join('')}</div>` : '<p class="muted">هنوز مقاله‌ای منتشر نشده است.</p>'}
+    </div></main>`,
+  });
+}));
+
+router.get('/blog/:slug', a(async (req, res) => {
+  const posts = await content.listPosts(st());
+  const p = posts.find((x) => x.slug === req.params.slug);
+  if (!p) return notFound(req, res, 'مقاله پیدا نشد', 'این مقاله پیدا نشد یا حذف شده است.', ['/blog', 'همه مقاله‌ها']);
+  const url = '/blog/' + p.slug;
+  const trail = [['/', 'خانه'], ['/blog', 'وبلاگ'], [url, p.title]];
+  const desc = p.excerpt || content.plain(p.body);
+  const others = posts.filter((x) => x.id !== p.id).slice(0, 3);
+  const credit = p.coverCredit && p.coverCredit.name
+    ? `<figcaption>عکس از ${p.coverCredit.url ? `<a href="${esc(p.coverCredit.url)}" target="_blank" rel="noopener">${esc(p.coverCredit.name)}</a>` : esc(p.coverCredit.name)}${p.cover.startsWith('https://images.unsplash.com/') ? ' در <a href="https://unsplash.com/?utm_source=malek_sabet_coin&utm_medium=referral" target="_blank" rel="noopener">Unsplash</a>' : ''}</figcaption>` : '';
+  const article = {
+    '@context': 'https://schema.org', '@type': 'Article', headline: p.title, description: desc,
+    datePublished: p.createdAt, dateModified: p.updatedAt || p.createdAt, mainEntityOfPage: abs(req, url), inLanguage: 'fa-IR',
+    author: { '@type': 'Organization', name: config.brandFa }, publisher: { '@type': 'Organization', name: config.brandFa },
+  };
+  if (p.cover) article.image = abs(req, p.cover);
+  page(req, res, {
+    title: `${p.title} | ${config.brandFa}`, desc, canonical: url, ogType: 'article', image: p.cover,
+    jsonld: [article, breadcrumbLd(req, trail)],
+    main: `<main class="page blog-page"><div class="wrap">
+      ${crumbs(trail)}
+      <article class="post">
+        <header><h1 class="kufi">${esc(p.title)}</h1><p class="post-meta"><time datetime="${esc(p.createdAt)}">${faDate(p.createdAt)}</time> · تحریریه ${esc(config.brandFa)}</p></header>
+        ${p.cover ? `<figure class="post-cover">${coverImg(p, 1200)}${credit}</figure>` : ''}
+        <div class="post-body">${content.renderBody(p.body)}</div>
+        <aside class="post-cta"><b>قیمت لحظه‌ای سکه و شمش</b><span>نرخ روز را ببینید یا از فروشگاه شمش طلا خرید کنید.</span><a class="btn btn-ink btn-sm" href="/#prices">نرخ لحظه‌ای</a><a class="btn btn-crimson btn-sm" href="/shop">فروشگاه</a></aside>
+      </article>
+      ${others.length ? `<section class="post-more" aria-labelledby="more-t"><h2 class="kufi" id="more-t">مقاله‌های دیگر</h2><div class="post-grid">${others.map(postCard).join('')}</div></section>` : ''}
+    </div></main>`,
+  });
+}));
+
+// ---------------- درباره ما ----------------
+router.get('/about', a(async (req, res) => {
+  const s = await st().settings();
+  const c = content.siteContent(s);
+  const paras = (t) => String(t || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('');
+  const licenses = String(c.licenses || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const media = (id) => `/api/media/${encodeURIComponent(id)}`;
+  const trail = [['/', 'خانه'], ['/about', 'درباره ما']];
+  const intro = c.aboutIntro || 'خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل حضوری در یزد و ارسال به سراسر ایران.';
+  const org = {
+    '@context': 'https://schema.org', '@type': 'JewelryStore', name: config.brandFa, alternateName: config.brandEn,
+    url: baseUrl(req), telephone: c.phone, address: { '@type': 'PostalAddress', streetAddress: c.address, addressCountry: 'IR' },
+  };
+  if (c.managerPhoto) org.image = abs(req, media(c.managerPhoto));
+  const sections = [];
+  if (c.aboutHistory) sections.push(`<section class="about-block" aria-labelledby="h-hist"><h2 class="kufi" id="h-hist">سابقه مجموعه</h2>${paras(c.aboutHistory)}</section>`);
+  if (licenses.length) sections.push(`<section class="about-block" aria-labelledby="h-lic"><h2 class="kufi" id="h-lic">مجوزها</h2><ul class="lic-list">${licenses.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>`);
+  if (c.managerName) {
+    sections.push(`<section class="about-block manager" aria-labelledby="h-man">
+      ${c.managerPhoto ? `<img src="${media(c.managerPhoto)}" alt="${esc(c.managerName)}" width="240" height="240" loading="lazy">` : ''}
+      <div><h2 class="kufi" id="h-man">${esc(c.managerName)}</h2>${c.managerTitle ? `<p class="muted">${esc(c.managerTitle)}</p>` : ''}</div></section>`);
+  }
+  if (c.gallery.length) {
+    sections.push(`<section class="about-block" aria-labelledby="h-gal"><h2 class="kufi" id="h-gal">شعبه و فروشگاه</h2><div class="gallery">${c.gallery.map((g) => `<figure><img src="${media(g.id)}" alt="${esc(g.caption || 'تصویر فروشگاه ' + config.brandFa)}" loading="lazy" width="480" height="360">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div></section>`);
+  }
+  if (c.aparat) {
+    sections.push(`<section class="about-block" aria-labelledby="h-vid"><h2 class="kufi" id="h-vid">بسته‌بندی و پلمب</h2><div class="video-frame"><iframe src="https://www.aparat.com/video/video/embed/videohash/${esc(c.aparat)}/vt/frame" title="ویدئوی بسته‌بندی ${esc(config.brandFa)}" allowfullscreen loading="lazy"></iframe></div></section>`);
+  }
+  if (c.testimonials.length) {
+    sections.push(`<section class="about-block" aria-labelledby="h-tst"><h2 class="kufi" id="h-tst">نظر مشتریان</h2><div class="testimonials">${c.testimonials.map((t) => `<blockquote><p>${esc(t.text)}</p><footer>${esc(t.name)}${t.city ? ` · ${esc(t.city)}` : ''}</footer></blockquote>`).join('')}</div></section>`);
+  }
+  page(req, res, {
+    title: `درباره ما | ${config.brandFa}`, desc: intro.slice(0, 160), canonical: '/about',
+    jsonld: [org, breadcrumbLd(req, trail)],
+    main: `<main class="page about-page"><div class="wrap">
+      ${crumbs(trail)}
+      <header class="blog-head"><p class="eyebrow">${esc(config.brandEn)}</p><h1 class="kufi">درباره ${esc(config.brandFa)}</h1>${paras(intro).replace('<p>', '<p class="lead">')}</header>
+      ${sections.join('\n')}
+      <section class="about-block contact-card" aria-labelledby="h-con"><h2 class="kufi" id="h-con">تماس و نشانی</h2>
+        <dl><div><dt>تلفن</dt><dd><a class="num" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a></dd></div>
+        <div><dt>نشانی</dt><dd>${esc(c.address)}</dd></div>${c.hours ? `<div><dt>ساعت پاسخ‌گویی</dt><dd>${esc(c.hours)}</dd></div>` : ''}</dl>
+        ${c.mapUrl ? `<a class="btn btn-ink btn-sm" href="${esc(c.mapUrl)}" target="_blank" rel="noopener">مسیریابی روی نقشه</a>` : ''}
+      </section>
+    </div></main>`,
+  });
+}));
+
+// ---------------- نقشه سایت و robots ----------------
+router.get('/sitemap.xml', a(async (req, res) => {
+  const [products, posts] = await Promise.all([shop.pricedProducts(st()), content.listPosts(st())]);
+  const day = (iso) => (iso ? String(iso).slice(0, 10) : null);
+  const urls = [
+    ['/', 'hourly', '1.0'], ['/shop', 'hourly', '0.9'], ['/blog', 'weekly', '0.6'], ['/about', 'monthly', '0.5'],
+    ...products.map((p) => [p.url, 'hourly', '0.8']),
+    ...posts.map((p) => ['/blog/' + p.slug, 'monthly', '0.6', day(p.updatedAt || p.createdAt)]),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, f, pr, lm]) => `  <url><loc>${esc(abs(req, u))}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}<changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`;
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=600').type('application/xml').send(xml);
+}));
+
+router.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(`User-agent: *
+Allow: /
+Allow: /api/products/
+Allow: /api/media/
+Disallow: /admin
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /api/
+
+Sitemap: ${baseUrl(req)}/sitemap.xml
+`);
+});
+
+module.exports = router;

@@ -8,6 +8,26 @@ const MSC = (() => {
   const time = (iso) => (iso ? new Date(iso).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel, root = document) => root.querySelector(sel);
+  // زمان نسبی: «۲ دقیقه پیش»
+  const ago = (iso) => {
+    if (!iso) return '';
+    const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    const f = (n) => new Intl.NumberFormat('fa-IR').format(Math.floor(n));
+    if (sec < 45) return 'لحظاتی پیش';
+    if (sec < 3600) return `${f(Math.max(1, sec / 60))} دقیقه پیش`;
+    if (sec < 86400) return `${f(sec / 3600)} ساعت پیش`;
+    return `${f(sec / 86400)} روز پیش`;
+  };
+  // فلش تغییر قیمت (سبز بالا، قرمز پایین)
+  const changeMark = (ch) => {
+    if (!ch || ch.dir === 'flat') return '';
+    const up = ch.dir === 'up';
+    const pct = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(Math.abs(ch.pct));
+    return `<span class="chg ${up ? 'up' : 'down'}" title="${up ? 'افزایش' : 'کاهش'} ${pct}٪ ${ago(ch.at)}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="${up ? 'M5 2 9 8H1z' : 'M5 8 1 2h8z'}"/></svg><span class="sr">${up ? 'افزایش' : 'کاهش'}</span><span class="num">${pct}٪</span></span>`;
+  };
+  // نوار مراحل خرید: سبد ← ورود ← مشخصات ← ثبت
+  const STEPS = ['سبد خرید', 'ورود', 'مشخصات و نشانی', 'ثبت سفارش'];
+  const steps = (cur) => `<ol class="buy-steps" aria-label="مراحل خرید">${STEPS.map((t, i) => `<li class="${i < cur ? 'done' : i === cur ? 'cur' : ''}"${i === cur ? ' aria-current="step"' : ''}><span class="num">${new Intl.NumberFormat('fa-IR').format(i + 1)}</span>${t}</li>`).join('')}</ol>`;
 
   async function api(path, opts = {}) {
     const res = await fetch('/api' + path, {
@@ -18,7 +38,7 @@ const MSC = (() => {
     });
     let data = {};
     try { data = await res.json(); } catch { /* empty */ }
-    if (!res.ok) throw Object.assign(new Error(data.error || 'خطا در ارتباط با سرور'), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || 'خطا در ارتباط با سرور'), { status: res.status, field: data.field });
     return data;
   }
 
@@ -40,9 +60,11 @@ const MSC = (() => {
           <a href="/#verify">اصالت‌سنجی</a>
           <a href="/#customers">همکاران و مشتریان</a>
           <a href="/#branches">شعب</a>
+          <a href="/blog">وبلاگ</a>
+          <a href="/about">درباره ما</a>
           ${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}
           ${s.isAdmin ? '<a href="/admin">پنل مدیریت</a>' : ''}
-          <a class="cart-link" href="/shop#cart" aria-label="سبد خرید"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="cart-count num" data-cart-count hidden>0</span></a>
+          <a class="cart-link" href="/cart" data-open-cart aria-label="سبد خرید"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="cart-count num" data-cart-count hidden>0</span></a>
           <a class="cta" href="/account">${acc}</a>
         </nav></div>`;
       const btn = $('.menu-btn', hdr);
@@ -60,15 +82,108 @@ const MSC = (() => {
       ftr.className = 'site-footer';
       ftr.innerHTML = `<div class="wrap">
         <div><h4>${esc(s.brandFa)}</h4><p>خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل در یزد و ارسال به سراسر ایران.</p>
-        <p>تلفن: <span class="num">${esc(s.contactPhone || '')}</span><br>نشانی: ${esc(s.contactAddress || '')}</p>
+        <p>تلفن: <a class="num" href="tel:${esc(String(s.contactPhone || '').replace(/[^\d+]/g, ''))}">${esc(s.contactPhone || '')}</a><br>نشانی: ${esc(s.contactAddress || '')}${s.hours ? `<br>${esc(s.hours)}` : ''}</p>
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/account">ثبت سفارش</a></div>
+        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/blog">وبلاگ</a><a href="/about">درباره ما</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a></div>
+        ${s.enamad ? `<div class="trust"><h4>نماد اعتماد</h4><a href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="125" height="136" referrerpolicy="origin" loading="lazy"></a></div>` : ''}
       </div><div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
     }
+    mobileBar(s);
     cart.paint();
     return s;
   }
+
+  // نوار ثابت پایین در موبایل: تماس، سبد خرید، ثبت سفارش
+  function mobileBar(s) {
+    if ($('.mbar') || document.body.dataset.noBar) return;
+    const tel = String(s.contactPhone || '').replace(/[^\d+]/g, '');
+    const bar = document.createElement('nav');
+    bar.className = 'mbar'; bar.setAttribute('aria-label', 'دسترسی سریع');
+    bar.innerHTML = `${tel ? `<a href="tel:${esc(tel)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg><span>تماس</span></a>` : ''}
+      <a href="/cart" data-open-cart><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>سبد خرید</span><b class="cart-count num" data-cart-count hidden>0</b></a>
+      <a class="go" href="/account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>ثبت سفارش</span></a>`;
+    document.body.append(bar);
+    document.body.classList.add('has-mbar');
+  }
+
+  // ---------- سبد کشویی ----------
+  let drawerProducts = null;
+  async function productsForCart() {
+    if (!drawerProducts) drawerProducts = api('/products').then((r) => r.products).catch((e) => { drawerProducts = null; throw e; });
+    return drawerProducts;
+  }
+  let lastFocus = null;
+  function drawerEl() {
+    let d = $('#cart-drawer');
+    if (d) return d;
+    d = document.createElement('div');
+    d.id = 'cart-drawer'; d.className = 'drawer'; d.hidden = true;
+    d.innerHTML = `<div class="drawer-scrim" data-close></div>
+      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
+        <header><h2 class="kufi" id="drawer-title">سبد خرید</h2><button type="button" class="drawer-x" data-close aria-label="بستن سبد">×</button></header>
+        <div class="drawer-body" id="drawer-body"></div>
+        <footer class="drawer-foot" id="drawer-foot"></footer>
+      </aside>`;
+    document.body.append(d);
+    d.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) return closeCart();
+      const b = e.target.closest('[data-dq]');
+      if (b) { const it = cart.read().find((x) => x.id === b.dataset.dq); cart.set(b.dataset.dq, (it ? it.qty : 0) + Number(b.dataset.d)); }
+    });
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeCart();
+      if (e.key === 'Tab') { // نگه داشتن فوکوس داخل سبد
+        const f = [...d.querySelectorAll('a[href], button:not([disabled])')];
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    document.addEventListener('cart:change', () => { if (!d.hidden) paintDrawer(); });
+    return d;
+  }
+  async function paintDrawer() {
+    const body = $('#drawer-body'); const foot = $('#drawer-foot');
+    const items = cart.read();
+    if (!items.length) {
+      body.innerHTML = '<div class="drawer-empty"><p>سبد خرید خالی است.</p><a class="btn btn-ink btn-sm" href="/shop">رفتن به فروشگاه</a></div>';
+      foot.innerHTML = ''; return;
+    }
+    let products;
+    try { products = await productsForCart(); } catch (e) { body.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    let total = 0;
+    body.innerHTML = `<ul class="cart-lines">${items.map((it) => {
+      const p = products.find((x) => x.id === it.id);
+      if (!p) return '';
+      total += (p.price || 0) * it.qty;
+      return `<li><div><a href="${esc(productUrl(p))}"><b>${esc(p.title)}</b></a><small>${p.price ? `واحد <span class="num">${fmt(p.price)}</span>` : 'قیمت نامشخص'}</small></div>
+        <div class="qty" role="group" aria-label="تعداد ${esc(p.title)}"><button type="button" data-dq="${esc(p.id)}" data-d="1" aria-label="افزایش">+</button><span class="num">${fmt(it.qty)}</span><button type="button" data-dq="${esc(p.id)}" data-d="-1" aria-label="${it.qty > 1 ? 'کاهش' : 'حذف'}">${it.qty > 1 ? '−' : '×'}</button></div></li>`;
+    }).join('')}</ul>`;
+    foot.innerHTML = `<dl class="cart-sum"><dt>جمع کل</dt><dd><b class="num">${fmt(total)}</b> تومان</dd></dl>
+      <a class="btn btn-crimson btn-block" href="/checkout">ادامه و ثبت سفارش</a>
+      <a class="btn btn-ghost btn-block" href="/cart">مشاهده سبد خرید</a>`;
+  }
+  function openCart() {
+    if (location.pathname === '/cart' || location.pathname === '/checkout') return false;
+    const d = drawerEl();
+    lastFocus = document.activeElement;
+    d.hidden = false; document.body.classList.add('drawer-open');
+    requestAnimationFrame(() => d.classList.add('open'));
+    paintDrawer();
+    $('.drawer-panel', d).focus();
+    return true;
+  }
+  function closeCart() {
+    const d = $('#cart-drawer'); if (!d || d.hidden) return;
+    d.classList.remove('open'); document.body.classList.remove('drawer-open');
+    setTimeout(() => { d.hidden = true; }, 220);
+    if (lastFocus) lastFocus.focus();
+  }
+  document.addEventListener('click', (e) => {
+    const l = e.target.closest('[data-open-cart]');
+    if (l && !e.metaKey && !e.ctrlKey && openCart()) e.preventDefault();
+  });
 
   // سبد خرید فروشگاه (در مرورگر نگه داشته می‌شود؛ قیمت نهایی در سرور محاسبه می‌شود)
   const cart = {
@@ -100,7 +215,7 @@ const MSC = (() => {
     <text x="100" y="154" class="pk-w">${esc(weightLabel(p.weight))}</text>
   </svg>`;
 
-  const productUrl = (p) => '/product?id=' + encodeURIComponent(p.id);
+  const productUrl = (p) => p.url || '/product?id=' + encodeURIComponent(p.id);
 
   function productCard(p) {
     const media = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy" width="400" height="400">` : barArt(p);
@@ -126,8 +241,8 @@ const MSC = (() => {
     const b = e.target.closest('[data-add]');
     if (!b || b.disabled) return;
     cart.add(b.dataset.add, 1);
-    toast('به سبد خرید اضافه شد. <a href="/shop#cart">مشاهده سبد</a>');
+    if (!openCart()) toast('به سبد خرید اضافه شد.');
   });
 
-  return { cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  return { ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مشخصات و ثبت سفارش | ملک ثابت کوین</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0c231c">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c9a45c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+  <div class="notice" id="notice" hidden><div class="wrap"></div></div>
+  <main class="page checkout-page">
+    <div class="wrap">
+      <div id="steps"></div>
+      <h1 class="kufi" id="co-title">مشخصات و نشانی</h1>
+      <p class="muted" id="co-loading">در حال بارگذاری…</p>
+
+      <div class="co-layout" id="co" hidden>
+        <form class="panel" id="co-form" novalidate>
+          <fieldset class="co-group">
+            <legend>مشخصات خریدار</legend>
+            <div class="grid2">
+              <div class="field"><label for="fullName">نام و نام خانوادگی</label><input id="fullName" name="fullName" autocomplete="name" required></div>
+              <div class="field"><label for="nationalCode">کد ملی</label><input id="nationalCode" name="nationalCode" class="ltr num" inputmode="numeric" maxlength="10" required><small class="hint" id="nc-hint" hidden>کد ملی پس از ورود ثابت است.</small></div>
+              <div class="field"><label for="mobile">موبایل</label><input id="mobile" class="ltr num" readonly></div>
+              <div class="field"><label for="phone">تلفن ثابت (اختیاری)</label><input id="phone" name="phone" class="ltr num" inputmode="tel" autocomplete="tel" placeholder="03536200000"></div>
+            </div>
+          </fieldset>
+
+          <fieldset class="choice bare co-group">
+            <legend>نحوه تحویل</legend>
+            <label><input type="radio" name="delivery" value="pickup" checked> <b>تحویل حضوری در یزد</b><small>پس از تأیید کارشناس، در شعبه تحویل بگیرید</small></label>
+            <label><input type="radio" name="delivery" value="post"> <b>ارسال به سراسر ایران</b><small>هزینه ارسال را کارشناس اعلام می‌کند</small></label>
+          </fieldset>
+
+          <fieldset class="co-group" id="addr" hidden>
+            <legend>نشانی تحویل</legend>
+            <div class="grid2">
+              <div class="field"><label for="province">استان</label><select id="province" name="province" autocomplete="address-level1"><option value="">انتخاب کنید</option></select></div>
+              <div class="field"><label for="city">شهر</label><input id="city" name="city" autocomplete="address-level2"></div>
+            </div>
+            <div class="field"><label for="address">نشانی کامل</label><textarea id="address" name="address" rows="3" autocomplete="street-address" placeholder="خیابان، کوچه، پلاک، طبقه، واحد"></textarea></div>
+            <div class="grid2">
+              <div class="field"><label for="postalCode">کد پستی ۱۰ رقمی</label><input id="postalCode" name="postalCode" class="ltr num" inputmode="numeric" maxlength="11" autocomplete="postal-code"></div>
+            </div>
+          </fieldset>
+
+          <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
+          <div id="co-msg" aria-live="polite"></div>
+          <button class="btn btn-crimson btn-block" type="submit" id="co-btn">ثبت سفارش</button>
+          <p class="calc-note">با ثبت سفارش، کارشناس برای تأیید قیمت و هماهنگی تحویل با شما تماس می‌گیرد. پرداخت پس از تأیید انجام می‌شود.</p>
+        </form>
+
+        <aside class="panel co-sum">
+          <h2 class="kufi">خلاصه سفارش</h2>
+          <ul class="co-lines" id="co-lines"></ul>
+          <dl class="cart-sum"><dt>جمع کل</dt><dd><b class="num" id="co-total">—</b> تومان</dd></dl>
+          <a class="btn btn-ghost btn-sm" href="/cart">ویرایش سبد</a>
+        </aside>
+      </div>
+
+      <section class="panel co-done" id="co-done" hidden tabindex="-1">
+        <svg class="ic done-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+        <h2 class="kufi">سفارش شما ثبت شد</h2>
+        <p id="done-text"></p>
+        <div class="acts"><a class="btn btn-crimson" href="/account#my-orders">پیگیری سفارش</a><a class="btn btn-ghost" href="/shop">ادامه خرید</a></div>
+      </section>
+    </div>
+  </main>
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/checkout.js"></script>
+</body>
+</html>

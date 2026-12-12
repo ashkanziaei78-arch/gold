@@ -50,6 +50,11 @@ module.exports = {
   // پنل مجموعه (لینک منوی بالا) و کانال تلگرام پیش‌فرض (در پنل مدیریت هم قابل تنظیم است)
   panelUrl: env('PANEL_URL', 'https://pnl.maleksabettala.com/#auth/login'),
   telegramChannel: env('TELEGRAM_CHANNEL', ''),
+  // استعلام تطابق موبایل و کد ملی (شاهکار) — بعداً وصل می‌شود
+  identityCheckUrl: env('IDENTITY_CHECK_URL', ''),
+  identityCheckToken: env('IDENTITY_CHECK_TOKEN', ''),
+  // نشانی اصلی سایت برای نقشه سایت و نشانی‌های canonical (خالی = از درخواست)
+  siteUrl: env('SITE_URL', '').replace(/\/$/, ''),
   contactPhone: env('CONTACT_PHONE', '035-00000000'),
   contactAddress: env('CONTACT_ADDRESS', 'یزد'),
 };

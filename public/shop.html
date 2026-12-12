@@ -22,33 +22,24 @@
       </div>
     </section>
 
-    <div class="wrap shop-layout">
+    <div class="wrap">
       <section aria-labelledby="list-title">
         <div class="shop-bar">
           <h2 class="sr" id="list-title">محصولات</h2>
           <div class="chips" id="cats" role="group" aria-label="دسته‌بندی"></div>
+          <label class="sort"><span>مرتب‌سازی</span>
+            <select id="sort">
+              <option value="">پیشنهاد فروشگاه</option>
+              <option value="w-asc">وزن: سبک به سنگین</option>
+              <option value="w-desc">وزن: سنگین به سبک</option>
+              <option value="p-asc">قیمت: ارزان به گران</option>
+              <option value="p-desc">قیمت: گران به ارزان</option>
+            </select>
+          </label>
           <span class="muted" id="shop-meta" aria-live="polite"></span>
         </div>
-        <div class="pgrid" id="products"><p class="muted">در حال بارگذاری محصولات…</p></div>
+        <div class="pgrid wide" id="products"><p class="muted">در حال بارگذاری محصولات…</p></div>
       </section>
-
-      <aside class="cart" id="cart" aria-labelledby="cart-title" tabindex="-1">
-        <h2 class="kufi" id="cart-title">سبد خرید</h2>
-        <div id="cart-lines"></div>
-        <form id="checkout" hidden novalidate>
-          <dl class="cart-sum"><dt>جمع کل</dt><dd><b class="num" id="cart-total">—</b> تومان</dd></dl>
-          <fieldset class="choice bare">
-            <legend>نحوه تحویل</legend>
-            <label><input type="radio" name="delivery" value="pickup" checked> <b>تحویل حضوری در یزد</b><small>پس از تأیید کارشناس</small></label>
-            <label><input type="radio" name="delivery" value="post"> <b>ارسال به سراسر ایران</b><small>هزینه ارسال را کارشناس اعلام می‌کند</small></label>
-          </fieldset>
-          <div class="field" id="addr-field" hidden><label for="address">نشانی کامل و کد پستی</label><textarea id="address" name="address" rows="3" autocomplete="street-address"></textarea></div>
-          <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
-          <button class="btn btn-crimson btn-block" type="submit" id="checkout-btn">ثبت سفارش</button>
-          <p class="calc-note">قیمت‌ها هنگام ثبت سفارش دوباره با نرخ لحظه‌ای محاسبه می‌شوند و کارشناس برای تأیید تماس می‌گیرد.</p>
-        </form>
-        <div id="cart-msg" aria-live="polite"></div>
-      </aside>
     </div>
   </main>
   <footer id="site-footer" class="site-footer"></footer>

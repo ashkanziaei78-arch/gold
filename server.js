@@ -4,6 +4,7 @@ const express = require('express');
 const config = require('./src/config');
 const auth = require('./src/auth');
 const routes = require('./src/routes');
+const pages = require('./src/pages');
 
 if (config.isProd && (config.sessionSecret === 'dev-only-change-me' || config.adminPassword === 'admin1234')) {
   console.error('در حالت production باید SESSION_SECRET و ADMIN_PASSWORD را تنظیم کنید.');
@@ -19,7 +20,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'self'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-src https://www.aparat.com; frame-ancestors 'self'",
   });
   next();
 });
@@ -30,6 +31,8 @@ app.use(auth.attachUser);
 // ریدایرکت کوتاه برای آبشده: /abshodeh
 app.get('/abshodeh', (req, res) => res.redirect(302, '/api/go/melted'));
 app.use('/api', routes);
+// صفحه‌های ساخته‌شده در سرور (محصول، وبلاگ، درباره ما، نقشه سایت)
+app.use(pages);
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'یافت نشد' }));

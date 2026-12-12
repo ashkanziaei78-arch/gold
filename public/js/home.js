@@ -1,6 +1,7 @@
 'use strict';
 (() => {
-  const { api, fmt, fmtUsd, esc, $, time, renderChrome } = MSC;
+  const { api, fmt, fmtUsd, esc, $, time, ago, changeMark, renderChrome } = MSC;
+  let updatedAt = null;
   let items = [];
 
   // ---------- حرکت اسکرول‌محور (با احترام به کاهش حرکت) ----------
@@ -30,7 +31,7 @@
       ? rows.map((it) => `<tr>
           <th scope="row">${esc(it.title)}</th>
           <td class="p">${priceCell(it, it.buy)}</td>
-          <td class="p sell">${priceCell(it, it.sell)}</td>
+          <td class="p sell">${priceCell(it, it.sell)}${changeMark(it.change)}</td>
           <td>${it.group === 'market' ? '' : `<a class="btn btn-ghost btn-sm" href="/account?item=${it.key}">سفارش</a>`}</td>
         </tr>`).join('')
       : '<tr><td colspan="4" class="muted">قیمتی برای این دسته ثبت نشده است.</td></tr>';
@@ -41,7 +42,7 @@
         <div class="cc-head">
           <div class="cc-name"><span class="mini" aria-hidden="true"></span><h3>${esc(it.title)}</h3></div>
           <p class="cc-label">فروش به شما</p>
-          <p class="cc-price">${fmt(it.sell)}<small>تومان</small></p>
+          <p class="cc-price">${fmt(it.sell)}<small>تومان</small>${changeMark(it.change)}</p>
           <a class="btn btn-crimson btn-sm btn-block" href="/account?item=${it.key}">خرید ${esc(it.title)}</a>
         </div>
         <dl class="cc-body"><dt>خرید از شما</dt><dd>${fmt(it.buy)}</dd></dl>
@@ -103,18 +104,22 @@
       renderCards();
       const live = r.source === 'api';
       const label = { api: 'متصل به نرخ لحظه‌ای', stale: 'آخرین نرخ دریافت‌شده', manual: 'نرخ اعلامی مدیریت', none: 'قیمت در دسترس نیست' }[r.source];
-      $('#price-status').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${label}${r.updatedAt ? ' · ' + time(r.updatedAt) : ''}`;
+      updatedAt = r.updatedAt;
+      $('#price-status').innerHTML = `<span class="live-dot ${live ? '' : 'off'}"></span>${label}<span id="price-ago">${updatedAt ? ' · به‌روزرسانی ' + ago(updatedAt) : ''}</span>`;
       renderCalcItems(live, label);
       $('#tier-label').innerHTML = r.tier === 'licensed'
         ? '<span class="tier licensed">نرخ همکاران</span>'
         : '<span class="tier retail">نرخ مشتریان</span>';
-      const tick = items.map((it) => `<span>${esc(it.title)}<b>${it.unit === 'usd' ? fmtUsd(it.sell) : fmt(it.sell)}</b></span>`).join('');
+      const tick = items.map((it) => `<span>${esc(it.title)}<b>${it.unit === 'usd' ? fmtUsd(it.sell) : fmt(it.sell)}</b>${changeMark(it.change)}</span>`).join('');
       // دو بار تکرار برای حرکت پیوسته
       $('#ticker').innerHTML = tick ? tick + tick : '<span>قیمتی در دسترس نیست</span>';
     } catch (e) {
       $('#price-status').innerHTML = `<span class="live-dot off"></span>${esc(e.message)}`;
     }
   }
+
+  // «۲ دقیقه پیش» بدون درخواست دوباره به‌روز می‌شود
+  setInterval(() => { const el = $('#price-ago'); if (el && updatedAt) el.textContent = ' · به‌روزرسانی ' + ago(updatedAt); }, 30_000);
 
   document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
     group = b.dataset.group;
@@ -178,6 +183,7 @@
   const PHOTOS = { یزد: ['yazd', 'Hasan Almasi', 'hasanalmasi'] };
   const utm = '?utm_source=malek_sabet_coin&utm_medium=referral';
   renderChrome().then((s) => {
+    document.querySelectorAll('[data-hours]').forEach((el) => { if (s.hours) el.textContent = s.hours; });
     $('#branch-list').innerHTML = (s.branches || []).map((b) => {
       const ph = PHOTOS[b.city];
       return `<article class="branch ${ph ? ph[0] : ''}" data-reveal>

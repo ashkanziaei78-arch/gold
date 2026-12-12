@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, toEn, time, renderChrome } = MSC;
+  const { api, fmt, esc, $, toEn, time, steps, renderChrome } = MSC;
   const qs = new URLSearchParams(location.search);
   let user = null;
   let prices = [];
@@ -11,7 +11,7 @@
   const TYPE_TITLE = { retail: 'مشتری بدون مجوز', licensed: 'همکار دارای پروانه' };
   // بازگشت به صفحه قبلی (مثلاً سبد خرید) پس از تکمیل حساب؛ فقط مسیرهای همین سایت
   const nextUrl = (() => { const n = qs.get('next') || ''; return /^\/(?!\/)[\w\-/#?=&.%]*$/.test(n) ? n : ''; })();
-  const STATUS = { pending: 'در انتظار بررسی', confirmed: 'تأیید شده', done: 'انجام شده', cancelled: 'لغو شده', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص' };
+  const STATUS = { pending: 'ثبت‌شده', confirmed: 'تأیید شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو شده', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص' };
 
   // ---------- انتخاب نوع مشتری ----------
   document.querySelectorAll('.pick-card').forEach((a) => {
@@ -23,12 +23,16 @@
     e.preventDefault();
     msg('login-msg', '');
     mobile = toEn($('#mobile').value);
+    const nationalCode = toEn($('#login-nc').value).trim();
+    if (!/^\d{10}$/.test(nationalCode)) { msg('login-msg', 'کد ملی ۱۰ رقمی را وارد کنید.'); $('#login-nc').focus(); return; }
+    const btn = e.submitter || $('#otp-form button'); btn.disabled = true;
     try {
-      const r = await api('/auth/otp', { body: { mobile } });
+      const r = await api('/auth/otp', { body: { mobile, nationalCode, type: qs.get('type') || (nextUrl === '/checkout' ? 'retail' : '') } });
       show('otp-form', false); show('code-form');
       $('#otp').focus();
       msg('login-msg', r.dev ? `حالت آزمایشی: کد تأیید ${r.dev} است.` : 'کد تأیید ارسال شد؛ تا ۲ دقیقه معتبر است.', 'ok');
     } catch (err) { msg('login-msg', err.message); }
+    btn.disabled = false;
   });
   $('#code-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -49,6 +53,7 @@
     const t = user.type || qs.get('type') || 'retail';
     pf.querySelector(`input[name=type][value=${t === 'licensed' ? 'licensed' : 'retail'}]`).checked = true;
     for (const k of ['fullName', 'nationalCode', 'city', 'shopName', 'licenseNumber', 'guild', 'economicCode', 'address']) if (pf[k] && user[k]) pf[k].value = user[k];
+    if (user.nationalCode) { pf.nationalCode.readOnly = true; $('#nc-hint').hidden = false; }
     syncType();
     let line = '';
     if (user.type === 'licensed') {
@@ -113,31 +118,51 @@
     updateTotal();
   }
 
+  // مراحل هر سفارش: ثبت‌شده ← تأییدشده ← آماده تحویل / ارسال‌شده ← تحویل شد
+  function timeline(o) {
+    const shop = o.kind === 'shop';
+    const third = o.delivery === 'post' ? ['shipped', 'ارسال شد'] : ['ready', 'آماده تحویل'];
+    const flow = shop ? [['pending', 'ثبت‌شده'], ['confirmed', 'تأیید شده'], third, ['done', 'تحویل شد']] : [['pending', 'ثبت‌شده'], ['confirmed', 'تأیید شده'], ['done', 'انجام شده']];
+    const rank = { pending: 0, confirmed: 1, ready: 2, shipped: 2, done: shop ? 3 : 2 };
+    if (o.status === 'cancelled') return '<p class="o-cancel">این سفارش لغو شده است. برای پرسش با پشتیبانی تماس بگیرید.</p>';
+    const cur = rank[o.status] ?? 0;
+    return `<ol class="tl" aria-label="مراحل سفارش">${flow.map(([k, t], i) => `<li class="${i < cur ? 'done' : i === cur ? 'cur' : ''}"${i === cur ? ' aria-current="step"' : ''}><span></span>${t}</li>`).join('')}</ol>`;
+  }
+
   async function loadOrders() {
     const r = await api('/orders');
-    $('#orders-body').innerHTML = r.orders.length ? r.orders.map((o) => `<tr>
-      <td>${time(o.createdAt)}</td>
-      <td>${o.side === 'buy' ? 'خرید' : 'فروش'} ${esc(o.itemTitle)}</td>
-      <td class="num">${fmt(o.qty)} ${esc(o.unit)}</td>
-      <td class="num">${fmt(o.total)}</td>
-      <td><span class="badge ${o.status}">${STATUS[o.status] || o.status}</span></td></tr>`).join('')
-      : '<tr><td colspan="5" class="muted">هنوز سفارشی ثبت نکرده‌اید.</td></tr>';
+    $('#orders-body').innerHTML = r.orders.length ? r.orders.map((o) => `<li class="ocard">
+      <div class="ocard-head">
+        <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
+        <small>${time(o.createdAt)} · شماره <span class="num" dir="ltr">${esc(o.id.replace(/^o_/, '').toUpperCase())}</span></small></div>
+        <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span>
+      </div>
+      <p class="ocard-items">${o.kind === 'shop' ? esc(o.itemTitle) : `<span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}`} · <b class="num">${fmt(o.total)}</b> تومان${o.kind === 'shop' ? ` · ${o.delivery === 'post' ? 'ارسال پستی' : 'تحویل حضوری'}` : ''}</p>
+      ${timeline(o)}
+      ${o.trackingCode ? `<p class="ocard-track">کد رهگیری مرسوله: <b class="num" dir="ltr">${esc(o.trackingCode)}</b></p>` : ''}
+    </li>`).join('')
+      : '<li class="muted">هنوز سفارشی ثبت نکرده‌اید. <a href="/shop">رفتن به فروشگاه</a></li>';
   }
 
   (async () => {
     const s = await renderChrome();
     user = s.user;
+    if (nextUrl === '/checkout') $('#steps').innerHTML = steps(1);
     if (!user) {
-      const t = qs.get('type');
+      let t = qs.get('type');
+      if (nextUrl === '/checkout' && t !== 'licensed') t = 'retail';
       if (t !== 'retail' && t !== 'licensed') { show('pick'); return; }
-      $('#picked').innerHTML = `نوع حساب: <b>${TYPE_TITLE[t]}</b> · <a href="?${new URLSearchParams([...qs].filter(([k]) => k !== 'type'))}">تغییر</a>`;
+      const other = new URLSearchParams([...qs].filter(([k]) => k !== 'type'));
+      if (nextUrl === '/checkout') other.set('type', t === 'retail' ? 'licensed' : 'retail');
+      $('#picked').innerHTML = `نوع حساب: <b>${TYPE_TITLE[t]}</b> · <a href="?${other}">تغییر</a>`;
       show('picked'); show('login'); $('#mobile').focus(); return;
     }
-    if (nextUrl && user.type && user.nationalCode) { location.replace(nextUrl); return; }
+    if (nextUrl === '/checkout' || (nextUrl && user.type && user.nationalCode)) { location.replace(nextUrl); return; }
     show('profile'); fillProfile();
     if (user.type) {
       show('order'); show('my-orders');
       await Promise.all([loadPrices(), loadOrders()]);
+      if (location.hash === '#my-orders') $('#my-orders').focus();
       setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
     }
   })();
