@@ -165,8 +165,10 @@ router.post('/auth/otp', otpLimiter, a(async (req, res) => {
     if (r.checked && !r.matched) return res.status(400).json({ error: 'این شماره موبایل به نام صاحب این کد ملی ثبت نشده است. شماره‌ای را وارد کنید که به نام خودتان است.' });
     identityChecked = r.checked;
   }
+  // بند ۱ قوانین: ثبت‌نام فقط پس از پذیرش قوانین و مقررات
+  if (!existing && req.body.acceptTerms !== true) return res.status(400).json({ error: 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', field: 'acceptTerms' });
   const type = ['retail', 'licensed'].includes(req.body.type) ? req.body.type : '';
-  const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked });
+  const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked, termsAcceptedAt: req.body.acceptTerms === true ? new Date().toISOString() : undefined });
   try {
     const r = await sms.sendOtp(mobile, code);
     // بدون سرویس پیامک: در حالت آزمایشی (یا با OTP_DEMO=1) کد در پاسخ برمی‌گردد
@@ -185,6 +187,7 @@ router.post('/auth/verify', rateLimiter({ windowMs: 10 * 60_000, max: 20 }), a(a
   if (!user) user = { id: st().id('u'), mobile, type: null, status: 'incomplete', createdAt: new Date().toISOString() };
   if (otp.nationalCode && !user.nationalCode) user.nationalCode = otp.nationalCode;
   if (otp.identityChecked) user.identityChecked = true;
+  if (otp.termsAcceptedAt) user.termsAcceptedAt = otp.termsAcceptedAt;
   if (!user.type && otp.type) user.type = otp.type;
   await st().put('user', user.id, user);
   auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id }));
@@ -386,6 +389,7 @@ router.get('/admin/overview', a(async (req, res) => {
   ]);
   res.json({
     settings: r.settings,
+    defaultTerms: content.DEFAULT_TERMS,
     users: users.map(publicUser),
     orders,
     coins: { total, recent },
@@ -577,7 +581,7 @@ router.post('/admin/settings', a(async (req, res) => {
       phone: toEnDigits(str('phone', 40)), address: str('address', 200), hours: str('hours', 80),
       mapUrl: str('mapUrl', 500), enamadId: toEnDigits(str('enamadId', 20)), enamadCode: str('enamadCode', 60),
       aboutIntro: str('aboutIntro', 600), aboutHistory: str('aboutHistory', 4000), licenses: str('licenses', 1500),
-      managerName: str('managerName', 80), managerTitle: str('managerTitle', 80),
+      managerName: str('managerName', 80), managerTitle: str('managerTitle', 80), terms: str('terms', 15000),
       managerPhoto: typeof c.managerPhoto === 'string' ? c.managerPhoto.replace(/[^\w]/g, '').slice(0, 40) : cur.managerPhoto,
       aparat: typeof c.aparat === 'string' ? content.aparatId(c.aparat) : cur.aparat,
       gallery: Array.isArray(c.gallery) ? c.gallery.slice(0, 24).map((g) => ({ id: String(g.id || '').replace(/[^\w]/g, '').slice(0, 40), caption: cleanText(g.caption, 120) })).filter((g) => g.id) : cur.gallery,

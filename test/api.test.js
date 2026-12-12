@@ -50,7 +50,7 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.equal(emamiRetail.sell, 76125000);
 
   // login licensed user via OTP (dev returns code)
-  const o = await call('shop', '/auth/otp', { mobile: '09121112233', nationalCode: '0499370899' });
+  const o = await call('shop', '/auth/otp', { mobile: '09121112233', nationalCode: '0499370899', acceptTerms: true });
   const v = await call('shop', '/auth/verify', { mobile: '09121112233', code: o.json.dev });
   assert.equal(v.status, 200);
   const bad = await call('shop', '/me/profile', { type: 'licensed', fullName: 'علی رضایی', nationalCode: '0499370898' });
@@ -104,7 +104,7 @@ test('admins add users, promote admins, import barcodes', async () => {
   assert.equal(promo.json.user.role, 'admin');
 
   // the new admin logs in by OTP and gets admin access without the password
-  const o = await call('maryam', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028' });
+  const o = await call('maryam', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028', acceptTerms: true });
   await call('maryam', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
   assert.equal((await call('maryam', '/admin/overview')).status, 200);
   assert.equal((await call('maryam', '/site')).json.isAdmin, true);
@@ -242,4 +242,21 @@ test('seo: readable product urls, json-ld, sitemap, blog, about, content setting
   assert.match(about, /نظر واقعی/);
   assert.match(about, /videohash\/abc123\/vt\/frame/);
   assert.doesNotMatch(about, /بدون متن/);
+});
+
+test('terms: page, sitemap entry, and new users must accept before OTP', async () => {
+  const origin = base.replace(/\/api$/, '');
+  const page = await fetch(origin + '/terms');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /قوانین و مقررات/);
+  assert.equal((html.match(/<li>/g) || []).length, 25);
+  assert.doesNotMatch(html, /تالار طلا/);
+  assert.match(await (await fetch(origin + '/sitemap.xml')).text(), /\/terms</);
+
+  const no = await call('newbie', '/auth/otp', { mobile: '09127778899', nationalCode: '0012345679' });
+  assert.equal(no.status, 400);
+  assert.equal(no.json.field, 'acceptTerms');
+  const yes = await call('newbie', '/auth/otp', { mobile: '09127778899', nationalCode: '0012345679', acceptTerms: true });
+  assert.equal(yes.status, 200);
 });

@@ -21,7 +21,7 @@ const baseUrl = (req) => config.siteUrl || `${req.protocol}://${req.get('host')}
 const abs = (req, p) => (/^https?:\/\//.test(p) ? p : baseUrl(req) + p);
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 
-function page(req, res, { title, desc, canonical, ogType = 'website', image, jsonld = [], main, scripts = [], maxAge = 60, status = 200 }) {
+function page(req, res, { title, desc, canonical, ogType = 'website', image, jsonld = [], main, scripts = ['/js/page.js'], maxAge = 60, status = 200 }) {
   const html = LAYOUT
     .replace(/{{TITLE}}/g, esc(title))
     .replace(/{{DESC}}/g, esc(desc))
@@ -235,12 +235,31 @@ router.get('/about', a(async (req, res) => {
   });
 }));
 
+// ---------------- قوانین و مقررات ----------------
+router.get('/terms', a(async (req, res) => {
+  const c = content.siteContent(await st().settings());
+  const items = content.termsList(c);
+  const trail = [['/', 'خانه'], ['/terms', 'قوانین و مقررات']];
+  page(req, res, {
+    title: `قوانین و مقررات | ${config.brandFa}`,
+    desc: `قوانین و مقررات استفاده از خدمات ${config.brandFa}: ثبت‌نام و احراز هویت، امنیت حساب، معاملات، تحویل طلا و حریم شخصی.`,
+    canonical: '/terms',
+    jsonld: [breadcrumbLd(req, trail)],
+    main: `<main class="page about-page terms-page"><div class="wrap">
+      ${crumbs(trail)}
+      <header class="blog-head"><p class="eyebrow">${esc(config.brandEn)}</p><h1 class="kufi">قوانین و مقررات</h1>
+      <p class="lead">استفاده از خدمات ${esc(config.brandFa)} به معنای پذیرش بندهای زیر است. لطفاً پیش از ثبت‌نام همه را بخوانید.</p></header>
+      <section class="about-block"><ol class="terms-list">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>
+    </div></main>`,
+  });
+}));
+
 // ---------------- نقشه سایت و robots ----------------
 router.get('/sitemap.xml', a(async (req, res) => {
   const [products, posts] = await Promise.all([shop.pricedProducts(st()), content.listPosts(st())]);
   const day = (iso) => (iso ? String(iso).slice(0, 10) : null);
   const urls = [
-    ['/', 'hourly', '1.0'], ['/shop', 'hourly', '0.9'], ['/blog', 'weekly', '0.6'], ['/about', 'monthly', '0.5'],
+    ['/', 'hourly', '1.0'], ['/shop', 'hourly', '0.9'], ['/blog', 'weekly', '0.6'], ['/about', 'monthly', '0.5'], ['/terms', 'yearly', '0.3'],
     ...products.map((p) => [p.url, 'hourly', '0.8']),
     ...posts.map((p) => ['/blog/' + p.slug, 'monthly', '0.6', day(p.updatedAt || p.createdAt)]),
   ];

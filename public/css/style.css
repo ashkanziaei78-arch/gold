@@ -1065,3 +1065,8 @@ body.drawer-open { overflow: hidden; }
 .mono-ish { line-height: 1.9; }
 
 .site-footer p a { display: inline; }
+
+/* قوانین و مقررات */
+.terms-list { margin: 0; padding-inline-start: 1.4em; display: grid; gap: 12px; line-height: 2; }
+.terms-list li::marker { color: var(--crimson); font-weight: 700; }
+.terms-check a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }

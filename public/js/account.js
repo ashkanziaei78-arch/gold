@@ -27,7 +27,7 @@
     if (!/^\d{10}$/.test(nationalCode)) { msg('login-msg', 'کد ملی ۱۰ رقمی را وارد کنید.'); $('#login-nc').focus(); return; }
     const btn = e.submitter || $('#otp-form button'); btn.disabled = true;
     try {
-      const r = await api('/auth/otp', { body: { mobile, nationalCode, type: qs.get('type') || (nextUrl === '/checkout' ? 'retail' : '') } });
+      const r = await api('/auth/otp', { body: { mobile, nationalCode, acceptTerms: $('#accept-terms').checked, type: qs.get('type') || (nextUrl === '/checkout' ? 'retail' : '') } });
       show('otp-form', false); show('code-form');
       $('#otp').focus();
       msg('login-msg', r.dev ? `حالت آزمایشی: کد تأیید ${r.dev} است.` : 'کد تأیید ارسال شد؛ تا ۲ دقیقه معتبر است.', 'ok');
