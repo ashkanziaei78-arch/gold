@@ -274,3 +274,19 @@ test('footer licenses: business license is public via /site and on about page', 
   assert.match(about, /id="licenses"/);
   assert.match(about, /۱۴۰۳۱۷۷۷۰/);
 });
+
+test('contact: real phones and address by default, license image is served', async () => {
+  const s = (await call('anon', '/site')).json;
+  const d = require('../src/content').siteContent({}); // بدون تنظیمات ادمین
+  assert.equal(d.phone, '035-36270500');
+  assert.match(d.address, /پاساژ کویتی/);
+  assert.equal(require('../src/content').siteContent({ content: { phone: '035-00000000', address: 'یزد' } }).phone, '035-36270500');
+  assert.deepEqual(s.phones.map((p) => p.number), ['035-36270500', '035-36270600', '09131531331', '09121134962']);
+  assert.equal(s.phones[2].name, 'وحید حسینی');
+  assert.equal(s.licenseImage, '/img/parvane-kasb.jpg');
+  const origin = base.replace(/\/api$/, '');
+  assert.equal((await fetch(origin + s.licenseImage)).status, 200);
+  const about = await (await fetch(origin + '/about')).text();
+  assert.match(about, /09121134962/);
+  assert.match(about, /parvane-kasb\.jpg/);
+});

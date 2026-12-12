@@ -5,6 +5,7 @@ const { toEnDigits, cleanText } = require('./utils');
 
 const DEFAULT_CONTENT = {
   phone: '',          // خالی = مقدار CONTACT_PHONE
+  phones: '',         // هر خط: عنوان | نام | شماره
   address: '',        // خالی = مقدار CONTACT_ADDRESS
   hours: 'پشتیبانی ۹ تا ۲۱',
   mapUrl: '',
@@ -57,6 +58,24 @@ function termsList(c) {
   return lines.length ? lines : DEFAULT_TERMS;
 }
 
+// تماس پیش‌فرض (از پنل ادمین قابل تغییر است)
+const DEFAULT_PHONE = '035-36270500';
+const DEFAULT_ADDRESS = 'یزد، پاساژ کویتی‌ها، طبقه اول، واحد ۸۴';
+const DEFAULT_PHONES = [
+  'تلفن ثابت | | 035-36270500',
+  'تلفن ثابت | | 035-36270600',
+  'معاملات | وحید حسینی | 09131531331',
+  'حسابداری و حواله | امیر توحیدی | 09121134962',
+].join('\n');
+
+/** هر خط: عنوان | نام | شماره */
+function phoneList(c) {
+  return String(c.phones || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [label = '', name = '', number = ''] = l.split('|').map((x) => x.trim());
+    return { label, name, number: toEnDigits(number) };
+  }).filter((x) => x.number);
+}
+
 // پروانه کسب مجموعه (از روی تصویر پروانه؛ از پنل ادمین قابل ویرایش است)
 const DEFAULT_LICENSES = 'پروانه کسب | اتحادیه صنف سازندگان و فروشندگان طلا و جواهر شهرستان یزد | ۱۴۰۳۱۷۷۷۰ | ۱۴۰۸/۱۲/۱۲';
 
@@ -71,8 +90,12 @@ function licenseList(c) {
 function siteContent(settings) {
   const c = { ...DEFAULT_CONTENT, ...(settings.content || {}) };
   c.licenses = c.licenses || DEFAULT_LICENSES;
-  c.phone = c.phone || config.contactPhone;
-  c.address = c.address || config.contactAddress;
+  // مقدارهای نمونه قدیمی (۰۳۵-۰۰۰۰۰۰۰۰ و «یزد») خالی حساب می‌شوند
+  const placeholder = (v) => !v || /^0?35-?0{6,}$/.test(String(v).replace(/\s/g, '')) || String(v).trim() === 'یزد';
+  c.phone = placeholder(c.phone) ? (placeholder(config.contactPhone) ? DEFAULT_PHONE : config.contactPhone) : c.phone;
+  c.address = placeholder(c.address) ? (placeholder(config.contactAddress) ? DEFAULT_ADDRESS : config.contactAddress) : c.address;
+  c.phones = c.phones || DEFAULT_PHONES;
+  c.licenseImage = c.licenseImage || '';
   return c;
 }
 
@@ -273,4 +296,4 @@ async function listPosts(st, { all = false } = {}) {
   return list.filter((p) => all || p.published !== false);
 }
 
-module.exports = { listPosts, licenseList, DEFAULT_LICENSES, DEFAULT_CONTENT, DEFAULT_TERMS, termsList, siteContent, slugify, cleanSlug, uniqueSlug, SLUG_RE, aparatId, renderBody, plain, esc, SEED_POSTS, cleanText };
+module.exports = { listPosts, licenseList, phoneList, DEFAULT_PHONES, DEFAULT_LICENSES, DEFAULT_CONTENT, DEFAULT_TERMS, termsList, siteContent, slugify, cleanSlug, uniqueSlug, SLUG_RE, aparatId, renderBody, plain, esc, SEED_POSTS, cleanText };

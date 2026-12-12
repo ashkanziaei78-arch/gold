@@ -1082,3 +1082,13 @@ body.drawer-open { overflow: hidden; }
 .lic-card small { display: block; color: #d9c3b8; font-size: .82rem; line-height: 1.8; }
 .site-footer a.enamad { padding: 0; }
 .site-footer a.enamad img { background: #fff; border-radius: 10px; padding: 4px; display: block; }
+
+/* شماره‌های تماس پاورقی و تصویر پروانه */
+.foot-phones { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 4px; }
+.foot-phones li { display: flex; justify-content: space-between; gap: 12px; max-width: 360px; border-bottom: 1px dashed rgba(243,234,216,.16); padding: 3px 0; }
+.foot-phones small { color: #d9c3b8; }
+.site-footer .foot-phones a { display: inline; padding: 0; color: var(--cream); font-weight: 600; }
+.lic-figure { margin: 16px 0 0; max-width: 560px; }
+.lic-figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line, #e3d6bf); }
+.lic-figure figcaption { font-size: .85rem; color: var(--ink-muted); margin-top: 6px; }
+.lic-thumb { width: 96px; height: 68px; object-fit: cover; border-radius: 8px; flex: none; margin-inline-start: auto; border: 1px solid rgba(243,234,216,.3); }

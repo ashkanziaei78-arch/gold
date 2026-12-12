@@ -52,7 +52,8 @@ router.get('/site', a(async (req, res) => {
     brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: c.phone,
     contactAddress: c.address, hours: c.hours, mapUrl: c.mapUrl,
     enamad: c.enamadId && c.enamadCode ? { id: c.enamadId, code: c.enamadCode } : null,
-    licenses: content.licenseList(c), licenseImage: c.licenseImage ? `/api/media/${c.licenseImage}` : '',
+    licenses: content.licenseList(c), licenseImage: c.licenseImage ? `/api/media/${c.licenseImage}` : '/img/parvane-kasb.jpg',
+    phones: content.phoneList(c),
     identityCheck: identity.enabled(), provinces: PROVINCES,
     notice: s.notice, tradingOpen: s.tradingOpen,
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
@@ -390,7 +391,7 @@ router.get('/admin/overview', a(async (req, res) => {
   ]);
   res.json({
     settings: r.settings,
-    defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES,
+    defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES, defaultPhones: content.DEFAULT_PHONES,
     users: users.map(publicUser),
     orders,
     coins: { total, recent },
@@ -579,7 +580,7 @@ router.post('/admin/settings', a(async (req, res) => {
     const c = b.content; const cur = { ...content.DEFAULT_CONTENT, ...(s.content || {}) };
     const str = (k, max) => (typeof c[k] === 'string' ? cleanText(c[k], max) : cur[k]);
     const next = {
-      phone: toEnDigits(str('phone', 40)), address: str('address', 200), hours: str('hours', 80),
+      phone: toEnDigits(str('phone', 40)), phones: str('phones', 1500), address: str('address', 200), hours: str('hours', 80),
       mapUrl: str('mapUrl', 500), enamadId: toEnDigits(str('enamadId', 20)), enamadCode: str('enamadCode', 60),
       aboutIntro: str('aboutIntro', 600), aboutHistory: str('aboutHistory', 4000), licenses: str('licenses', 1500),
       managerName: str('managerName', 80), managerTitle: str('managerTitle', 80), terms: str('terms', 15000),

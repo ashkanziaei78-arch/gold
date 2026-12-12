@@ -204,7 +204,7 @@ router.get('/about', a(async (req, res) => {
   if (c.managerPhoto) org.image = abs(req, media(c.managerPhoto));
   const sections = [];
   if (c.aboutHistory) sections.push(`<section class="about-block" aria-labelledby="h-hist"><h2 class="kufi" id="h-hist">سابقه مجموعه</h2>${paras(c.aboutHistory)}</section>`);
-  if (licenses.length) sections.push(`<section class="about-block" id="licenses" aria-labelledby="h-lic"><h2 class="kufi" id="h-lic">مجوزها</h2><ul class="lic-list">${licenses.map((l) => `<li><b>${esc(l.title)}</b>${l.issuer ? ` — ${esc(l.issuer)}` : ''}${l.number ? `<br><span class="muted">شماره: <span class="num">${esc(l.number)}</span></span>` : ''}${l.validUntil ? ` <span class="muted">· اعتبار تا <span class="num">${esc(l.validUntil)}</span></span>` : ''}</li>`).join('')}</ul>${c.licenseImage ? `<a class="btn btn-ink btn-sm" href="${media(c.licenseImage)}" target="_blank" rel="noopener">مشاهده تصویر پروانه</a>` : ''}</section>`);
+  if (licenses.length) sections.push(`<section class="about-block" id="licenses" aria-labelledby="h-lic"><h2 class="kufi" id="h-lic">مجوزها</h2><ul class="lic-list">${licenses.map((l) => `<li><b>${esc(l.title)}</b>${l.issuer ? ` — ${esc(l.issuer)}` : ''}${l.number ? `<br><span class="muted">شماره: <span class="num">${esc(l.number)}</span></span>` : ''}${l.validUntil ? ` <span class="muted">· اعتبار تا <span class="num">${esc(l.validUntil)}</span></span>` : ''}</li>`).join('')}</ul>${(() => { const src = c.licenseImage ? media(c.licenseImage) : '/img/parvane-kasb.jpg'; return `<figure class="lic-figure"><a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="تصویر پروانه کسب ${esc(config.brandFa)}" width="800" height="565" loading="lazy"></a><figcaption>برای دیدن تصویر بزرگ‌تر روی آن بزنید.</figcaption></figure>`; })()}</section>`);
   if (c.managerName) {
     sections.push(`<section class="about-block manager" aria-labelledby="h-man">
       ${c.managerPhoto ? `<img src="${media(c.managerPhoto)}" alt="${esc(c.managerName)}" width="240" height="240" loading="lazy">` : ''}
@@ -227,7 +227,7 @@ router.get('/about', a(async (req, res) => {
       <header class="blog-head"><p class="eyebrow">${esc(config.brandEn)}</p><h1 class="kufi">درباره ${esc(config.brandFa)}</h1>${paras(intro).replace('<p>', '<p class="lead">')}</header>
       ${sections.join('\n')}
       <section class="about-block contact-card" aria-labelledby="h-con"><h2 class="kufi" id="h-con">تماس و نشانی</h2>
-        <dl><div><dt>تلفن</dt><dd><a class="num" href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a></dd></div>
+        <dl>${content.phoneList(c).map((p) => `<div><dt>${esc(p.label || 'تلفن')}${p.name ? ` · ${esc(p.name)}` : ''}</dt><dd><a class="num" dir="ltr" href="tel:${esc(p.number.replace(/[^\d+]/g, ''))}">${esc(p.number)}</a></dd></div>`).join('')}
         <div><dt>نشانی</dt><dd>${esc(c.address)}</dd></div>${c.hours ? `<div><dt>ساعت پاسخ‌گویی</dt><dd>${esc(c.hours)}</dd></div>` : ''}</dl>
         ${c.mapUrl ? `<a class="btn btn-ink btn-sm" href="${esc(c.mapUrl)}" target="_blank" rel="noopener">مسیریابی روی نقشه</a>` : ''}
       </section>

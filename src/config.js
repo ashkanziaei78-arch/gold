@@ -55,6 +55,6 @@ module.exports = {
   identityCheckToken: env('IDENTITY_CHECK_TOKEN', ''),
   // نشانی اصلی سایت برای نقشه سایت و نشانی‌های canonical (خالی = از درخواست)
   siteUrl: env('SITE_URL', '').replace(/\/$/, ''),
-  contactPhone: env('CONTACT_PHONE', '035-00000000'),
-  contactAddress: env('CONTACT_ADDRESS', 'یزد'),
+  contactPhone: env('CONTACT_PHONE', '035-36270500'),
+  contactAddress: env('CONTACT_ADDRESS', 'یزد، پاساژ کویتی‌ها، طبقه اول، واحد ۸۴'),
 };
