@@ -811,3 +811,54 @@ section.shop-band { background: linear-gradient(160deg, var(--cream-3), var(--cr
 .p-cell img, .p-noimg { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; background: radial-gradient(circle at 50% 35%, #8a2232, #4f0f1b 75%); }
 .p-preview { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
 .p-preview img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; border: 1px solid var(--cream-line); }
+
+/* ---------- صفحه محصول ---------- */
+.product-page { padding-block: 26px 70px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 22px; font-size: .9rem; color: var(--ink-muted); }
+.crumbs a { color: var(--ink); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.pd { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 44px; align-items: start; }
+.pd-media { position: relative; aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #8a2232, #4f0f1b 75%); box-shadow: 0 20px 44px rgba(16,41,31,.14); }
+.pd-media img, .pd-media svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pd-info { padding-top: 6px; }
+.pd-info .eyebrow { color: var(--crimson); border-color: rgba(122,24,40,.25); margin-bottom: 12px; }
+.pd-info h1 { margin: 0 0 6px; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.35; color: var(--ink); }
+.pd-sub { margin: 0 0 14px; color: var(--ink-muted); }
+.pd-specs { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.pd-specs > div { background: #fffdf8; border: 1px solid #eadfc8; border-radius: 14px; padding: 8px 14px; }
+.pd-specs dt { font-size: .78rem; color: var(--ink-muted); }
+.pd-specs dd { margin: 2px 0 0; font-weight: 700; }
+.pd-price { margin: 8px 0 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.pd-price b { font-size: clamp(1.7rem, 3.6vw, 2.3rem); font-weight: 800; }
+.pd-price small, .pd-unit { color: var(--ink-muted); }
+.pd-unit { flex-basis: 100%; font-size: .9rem; }
+.pd-buy { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pd-buy[hidden] { display: none; }
+.pd-buy .btn { min-height: 50px; border-radius: 99px; padding-inline: 26px; }
+.qty-lg { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e2d3b3; border-radius: 99px; padding: 4px; background: #fffdf8; }
+.qty-lg button { width: 40px; height: 40px; }
+.qty-lg button[disabled] { opacity: .4; cursor: not-allowed; }
+.qty-lg .num { min-width: 2ch; text-align: center; font-weight: 700; }
+.pd-perks { list-style: none; margin: 26px 0 0; padding: 18px 0 0; border-top: 1px dashed #dccaa5; display: grid; gap: 12px; }
+.pd-perks li { display: grid; gap: 2px; padding-inline-start: 18px; position: relative; }
+.pd-perks li::before { content: ""; position: absolute; inset-inline-start: 0; top: .6em; width: 8px; height: 8px; border-radius: 50%; background: var(--crimson); }
+.pd-perks span { color: var(--ink-muted); font-size: .9rem; }
+.pd-desc { margin-top: 48px; max-width: 760px; }
+.pd-desc h2, .pd-related h2 { margin: 0 0 14px; font-size: 1.6rem; }
+.pd-desc p { margin: 0 0 10px; line-height: 2; }
+.pd-related { margin-top: 52px; }
+.pd-related-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.pd-related-head h2 { margin: 0; }
+.pd-missing { grid-column: 1 / -1; text-align: center; padding: 60px 0; }
+.pcard h3 a { color: inherit; text-decoration: none; }
+.pcard h3 a:hover { text-decoration: underline; }
+a.pcard-media { display: block; }
+.notify-status { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.notify-status .ns { display: grid; gap: 2px; padding: 8px 14px; border-radius: 12px; border: 1px solid; font-size: .88rem; }
+.notify-status .ns.on { border-color: #9cc9ac; background: #eaf5ee; }
+.notify-status .ns.off { border-color: #e2d3b3; background: #fbf6ea; color: var(--ink-muted); }
+@media (max-width: 860px) {
+  .pd { grid-template-columns: 1fr; gap: 24px; }
+  .pd-media { max-width: 520px; width: 100%; margin-inline: auto; }
+  .pd-buy .btn { flex: 1 1 160px; }
+}

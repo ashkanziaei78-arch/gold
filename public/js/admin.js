@@ -107,7 +107,7 @@
   function editProduct(id) {
     const p = products.products.find((x) => x.id === id); if (!p) return;
     const f = $('#product-form');
-    f.pid.value = p.id; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.category.value = p.category;
+    f.pid.value = p.id; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.description.value = p.description || ''; f.category.value = p.category;
     f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
     f.sort.value = p.sort || 0; f.inStock.checked = p.inStock; f.active.checked = p.active; f.image.value = ''; pImage = undefined;
     $('#p-preview').hidden = !p.image; if (p.image) $('#p-preview-img').src = p.image;
@@ -171,6 +171,10 @@
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
     f.notice.value = s.notice || '';
     f.telegram.value = s.telegram ? '@' + s.telegram : '';
+    const n = s.notify || {};
+    f.notifyTelegram.checked = n.telegram !== false; f.notifySms.checked = n.sms !== false;
+    f.telegramChatId.value = n.telegramChatId || ''; f.adminMobile.value = n.adminMobile || '';
+    loadNotify();
     f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
     f.useManualOnly.checked = s.useManualOnly;
@@ -265,7 +269,7 @@
     e.preventDefault();
     const f = e.target;
     const body = {
-      id: f.pid.value || undefined, title: f.ptitle.value, subtitle: f.subtitle.value, category: f.category.value,
+      id: f.pid.value || undefined, title: f.ptitle.value, subtitle: f.subtitle.value, description: f.description.value, category: f.category.value,
       weight: toEn(f.weight.value), priceMode: f.priceMode.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
       sort: toEn(f.sort.value || '0'), inStock: f.inStock.checked, active: f.active.checked,
     };
@@ -287,6 +291,24 @@
     } catch (err) { msg('coins-msg', err.message); }
   });
 
+  // وضعیت کانال‌های خبررسانی (کلیدها فقط در متغیرهای محیطی سرور هستند)
+  async function loadNotify() {
+    try {
+      const { channels: c } = await api('/admin/notify');
+      const row = (name, ready, has, need) => `<div class="ns ${ready ? 'on' : 'off'}"><b>${name}</b><span>${ready ? 'وصل است' : has ? 'کلید ثبت شده؛ ' + need + ' را وارد کنید' : 'هنوز وصل نشده'}</span></div>`;
+      $('#notify-status').innerHTML = row('تلگرام', c.telegram.ready, c.telegram.hasToken, 'شناسه گفتگو') + row('پیامک', c.sms.ready, c.sms.hasKey, 'شماره موبایل مدیر');
+      $('#notify-test').disabled = !c.telegram.ready && !c.sms.ready;
+    } catch (err) { $('#notify-status').textContent = err.message; }
+  }
+  $('#notify-test').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      const { result } = await api('/admin/notify/test', { body: {} });
+      const t = { ok: 'ارسال شد', error: 'ناموفق' };
+      msg('notify-msg', Object.entries(result).map(([k, v]) => `${k === 'telegram' ? 'تلگرام' : 'پیامک'}: ${t[v]}`).join(' · ') || 'کانالی فعال نیست.', Object.values(result).includes('error') ? 'error' : 'ok');
+    } catch (err) { msg('notify-msg', err.message); } finally { b.disabled = false; }
+  });
+
   $('#settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -297,6 +319,7 @@
         margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
+        notify: { telegram: f.notifyTelegram.checked, sms: f.notifySms.checked, telegramChatId: f.telegramChatId.value, adminMobile: toEn(f.adminMobile.value) },
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');
       load();

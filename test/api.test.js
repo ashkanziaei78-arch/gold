@@ -71,7 +71,7 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.ok(lp.json.items.find((i) => i.key === 'emami').sell < emamiRetail.sell);
 
   const ord = await call('shop', '/orders', { side: 'buy', item: 'emami', qty: '2' });
-  assert.equal(ord.status, 200);
+  assert.equal(ord.status, 200, JSON.stringify(ord.json));
   assert.equal(ord.json.order.tier, 'licensed');
   assert.equal((await call('shop', '/orders', { side: 'buy', item: 'emami', qty: '1.5' })).status, 400);
 
@@ -140,4 +140,33 @@ test('market history is flagged as sample and ends at the live retail price', as
   const bad = await call('anon', '/market?item=nope&range=zzz');
   assert.equal(bad.json.range, 'week');
   assert.equal(bad.json.points.length, 7);
+});
+
+test('shop: product page data, cart order, admin notify settings', async () => {
+  const list = await call('anon', '/products');
+  assert.ok(list.json.products.length >= 5);
+  const first = list.json.products[0];
+  const one = await call('anon', '/products/' + first.id);
+  assert.equal(one.json.product.id, first.id);
+  assert.ok(!one.json.related.some((p) => p.id === first.id));
+  assert.equal((await call('anon', '/products/nope')).status, 404);
+
+  const o = await call('buyer', '/auth/otp', { mobile: '09125556677' });
+  await call('buyer', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
+  await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '1000000028' });
+  const bad = await call('buyer', '/shop/orders', { items: [{ id: first.id, qty: 1 }], delivery: 'post', address: 'کوتاه' });
+  assert.equal(bad.status, 400);
+  const ord = await call('buyer', '/shop/orders', { items: [{ id: first.id, qty: 2 }], delivery: 'pickup' });
+  assert.equal(ord.status, 200, JSON.stringify(ord.json));
+  assert.equal(ord.json.order.total, first.price * 2);
+
+  await call('admin', '/admin/login', { password: 'secret-admin' });
+  const st = await call('admin', '/admin/notify');
+  assert.equal(st.json.channels.telegram.ready, false);
+  assert.equal(st.json.channels.sms.ready, false);
+  assert.equal((await call('admin', '/admin/notify/test', {})).status, 400);
+  assert.equal((await call('admin', '/admin/settings', { notify: { telegramChatId: 'not valid!' } })).status, 400);
+  const ok = await call('admin', '/admin/settings', { notify: { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '۰۹۱۲۱۲۳۴۵۶۷' } });
+  assert.deepEqual(ok.json.settings.notify, { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '09121234567' });
+  assert.equal((await call('anon', '/admin/notify')).status, 401);
 });

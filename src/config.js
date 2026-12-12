@@ -39,6 +39,11 @@ module.exports = {
   // پیامک (کاوه‌نگار). بدون کلید، کد در کنسول سرور چاپ می‌شود
   kavenegarApiKey: env('KAVENEGAR_API_KEY', ''),
   kavenegarTemplate: env('KAVENEGAR_OTP_TEMPLATE', 'verify'),
+  // خبر سفارش جدید به مدیر (بعداً وصل می‌شود؛ تا آن موقع غیرفعال است)
+  kavenegarOrderTemplate: env('KAVENEGAR_ORDER_TEMPLATE', ''),
+  adminMobile: env('ADMIN_MOBILE', ''),
+  telegramBotToken: env('TELEGRAM_BOT_TOKEN', ''),
+  telegramAdminChatId: env('TELEGRAM_ADMIN_CHAT_ID', ''),
 
   // بدون سرویس پیامک، نمایش کد ورود روی صفحه (فقط برای نسخه نمایشی)
   otpDemo: env('OTP_DEMO', '') === '1',

@@ -66,3 +66,13 @@ test('parse maleksabet.ir getProductService response', () => {
   assert.equal(r.gerami, undefined); // قیمت صفر نادیده گرفته می‌شود
   assert.equal(r.ons, undefined);
 });
+
+test('order notification text lists lines, total and delivery', () => {
+  const notify = require('../src/notify');
+  const t = notify.orderText({ id: 'o_abc', kind: 'shop', fullName: 'مریم', customerType: 'retail', mobile: '09121234567',
+    lines: [{ title: 'شمش ۱۰۰ سوتی', qty: 2, total: 2000000 }], total: 2000000, delivery: 'post', address: 'یزد، خیابان کاشانی' });
+  assert.match(t, /o_abc/);
+  assert.match(t, /شمش ۱۰۰ سوتی/);
+  assert.match(t, /ارسال پستی — یزد/);
+  assert.equal(notify.channels({}).telegram.ready, false);
+});

@@ -7,6 +7,7 @@ const sms = require('./sms');
 const prices = require('./prices');
 const market = require('./market');
 const shop = require('./shop');
+const notify = require('./notify');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -30,6 +31,13 @@ const publicUser = (u) => u && ({
   nationalCode: u.nationalCode, shopName: u.shopName, licenseNumber: u.licenseNumber,
   city: u.city, createdAt: u.createdAt, tier: auth.tierOf(u), role: u.role === 'admin' ? 'admin' : 'user',
 });
+// خبر سفارش جدید به مدیر؛ نتیجه روی خود سفارش ذخیره می‌شود و خطای آن سفارش را خراب نمی‌کند
+async function announce(order, settings) {
+  try {
+    const r = await notify.newOrder(order, settings || await st().settings());
+    if (Object.keys(r).length) { order.notified = r; await st().put('order', order.id, order); }
+  } catch (e) { console.error('[notify]', e.message); }
+}
 const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 
 // ---------------- عمومی ----------------
@@ -220,6 +228,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
     priceValidUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
   };
   await st().put('order', order.id, order);
+  await announce(order, r.settings);
   res.json({ order });
 }));
 
@@ -231,6 +240,14 @@ router.get('/orders', auth.requireUser, a(async (req, res) => {
 // ---------------- فروشگاه ----------------
 router.get('/products', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
   res.set('Cache-Control', 'no-store').json({ products: await shop.pricedProducts(st()), categories: shop.CATEGORIES });
+}));
+
+router.get('/products/:id', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
+  const products = await shop.pricedProducts(st());
+  const p = products.find((x) => x.id === String(req.params.id));
+  if (!p) return res.status(404).json({ error: 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.' });
+  const related = products.filter((x) => x.id !== p.id).sort((x, y) => (y.category === p.category) - (x.category === p.category)).slice(0, 8);
+  res.set('Cache-Control', 'no-store').json({ product: p, related });
 }));
 
 const IMG_RE = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/;
@@ -274,6 +291,7 @@ router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, ma
     status: 'pending', createdAt: new Date().toISOString(), priceValidUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
   };
   await st().put('order', order.id, order);
+  await announce(order, settings);
   res.json({ order });
 }));
 
@@ -405,7 +423,7 @@ router.post('/admin/products', a(async (req, res) => {
   if (priceMode === 'fixed' && !(price > 0)) return res.status(400).json({ error: 'قیمت ثابت را به تومان وارد کنید.' });
   if (!Number.isFinite(premium) || premium < 0 || premium > 200) return res.status(400).json({ error: 'اجرت باید بین ۰ تا ۲۰۰ درصد باشد.' });
   Object.assign(p, {
-    title, subtitle: cleanText(b.subtitle, 80), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
+    title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
     weight: weight || null, priceMode, price, premium, inStock: b.inStock !== false, active: b.active !== false,
     sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
   });
@@ -460,9 +478,31 @@ router.post('/admin/settings', a(async (req, res) => {
     if (t && !/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(t)) return res.status(400).json({ error: 'نام کانال تلگرام معتبر نیست (مثال: @maleksabet یا https://t.me/maleksabet).' });
     s.telegram = t;
   }
+  // خبر سفارش جدید به مدیر
+  if (b.notify && typeof b.notify === 'object') {
+    const n = b.notify; const cur = s.notify || {};
+    const chat = cleanText(toEnDigits(n.telegramChatId ?? cur.telegramChatId ?? ''), 40).replace(/\s/g, '');
+    if (chat && !/^(-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/.test(chat)) return res.status(400).json({ error: 'شناسه گفتگوی تلگرام معتبر نیست (عدد، مثل 123456789 یا -100...، یا @نام‌کانال).' });
+    let mobile = '';
+    if (n.adminMobile) { mobile = normalizeMobile(n.adminMobile); if (!mobile) return res.status(400).json({ error: 'شماره موبایل مدیر معتبر نیست.' }); }
+    s.notify = { telegram: n.telegram !== false, sms: n.sms !== false, telegramChatId: chat, adminMobile: mobile };
+  }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);
   res.json({ settings: s });
+}));
+
+router.get('/admin/notify', a(async (req, res) => {
+  res.json({ channels: notify.channels(await st().settings()) });
+}));
+
+router.post('/admin/notify/test', rateLimiter({ windowMs: 60_000, max: 5 }), a(async (req, res) => {
+  const s = await st().settings();
+  const ch = notify.channels(s);
+  if (!ch.telegram.ready && !ch.sms.ready) return res.status(400).json({ error: 'هنوز هیچ کانالی وصل نشده است.' });
+  const sample = { id: 'o_test', kind: 'shop', fullName: 'سفارش آزمایشی', customerType: 'retail', mobile: '09120000000',
+    lines: [{ title: 'شمش طلا ۱۰۰ سوتی', qty: 1, total: 0 }], total: 0, delivery: 'pickup', note: 'این یک پیام آزمایشی است.' };
+  res.json({ result: await notify.newOrder(sample, s, { force: true }) });
 }));
 
 router.post('/admin/prices/refresh', a(async (req, res) => {

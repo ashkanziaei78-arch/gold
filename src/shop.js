@@ -52,11 +52,11 @@ async function pricedProducts(st, { all = false } = {}) {
 
 function publicProduct(p, unitPrice, withAdmin) {
   const out = {
-    id: p.id, title: p.title, subtitle: p.subtitle || '', category: p.category, categoryTitle: CATEGORIES[p.category] || '',
+    id: p.id, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'gold' ? (Number(p.premium) || 0) : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
     weight: p.weight, inStock: p.inStock !== false, price: unitPrice,
     image: p.image ? `/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt || p.createdAt || '')}` : null,
   };
-  if (withAdmin) Object.assign(out, { active: p.active !== false, priceMode: p.priceMode, fixedPrice: p.price || 0, premium: p.premium || 0, sort: p.sort || 0 });
+  if (withAdmin) Object.assign(out, { active: p.active !== false, priceMode: p.priceMode, fixedPrice: p.price || 0, sort: p.sort || 0 });
   return out;
 }
 

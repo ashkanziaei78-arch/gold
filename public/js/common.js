@@ -100,12 +100,15 @@ const MSC = (() => {
     <text x="100" y="154" class="pk-w">${esc(weightLabel(p.weight))}</text>
   </svg>`;
 
+  const productUrl = (p) => '/product?id=' + encodeURIComponent(p.id);
+
   function productCard(p) {
     const media = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy" width="400" height="400">` : barArt(p);
     const can = p.inStock && p.price;
+    const href = productUrl(p);
     return `<article class="pcard">
-      <div class="pcard-media">${media}${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}</div>
-      <h3>${esc(p.title)}</h3>
+      <a class="pcard-media" href="${href}" tabindex="-1" aria-hidden="true">${media}${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}</a>
+      <h3><a href="${href}">${esc(p.title)}</a></h3>
       <p class="pcard-w">${esc(p.subtitle || weightLabel(p.weight))}</p>
       <p class="pcard-price">${p.price ? `<b class="num">${fmt(p.price)}</b> <small>تومان</small>` : '<span class="muted">قیمت: تماس بگیرید</span>'}</p>
       <button class="btn btn-add" type="button" data-add="${esc(p.id)}" ${can ? '' : 'disabled'}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>${can ? 'افزودن به سبد' : (p.inStock ? 'به‌زودی' : 'ناموجود')}</button>
@@ -126,5 +129,5 @@ const MSC = (() => {
     toast('به سبد خرید اضافه شد. <a href="/shop#cart">مشاهده سبد</a>');
   });
 
-  return { cart, productCard, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  return { cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();
