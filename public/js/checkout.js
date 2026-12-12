@@ -25,7 +25,7 @@
     e.preventDefault(); msg('');
     f.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     const body = Object.fromEntries(new FormData(f));
-    for (const k of ['nationalCode', 'postalCode', 'phone']) if (body[k]) body[k] = toEn(body[k]);
+    for (const k of ['nationalCode', 'postalCode', 'phone', 'plaque', 'unit']) if (body[k]) body[k] = toEn(body[k]);
     body.items = cart.read();
     const btn = $('#co-btn'); btn.disabled = true; btn.textContent = 'در حال ثبت…';
     try {
@@ -33,7 +33,7 @@
       cart.clear();
       $('#steps').innerHTML = steps(3);
       $('#co').hidden = true; $('#co-title').hidden = true;
-      $('#done-text').innerHTML = `شماره سفارش <b class="num" dir="ltr">${esc(r.order.id.replace(/^o_/, '').toUpperCase())}</b> با مبلغ <b class="num">${fmt(r.order.total)}</b> تومان ثبت شد. کارشناس به‌زودی برای تأیید با شماره <span class="num">${esc(r.order.mobile)}</span> تماس می‌گیرد.`;
+      $('#done-text').innerHTML = `شماره سفارش <b class="num" dir="ltr">${esc(r.order.id.replace(/^o_/, '').toUpperCase())}</b> با مبلغ <b class="num">${fmt(r.order.total)}</b> تومان ثبت شد. سفارش در حال بررسی است؛ پس از تأیید، لینک پرداخت به شماره <span class="num">${esc(r.order.mobile)}</span> پیامک می‌شود.`;
       $('#co-done').hidden = false; $('#co-done').focus();
     } catch (err) {
       msg(err.message);
@@ -66,6 +66,8 @@
     f.city.value = sh.city || u.city || '';
     f.address.value = sh.address || '';
     f.postalCode.value = sh.postalCode || '';
+    f.plaque.value = sh.plaque || '';
+    f.unit.value = sh.unit || '';
     if (sh.address) f.delivery.value = 'post';
     syncDelivery();
     $('#co').hidden = false;

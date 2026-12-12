@@ -1,10 +1,10 @@
 'use strict';
 (() => {
-  const { api, site, fmt, esc, $, time, toEn } = MSC;
-  const STATUS = { pending: 'در انتظار', confirmed: 'تأیید شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
+  const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
+  const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', content: 'محتوای سایت', blog: 'وبلاگ', settings: 'قیمت و تنظیمات' };
-  const ORDER_ST = ['pending', 'confirmed', 'ready', 'shipped', 'done', 'cancelled'];
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
+  const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
   const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
@@ -65,14 +65,40 @@
       <td class="nowrap">${time(o.createdAt)}</td>
       <td><b>${esc(o.fullName)}</b><span class="sub num">${esc(o.mobile)}</span> <span class="tier ${esc(o.tier)}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
       <td>${o.kind === 'shop' ? orderShopCell(o) : `${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span>`}</td>
-      <td class="num strong">${fmt(o.total)}</td>
-      <td>${select(ORDER_ST, o.status, `data-order="${esc(o.id)}"`, 'وضعیت سفارش')}${o.delivery === 'post' ? `<input class="track-in ltr num" data-track="${esc(o.id)}" data-st="${esc(o.status)}" value="${esc(o.trackingCode || '')}" placeholder="کد رهگیری پست" aria-label="کد رهگیری مرسوله">` : ''}</td></tr>`).join('')
+      <td class="num strong">${fmt(o.payable || o.total)}${o.payable && o.payable !== o.total ? `<span class="sub">ثبت‌شده: ${fmt(o.total)}</span>` : ''}</td>
+      <td class="steps-cell">${orderSteps(o)}</td></tr>`).join('')
       || empty(5, data.orders.length ? 'سفارشی با این فیلتر نیست.' : 'هنوز سفارشی ثبت نشده است.');
+  }
+
+  // مراحل سفارش: دایره‌ها + تیک مرحله بعد (بدون انتخاب از لیست)
+  const SMS_T = { ok: 'پیامک ارسال شد', error: 'پیامک ناموفق' };
+  function orderSteps(o) {
+    if (o.status === 'cancelled') return `<span class="badge cancelled">لغو شده${o.cancelledBy === 'customer' ? ' توسط مشتری' : ''}</span>`;
+    const flow = flowOf(o); const next = flow[flow.indexOf(o.status) + 1];
+    let html = stepper(o, 'light sm');
+    const info = [];
+    if (o.payment && o.payment.refId) info.push(`کد پیگیری پرداخت <span class="num" dir="ltr">${esc(o.payment.refId)}</span>${o.payment.demo ? ' (آزمایشی)' : ''}`);
+    else if (o.paidManually) info.push('پرداخت دستی ثبت شد');
+    if (o.status === 'confirmed' && o.side !== 'sell') info.push('منتظر پرداخت آنلاین مشتری');
+    const sms = o.customerSms && o.customerSms[o.status];
+    if (sms) info.push(SMS_T[sms] || '');
+    if (info.length) html += `<span class="sub">${info.filter(Boolean).join(' · ')}</span>`;
+    const acts = [];
+    if (next) {
+      if (next === 'confirmed' && o.side !== 'sell') acts.push(`<label class="step-field">مبلغ نهایی (تومان)<input class="ltr num" data-payable value="${esc(String(o.payable || o.total || ''))}" inputmode="numeric"></label>`);
+      if (next === 'shipped') acts.push(`<label class="step-field">کد رهگیری<input class="ltr num" data-tracking value="${esc(o.trackingCode || '')}"></label>`);
+      const label = next === 'paid' ? 'ثبت پرداخت حضوری' : stageTitle(o, next);
+      acts.push(`<button class="btn ${next === 'paid' ? 'btn-ink-outline' : 'btn-crimson'} btn-xs" data-next="${esc(o.id)}" data-status="${next}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${label}</button>`);
+    }
+    if (o.status === 'shipped') acts.push(`<label class="step-field">کد رهگیری<input class="ltr num" data-tracking value="${esc(o.trackingCode || '')}"></label><button class="btn btn-ink-outline btn-xs" data-track-save="${esc(o.id)}">ذخیره کد</button>`);
+    if (['pending', 'confirmed'].includes(o.status) && !o.paidAt) acts.push(`<button class="btn btn-ink-outline btn-xs" data-cancel-order="${esc(o.id)}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>لغو</button>`);
+    if (acts.length) html += `<div class="step-act">${acts.join('')}</div>`;
+    return html;
   }
 
   function orderShopCell(o) {
     const lines = (o.lines || []).map((l) => `${esc(l.title)} × <span class="num">${fmt(l.qty)}</span>`).join('، ');
-    const how = o.delivery === 'post' ? `ارسال پستی: ${esc(o.address)}` : 'تحویل حضوری در یزد';
+    const how = o.delivery === 'post' ? `<b>ارسال به درب منزل:</b> ${esc(o.address)}` : '<b>تحویل حضوری</b> در فروشگاه';
     const who = [o.nationalCode && `کد ملی <span class="num">${esc(o.nationalCode)}</span>`, o.phone && `تلفن <span class="num">${esc(o.phone)}</span>`].filter(Boolean).join(' · ');
     return `<span class="tier licensed">فروشگاه</span> ${lines}<span class="sub">${how}${who ? ' · ' + who : ''}${o.note ? ' · ' + esc(o.note) : ''}</span>`;
   }
@@ -175,7 +201,7 @@
     f.telegram.value = s.telegram ? '@' + s.telegram : '';
     const n = s.notify || {};
     f.notifyTelegram.checked = n.telegram !== false; f.notifySms.checked = n.sms !== false;
-    f.telegramChatId.value = n.telegramChatId || ''; f.adminMobile.value = n.adminMobile || '';
+    f.telegramChatId.value = n.telegramChatId || ''; f.adminMobile.value = (n.adminMobiles || (n.adminMobile ? [n.adminMobile] : [])).join(', ');
     loadNotify();
     f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
@@ -292,7 +318,7 @@
     renderDashboard(); renderOrders(); renderUsers(); renderCoins();
     loadProducts().catch((err) => msg('product-msg', err.message));
     if (!keepSettings) {
-      renderSettings(); renderContent();
+      renderSettings(); renderContent(); loadIntegrations();
       loadMedia().catch((err) => msg('media-msg', err.message));
       loadPosts().catch((err) => msg('post-msg', err.message));
     }
@@ -323,6 +349,34 @@
     const of = e.target.closest('[data-of]'); const uf = e.target.closest('[data-uf]');
     if (of) { view.order = of.dataset.of; renderOrders(); return; }
     if (uf) { view.user = uf.dataset.uf; renderUsers(); return; }
+    const nx = e.target.closest('[data-next]'); const cx = e.target.closest('[data-cancel-order]'); const tx = e.target.closest('[data-track-save]');
+    if (nx || cx || tx) {
+      const row = (nx || cx || tx).closest('tr') || document;
+      const body = {};
+      if (nx) {
+        body.status = nx.dataset.status;
+        const pay = row.querySelector('[data-payable]'); const tr = row.querySelector('[data-tracking]');
+        if (pay && body.status === 'confirmed') body.payable = toEn(pay.value);
+        if (tr && body.status === 'shipped') body.trackingCode = toEn(tr.value);
+        if (body.status === 'paid' && !confirm('پرداخت این سفارش را به‌صورت دستی (حضوری یا کارت‌به‌کارت) ثبت می‌کنید؟')) return;
+        if (body.status === 'shipped' && !body.trackingCode && !confirm('کد رهگیری وارد نشده است. بدون کد ادامه می‌دهید؟')) return;
+      } else if (cx) {
+        if (!confirm('این سفارش لغو شود؟ برای مشتری پیامک لغو ارسال می‌شود.')) return;
+        body.status = 'cancelled';
+      } else {
+        const ord = data.orders.find((x) => x.id === tx.dataset.trackSave);
+        body.status = ord.status; body.trackingCode = toEn(row.querySelector('[data-tracking]').value);
+      }
+      const id = (nx || cx || tx).dataset.next || (nx || cx || tx).dataset.cancelOrder || (nx || cx || tx).dataset.trackSave;
+      (nx || cx || tx).disabled = true;
+      try {
+        const r = await api(`/admin/orders/${id}/status`, { body });
+        const st = body.status === 'cancelled' ? 'لغو' : stageTitle(r.order, body.status);
+        toast(`مرحله «${esc(st)}» ثبت شد${r.sms && r.sms.sms === 'ok' ? ' و پیامک برای مشتری ارسال شد' : r.sms && r.sms.sms === 'error' ? ' — ارسال پیامک ناموفق بود' : ''}.`);
+        load({ keepSettings: true });
+      } catch (err) { alert(err.message); (nx || cx || tx).disabled = false; }
+      return;
+    }
     const t = e.target.closest('[data-user]'); const r = e.target.closest('[data-role-user]'); const o = e.target.closest('[data-order-set]');
     try {
       if (t) await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } });
@@ -415,6 +469,68 @@
     } catch (err) { msg('notify-msg', err.message); } finally { b.disabled = false; }
   });
 
+  // ---------- پیامک و پرداخت ----------
+  const pill = (on, text) => `<span class="source-pill ${on ? 'ok' : 'warn'}"><span class="live-dot ${on ? '' : 'off'}"></span>${text}</span>`;
+  const PAY_MODE = { live: 'وصل است', sandbox: 'حالت آزمایشی زرین‌پال', demo: 'وصل نشده (درگاه نمایشی محلی)', off: 'وصل نشده' };
+  function renderIntegrations(r) {
+    const sm = r.smsir; const f = $('#smsir-form');
+    f.apiKey.value = ''; f.apiKey.placeholder = sm.hasKey ? `ذخیره شده (${sm.keyHint}) — برای تغییر، کلید جدید را وارد کنید` : 'کلید API پنل sms.ir';
+    f.lineNumber.value = sm.lineNumber || ''; f.otpTemplateId.value = sm.otpTemplateId || ''; f.adminTemplateId.value = sm.adminTemplateId || '';
+    $('#smsir-pill').innerHTML = pill(sm.hasKey, sm.hasKey ? 'کلید ثبت شده' : 'وصل نشده');
+    $('#sm-remove').hidden = !sm.hasKey;
+    const p = r.payment; const g = $('#pay-form');
+    g.merchantId.value = ''; g.merchantId.placeholder = p.hasMerchant ? `ذخیره شده (${p.merchantHint}) — برای تغییر، مرچنت جدید را وارد کنید` : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
+    g.sandbox.checked = p.sandbox;
+    $('#pay-pill').innerHTML = pill(p.mode === 'live', PAY_MODE[p.mode] || p.mode);
+    $('#pay-remove').hidden = !p.hasMerchant;
+  }
+  async function loadIntegrations() {
+    try { renderIntegrations(await api('/admin/integrations')); } catch (err) { msg('smsir-msg', err.message); }
+    renderTexts();
+  }
+  async function saveIntegration(body, msgId, okText) {
+    try { renderIntegrations(await api('/admin/integrations', { body })); msg(msgId, okText, 'ok'); } catch (err) { msg(msgId, err.message); }
+  }
+  $('#smsir-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target;
+    saveIntegration({ smsir: { apiKey: f.apiKey.value, lineNumber: toEn(f.lineNumber.value), otpTemplateId: toEn(f.otpTemplateId.value), adminTemplateId: toEn(f.adminTemplateId.value) } }, 'smsir-msg', 'تنظیمات پیامک ذخیره شد.');
+  });
+  $('#sm-remove').addEventListener('click', () => { if (confirm('کلید sms.ir حذف شود؟ پس از آن هیچ پیامکی ارسال نمی‌شود.')) saveIntegration({ smsir: { removeKey: true } }, 'smsir-msg', 'کلید حذف شد.'); });
+  $('#sm-test-btn').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      const r = await api('/admin/integrations/sms-test', { body: { mobile: toEn($('#smsir-form').testMobile.value) } });
+      msg('smsir-msg', `اتصال برقرار است. اعتبار پنل: ${fmt(r.credit)}${r.sent ? (r.sent === 'ok' ? ' · پیامک آزمایشی ارسال شد.' : ' · ارسال ناموفق: ' + r.sent) : ''}`, r.sent && r.sent !== 'ok' ? 'error' : 'ok');
+    } catch (err) { msg('smsir-msg', err.message); } finally { b.disabled = false; }
+  });
+  $('#pay-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target;
+    saveIntegration({ payment: { merchantId: f.merchantId.value, sandbox: f.sandbox.checked } }, 'pay-msg', 'تنظیمات درگاه ذخیره شد.');
+  });
+  $('#pay-remove').addEventListener('click', () => { if (confirm('مرچنت حذف شود؟ پرداخت آنلاین غیرفعال می‌شود.')) saveIntegration({ payment: { removeMerchant: true } }, 'pay-msg', 'مرچنت حذف شد.'); });
+
+  function renderTexts() {
+    const t = data.smsTexts || {};
+    $('#texts-list').innerHTML = Object.entries(t).map(([k, v]) => `<fieldset class="sms-text" data-stage="${esc(k)}">
+        <legend><label class="check"><input type="checkbox" name="on" ${v.on ? 'checked' : ''}> ${esc(v.title)}</label></legend>
+        <textarea name="text" rows="3" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
+        <div class="sms-text-foot"><label>شناسه قالب sms.ir (اختیاری) <input name="templateId" class="ltr num" inputmode="numeric" value="${esc(v.templateId || '')}"></label>
+        <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button></div>
+      </fieldset>`).join('');
+  }
+  $('#texts-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-reset-text]'); if (!b) return;
+    const k = b.dataset.resetText; b.closest('fieldset').querySelector('textarea').value = data.smsTexts[k].defaultText;
+  });
+  $('#texts-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const smsTexts = {};
+    document.querySelectorAll('#texts-list [data-stage]').forEach((fs) => {
+      smsTexts[fs.dataset.stage] = { on: fs.querySelector('[name=on]').checked, text: fs.querySelector('[name=text]').value, templateId: toEn(fs.querySelector('[name=templateId]').value) };
+    });
+    try { await api('/admin/settings', { body: { smsTexts } }); msg('texts-msg', 'متن پیامک‌ها ذخیره شد.', 'ok'); await load({ keepSettings: true }); renderTexts(); } catch (err) { msg('texts-msg', err.message); }
+  });
+
   $('#settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -425,7 +541,7 @@
         margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
-        notify: { telegram: f.notifyTelegram.checked, sms: f.notifySms.checked, telegramChatId: f.telegramChatId.value, adminMobile: toEn(f.adminMobile.value) },
+        notify: { telegram: f.notifyTelegram.checked, sms: f.notifySms.checked, telegramChatId: f.telegramChatId.value, adminMobiles: toEn(f.adminMobile.value) },
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');
       load();

@@ -10,6 +10,8 @@ const shop = require('./shop');
 const notify = require('./notify');
 const content = require('./content');
 const identity = require('./identity');
+const smsir = require('./smsir');
+const payment = require('./payment');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -26,7 +28,9 @@ const COIN_TYPES = {
   parsian: 'سکه پارسیان',
   other: 'سایر',
 };
-const ORDER_STATUS = ['pending', 'confirmed', 'ready', 'shipped', 'done', 'cancelled'];
+const ORDER_STATUS = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
+// مشتری فقط پیش از پرداخت می‌تواند لغو کند
+const CANCELLABLE = ['pending', 'confirmed'];
 const PROVINCES = ['آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز', 'ایلام', 'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان جنوبی', 'خراسان رضوی', 'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان', 'فارس', 'قزوین', 'قم', 'کردستان', 'کرمان', 'کرمانشاه', 'کهگیلویه و بویراحمد', 'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد'];
 
 const publicUser = (u) => u && ({
@@ -36,12 +40,25 @@ const publicUser = (u) => u && ({
   shipping: u.shipping || null,
 });
 // خبر سفارش جدید به مدیر؛ نتیجه روی خود سفارش ذخیره می‌شود و خطای آن سفارش را خراب نمی‌کند
-async function announce(order, settings) {
+async function announce(order, settings, event = 'new') {
   try {
-    const r = await notify.newOrder(order, settings || await st().settings());
-    if (Object.keys(r).length) { order.notified = r; await st().put('order', order.id, order); }
+    const r = await notify.toAdmin(order, settings || await st().settings(), await smsir.settings(st()), { event });
+    if (Object.keys(r).length) { order.notified = { ...(order.notified || {}), [event]: r }; await st().put('order', order.id, order); }
   } catch (e) { console.error('[notify]', e.message); }
 }
+// نشانی پایه سایت برای لینک پیامک و بازگشت از درگاه
+const siteBase = (req) => config.siteUrl || `${req.protocol}://${req.get('host')}`;
+const payable = (o) => Math.round(o.payable || o.total || 0);
+const orderLink = (req, o) => `${siteBase(req)}/account?order=${encodeURIComponent(o.id)}#my-orders`;
+// پیامک مرحله سفارش به مشتری؛ نتیجه روی سفارش ثبت می‌شود
+async function tellCustomer(req, o, stage, settings) {
+  try {
+    const r = await notify.toCustomer(o, stage, settings || await st().settings(), await smsir.settings(st()), orderLink(req, o));
+    if (r.sms !== 'off') { o.customerSms = { ...(o.customerSms || {}), [stage]: r.sms }; await st().put('order', o.id, o); }
+    return r;
+  } catch (e) { console.error('[notify]', e.message); return { sms: 'error' }; }
+}
+const pushHistory = (o, status, by) => { o.history = [...(o.history || []), { status, at: new Date().toISOString(), by }].slice(-30); };
 const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 
 // ---------------- عمومی ----------------
@@ -172,7 +189,7 @@ router.post('/auth/otp', otpLimiter, a(async (req, res) => {
   if (!existing && type !== 'licensed' && req.body.acceptTerms !== true) return res.status(400).json({ error: 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', field: 'acceptTerms' });
   const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked, termsAcceptedAt: req.body.acceptTerms === true ? new Date().toISOString() : undefined });
   try {
-    const r = await sms.sendOtp(mobile, code);
+    const r = await sms.sendOtp(mobile, code, st());
     // بدون سرویس پیامک: در حالت آزمایشی (یا با OTP_DEMO=1) کد در پاسخ برمی‌گردد
     const showCode = r.dev && (!config.isProd || config.otpDemo);
     res.json({ ok: true, dev: showCode ? code : undefined });
@@ -260,15 +277,79 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
     id: st().id('o'), userId: u.id, mobile: u.mobile, fullName: u.fullName, customerType: u.type, tier,
     side, item: item.key, itemTitle: item.title, qty, unit: isCoin ? 'عدد' : 'گرم', unitPrice, total,
     note: cleanText(req.body.note, 300), status: 'pending', priceSource: r.source,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(), history: [{ status: 'pending', at: new Date().toISOString(), by: 'customer' }],
   };
   await st().put('order', order.id, order);
   await announce(order, r.settings);
+  await tellCustomer(req, order, 'pending', r.settings);
   res.json({ order });
 }));
 
 router.get('/orders', auth.requireUser, a(async (req, res) => {
-  res.json({ orders: await st().findBy('order', 'userId', req.user.id, { limit: 50 }) });
+  const orders = await st().findBy('order', 'userId', req.user.id, { limit: 50 });
+  const mode = payment.mode(await payment.settings(st()));
+  res.json({ orders: orders.map((o) => ({ ...o, payment: o.payment ? { refId: o.payment.refId, paidAt: o.payment.paidAt, demo: o.payment.demo } : undefined })), paymentMode: mode });
+}));
+
+// لغو سفارش توسط مشتری (فقط پیش از پرداخت)
+router.post('/orders/:id/cancel', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+  const o = await st().get('order', req.params.id);
+  if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+  if (!CANCELLABLE.includes(o.status) || o.paidAt) return res.status(409).json({ error: 'این سفارش دیگر قابل لغو نیست. برای لغو با پشتیبانی تماس بگیرید.' });
+  o.status = 'cancelled'; o.cancelledBy = 'customer'; o.cancelReason = cleanText(req.body.reason, 200);
+  pushHistory(o, 'cancelled', 'customer');
+  o.updatedAt = new Date().toISOString();
+  await st().put('order', o.id, o);
+  await announce(o, null, 'cancelled');
+  await tellCustomer(req, o, 'cancelled');
+  res.json({ order: o });
+}));
+
+// شروع پرداخت سفارش تأییدشده
+router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+  const o = await st().get('order', req.params.id);
+  if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+  if (o.side === 'sell') return res.status(400).json({ error: 'این سفارش فروش است و پرداخت آنلاین ندارد.' });
+  if (o.paidAt) return res.status(409).json({ error: 'این سفارش قبلاً پرداخت شده است.' });
+  if (o.status !== 'confirmed') return res.status(409).json({ error: o.status === 'pending' ? 'سفارش هنوز توسط کارشناس تأیید نشده است.' : 'این سفارش قابل پرداخت نیست.' });
+  const amount = payable(o);
+  if (!amount) return res.status(400).json({ error: 'مبلغ سفارش مشخص نیست؛ با پشتیبانی تماس بگیرید.' });
+  const c = await payment.settings(st());
+  const r = await payment.request(c, {
+    amountRial: amount * 10, mobile: o.mobile,
+    callbackUrl: `${siteBase(req)}/api/pay/callback?o=${encodeURIComponent(o.id)}`,
+    description: `سفارش ${notify.shortId(o)} — ${config.brandFa}`,
+  });
+  o.payment = { authority: r.authority, amount, startedAt: new Date().toISOString() };
+  await st().put('order', o.id, o);
+  res.json({ url: r.url });
+}));
+
+// بازگشت از درگاه
+router.get('/pay/callback', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
+  const id = String(req.query.o || '');
+  const authority = String(req.query.Authority || '');
+  const back = (status) => res.redirect(302, `/account?pay=${status}&order=${encodeURIComponent(id)}#my-orders`);
+  const o = id && await st().get('order', id);
+  if (!o || !o.payment || !authority || o.payment.authority !== authority) return back('invalid');
+  if (o.paidAt) return back('ok');
+  if (req.query.Status !== 'OK') { o.payment.failedAt = new Date().toISOString(); await st().put('order', o.id, o); return back('failed'); }
+  try {
+    const v = await payment.verify(await payment.settings(st()), { amountRial: o.payment.amount * 10, authority });
+    Object.assign(o.payment, { refId: v.refId, cardPan: v.cardPan, demo: v.demo || undefined, paidAt: new Date().toISOString() });
+    o.paidAt = o.payment.paidAt; o.status = 'paid';
+    pushHistory(o, 'paid', 'gateway');
+    o.updatedAt = new Date().toISOString();
+    await st().put('order', o.id, o);
+    await announce(o, null, 'paid');
+    await tellCustomer(req, o, 'paid');
+    return back('ok');
+  } catch (e) {
+    console.error('[pay]', e.message);
+    o.payment.failedAt = new Date().toISOString(); o.payment.error = e.message;
+    await st().put('order', o.id, o);
+    return back('failed');
+  }
 }));
 
 
@@ -329,11 +410,14 @@ async function checkout(req, res) {
     const city = cleanText(b.city, 40);
     const address = cleanText(b.address, 300);
     const postalCode = toEnDigits(String(b.postalCode || '')).replace(/[\s-]/g, '');
+    const plaque = toEnDigits(cleanText(b.plaque, 20));
+    const unit = toEnDigits(cleanText(b.unit, 20));
     if (!province) return res.status(400).json({ error: 'استان را انتخاب کنید.', field: 'province' });
     if (city.length < 2) return res.status(400).json({ error: 'شهر را وارد کنید.', field: 'city' });
-    if (address.length < 10) return res.status(400).json({ error: 'نشانی را کامل وارد کنید (خیابان، کوچه، پلاک، واحد).', field: 'address' });
+    if (address.length < 10) return res.status(400).json({ error: 'نشانی را کامل وارد کنید (خیابان، کوچه).', field: 'address' });
+    if (!plaque) return res.status(400).json({ error: 'پلاک را وارد کنید.', field: 'plaque' });
     if (!/^\d{10}$/.test(postalCode)) return res.status(400).json({ error: 'کد پستی باید ۱۰ رقم باشد.', field: 'postalCode' });
-    shipping = { province, city, address, postalCode, phone };
+    shipping = { province, city, address, plaque, unit, postalCode, phone };
   }
 
   const products = await shop.pricedProducts(st());
@@ -364,11 +448,13 @@ async function checkout(req, res) {
     side: 'buy', item: 'shop', itemTitle: lines.map((l) => `${l.title}${l.qty > 1 ? ' ×' + l.qty : ''}`).join('، ').slice(0, 200),
     qty: lines.reduce((t, l) => t + l.qty, 0), unit: 'عدد', unitPrice: null, total, lines,
     delivery, shipping, phone,
-    address: shipping ? `${shipping.province}، ${shipping.city}، ${shipping.address} — کد پستی ${shipping.postalCode}` : '',
+    address: shipping ? `${shipping.province}، ${shipping.city}، ${shipping.address}، پلاک ${shipping.plaque}${shipping.unit ? `، واحد ${shipping.unit}` : ''} — کد پستی ${shipping.postalCode}` : '',
     note: cleanText(b.note, 300), status: 'pending', createdAt: new Date().toISOString(),
+    history: [{ status: 'pending', at: new Date().toISOString(), by: 'customer' }],
   };
   await st().put('order', order.id, order);
   await announce(order, settings);
+  await tellCustomer(req, order, 'pending', settings);
   res.json({ order, user: publicUser(u) });
 }
 router.post('/checkout', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(checkout));
@@ -391,6 +477,7 @@ router.get('/admin/overview', a(async (req, res) => {
   ]);
   res.json({
     settings: r.settings,
+    smsTexts: notify.smsTexts(r.settings),
     defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES, defaultPhones: content.DEFAULT_PHONES,
     users: users.map(publicUser),
     orders,
@@ -445,12 +532,26 @@ router.post('/admin/orders/:id/status', a(async (req, res) => {
   const o = await st().get('order', req.params.id);
   if (!o) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
   if (!ORDER_STATUS.includes(req.body.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
+  if (req.body.status !== 'cancelled' && !notify.flowOf(o).includes(req.body.status)) return res.status(400).json({ error: 'این مرحله برای این سفارش وجود ندارد.' });
+  const prev = o.status;
+  if (prev === req.body.status && req.body.payable === undefined && req.body.trackingCode === undefined) return res.json({ order: o, sms: null });
+  // مبلغ نهایی قابل پرداخت (مثلاً با قیمت لحظه تأیید یا هزینه ارسال)
+  if (req.body.payable !== undefined && req.body.payable !== '') {
+    const v = parseNumber(req.body.payable);
+    if (!v || v < 1000) return res.status(400).json({ error: 'مبلغ نهایی معتبر نیست.' });
+    if (o.paidAt) return res.status(409).json({ error: 'سفارش پرداخت شده؛ مبلغ قابل تغییر نیست.' });
+    o.payable = Math.round(v);
+  }
   o.status = req.body.status;
+  if (o.status === 'paid' && !o.paidAt) { o.paidAt = new Date().toISOString(); o.paidManually = true; }
   if (typeof req.body.trackingCode === 'string') o.trackingCode = toEnDigits(cleanText(req.body.trackingCode, 40));
-  o.history = [...(o.history || []), { status: o.status, at: new Date().toISOString() }].slice(-20);
+  pushHistory(o, o.status, 'admin');
   o.updatedAt = new Date().toISOString();
   await st().put('order', o.id, o);
-  res.json({ order: o });
+  // پیامک مرحله جدید به مشتری (متن از پنل؛ تأیید سفارش خرید شامل لینک پرداخت است)
+  let sms = null;
+  if (o.status !== prev) sms = await tellCustomer(req, o, o.status);
+  res.json({ order: o, sms });
 }));
 
 // ثبت گروهی سکه‌های ضرب‌شده — هر خط: کد پشت سکه,بارکد,نوع,وزن,سال,سری
@@ -571,9 +672,16 @@ router.post('/admin/settings', a(async (req, res) => {
     const n = b.notify; const cur = s.notify || {};
     const chat = cleanText(toEnDigits(n.telegramChatId ?? cur.telegramChatId ?? ''), 40).replace(/\s/g, '');
     if (chat && !/^(-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/.test(chat)) return res.status(400).json({ error: 'شناسه گفتگوی تلگرام معتبر نیست (عدد، مثل 123456789 یا -100...، یا @نام‌کانال).' });
-    let mobile = '';
-    if (n.adminMobile) { mobile = normalizeMobile(n.adminMobile); if (!mobile) return res.status(400).json({ error: 'شماره موبایل مدیر معتبر نیست.' }); }
-    s.notify = { telegram: n.telegram !== false, sms: n.sms !== false, telegramChatId: chat, adminMobile: mobile };
+    // چند شماره: با ویرگول، فاصله یا خط جدا
+    const raw = n.adminMobiles !== undefined ? n.adminMobiles : n.adminMobile;
+    const parts = (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,،;]+/)).map((x) => String(x).trim()).filter(Boolean);
+    const mobiles = [];
+    for (const m of parts.slice(0, 5)) {
+      const v = normalizeMobile(m);
+      if (!v) return res.status(400).json({ error: `شماره موبایل «${m}» معتبر نیست.` });
+      if (!mobiles.includes(v)) mobiles.push(v);
+    }
+    s.notify = { telegram: n.telegram !== false, sms: n.sms !== false, telegramChatId: chat, adminMobiles: mobiles };
   }
   // محتوای سایت: تماس، ساعت کاری، اینماد، درباره ما، نظرات مشتریان
   if (b.content && typeof b.content === 'object') {
@@ -598,22 +706,63 @@ router.post('/admin/settings', a(async (req, res) => {
     if (typeof c.aparat === 'string' && c.aparat.trim() && !next.aparat) return res.status(400).json({ error: 'لینک ویدئوی آپارات معتبر نیست (مثال: https://www.aparat.com/v/abc123).' });
     s.content = next;
   }
+  // متن پیامک‌های مراحل سفارش
+  if (b.smsTexts && typeof b.smsTexts === 'object') {
+    const out = {};
+    for (const k of notify.STAGES) {
+      const v = b.smsTexts[k];
+      if (!v || typeof v !== 'object') continue;
+      const text = typeof v.text === 'string' ? v.text.replace(/[<>]/g, '').trim().slice(0, 600) : '';
+      out[k] = { on: v.on !== false, text: text && text !== notify.DEFAULT_TEXTS[k] ? text : '', templateId: String(v.templateId || '').replace(/[^\d]/g, '').slice(0, 12) };
+    }
+    s.smsTexts = { ...(s.smsTexts || {}), ...out };
+  }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);
   res.json({ settings: s });
 }));
 
 router.get('/admin/notify', a(async (req, res) => {
-  res.json({ channels: notify.channels(await st().settings()) });
+  res.json({ channels: notify.channels(await st().settings(), await smsir.settings(st())) });
+}));
+
+// اتصال‌ها: پنل پیامک sms.ir و درگاه پرداخت — کلیدها فقط ذخیره می‌شوند و کامل برنمی‌گردند
+router.get('/admin/integrations', a(async (req, res) => {
+  res.json({ smsir: smsir.publicView(await smsir.settings(st())), payment: payment.publicView(await payment.settings(st())) });
+}));
+router.post('/admin/integrations', a(async (req, res) => {
+  const b = req.body || {};
+  try {
+    if (b.smsir && typeof b.smsir === 'object') await smsir.save(st(), b.smsir);
+    if (b.payment && typeof b.payment === 'object') await payment.save(st(), b.payment);
+  } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+  res.json({ smsir: smsir.publicView(await smsir.settings(st())), payment: payment.publicView(await payment.settings(st())) });
+}));
+router.post('/admin/integrations/sms-test', rateLimiter({ windowMs: 60_000, max: 5 }), a(async (req, res) => {
+  const c = await smsir.settings(st());
+  if (!c.apiKey) return res.status(400).json({ error: 'اول کلید API پنل sms.ir را ذخیره کنید.' });
+  let credit;
+  try { credit = await smsir.credit(c); } catch (e) { return res.status(502).json({ error: 'اتصال به sms.ir برقرار نشد: ' + e.message }); }
+  const mobile = req.body.mobile ? normalizeMobile(req.body.mobile) : '';
+  if (req.body.mobile && !mobile) return res.status(400).json({ error: 'شماره موبایل آزمایشی معتبر نیست.' });
+  let sent = null;
+  if (mobile) {
+    try {
+      await smsir.send(c, 'admin', mobile, { params: { ORDER: 'TEST', NAME: 'آزمایش', AMOUNT: '۰' }, text: `${config.brandFa}\nپیامک آزمایشی — اتصال sms.ir برقرار است.` });
+      sent = 'ok';
+    } catch (e) { sent = e.message; }
+  }
+  res.json({ credit, sent });
 }));
 
 router.post('/admin/notify/test', rateLimiter({ windowMs: 60_000, max: 5 }), a(async (req, res) => {
   const s = await st().settings();
-  const ch = notify.channels(s);
+  const smsCfg = await smsir.settings(st());
+  const ch = notify.channels(s, smsCfg);
   if (!ch.telegram.ready && !ch.sms.ready) return res.status(400).json({ error: 'هنوز هیچ کانالی وصل نشده است.' });
   const sample = { id: 'o_test', kind: 'shop', fullName: 'سفارش آزمایشی', customerType: 'retail', mobile: '09120000000',
     lines: [{ title: 'شمش طلا ۱۰۰ سوتی', qty: 1, total: 0 }], total: 0, delivery: 'pickup', note: 'این یک پیام آزمایشی است.' };
-  res.json({ result: await notify.newOrder(sample, s, { force: true }) });
+  res.json({ result: await notify.toAdmin(sample, s, smsCfg, { force: true }) });
 }));
 
 // ---------------- رسانه (تصاویر درباره ما، گالری، وبلاگ) ----------------

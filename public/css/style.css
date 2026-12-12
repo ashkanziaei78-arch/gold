@@ -474,7 +474,8 @@ html.motion [data-reveal] { transition: opacity 500ms var(--ease-out), transform
 .admin-body .badge { background: var(--cream-2); color: var(--ink); }
 .admin-body .badge.pending { background: #fbeec9; color: #6b4e09; }
 .admin-body .badge.approved, .admin-body .badge.active { background: #dcefe4; color: #1c5a3b; }
-.admin-body .badge.rejected, .admin-body .badge.incomplete { background: #f5dcdc; color: var(--crimson-deep); }
+.admin-body .badge.paid, .admin-body .badge.done, .admin-body .badge.confirmed { background: #dcefe4; color: #1c5a3b; }
+.admin-body .badge.rejected, .admin-body .badge.incomplete, .admin-body .badge.cancelled { background: #f5dcdc; color: var(--crimson-deep); }
 .admin-body .badge.admin { background: var(--crimson); color: var(--cream); }
 
 .admin-body .main .field label { color: var(--ink); font-size: .88rem; }
@@ -1092,3 +1093,45 @@ body.drawer-open { overflow: hidden; }
 .lic-figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line, #e3d6bf); }
 .lic-figure figcaption { font-size: .85rem; color: var(--ink-muted); margin-top: 6px; }
 .lic-thumb { width: 96px; height: 68px; object-fit: cover; border-radius: 8px; flex: none; margin-inline-start: auto; border: 1px solid rgba(243,234,216,.3); }
+
+/* مراحل سفارش: دایره‌های شماره‌دار */
+.tl li { padding-top: 38px; }
+.tl li span { width: 30px; height: 30px; display: grid; place-items: center; font-size: .82rem; font-weight: 700; color: var(--muted); }
+.tl li + li::before { top: 14px; }
+.tl li.done span { color: #fff; }
+.tl li.cur span { color: #fff; }
+.tl.light li { color: #7a6f66; }
+.tl.light li span { background: #fff; border-color: #d8cbb4; color: #7a6f66; }
+.tl.light li + li::before { border-top-color: #d8cbb4; }
+.tl.light li.done, .tl.light li.cur { color: #1b2a24; }
+.tl.light li.done::before, .tl.light li.cur::before { border-top-color: #1f9d64; }
+.tl.light li.done span { background: #1f9d64; border-color: #1f9d64; color: #fff; }
+.tl.light li.cur span { background: #8a1f2d; border-color: #8a1f2d; color: #fff; box-shadow: 0 0 0 4px rgba(138,31,45,.18); }
+
+/* پنل مدیریت: مراحل سفارش و پیامک‌ها */
+.tl.sm { min-width: 300px; margin-bottom: 6px; }
+.tl.sm li { font-size: .7rem; padding-top: 30px; }
+.tl.sm li span { width: 24px; height: 24px; font-size: .72rem; }
+.tl.sm li + li::before { top: 11px; }
+.steps-cell .sub { display: block; margin-top: 4px; }
+.step-act { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.step-act .step-field { display: grid; gap: 2px; font-size: .72rem; color: #6b625a; }
+.step-act .step-field input { width: 130px; padding: 5px 8px; border: 1px solid #d8cbb4; border-radius: 8px; font: inherit; font-size: .85rem; }
+.sms-texts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.sms-text { border: 1px solid #e3d6bf; border-radius: 12px; padding: 10px 12px; margin: 0; }
+.sms-text legend { padding: 0 4px; font-weight: 700; }
+.sms-text legend .check { margin: 0; }
+.sms-text textarea { width: 100%; font: inherit; font-size: .88rem; line-height: 1.8; border: 1px solid #d8cbb4; border-radius: 8px; padding: 6px 8px; resize: vertical; }
+.sms-text-foot { display: flex; justify-content: space-between; align-items: end; gap: 8px; margin-top: 6px; font-size: .78rem; color: #6b625a; }
+.sms-text-foot input { width: 110px; padding: 4px 6px; border: 1px solid #d8cbb4; border-radius: 6px; font: inherit; }
+.acts-end { display: flex; align-items: flex-end; }
+/* سفارش‌های من */
+.ocard-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.o-note { font-size: .86rem; color: var(--muted); margin: 8px 0 0; }
+.ocard.focus { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.badge.paid { background: rgba(60,170,110,.18); color: #7fd6a6; }
+.steps-cell { min-width: 320px; }
+.admin-body .sms-text textarea, .admin-body .sms-text-foot input, .admin-body .step-act .step-field input { background: #fff; color: var(--ink); }
+.sms-text-foot .btn, .step-act .btn { white-space: nowrap; }
+@media (max-width: 480px) { .tl li { font-size: .68rem; line-height: 1.5; } .tl:not(.sm) li span { width: 26px; height: 26px; } }

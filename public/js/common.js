@@ -257,5 +257,22 @@ const MSC = (() => {
     if (!openCart()) toast('به سبد خرید اضافه شد.');
   });
 
-  return { ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  // ---------- مراحل سفارش (دایره‌ای) ----------
+  const STAGE = { pending: 'ثبت و بررسی', confirmed: 'تأیید', paid: 'پرداخت', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'تحویل شد' };
+  function flowOf(o) {
+    if (o.side === 'sell') return ['pending', 'confirmed', 'done'];
+    return ['pending', 'confirmed', 'paid', o.delivery === 'post' ? 'shipped' : 'ready', 'done'];
+  }
+  const stageTitle = (o, k) => (k === 'done' && o.side === 'sell' ? 'انجام شد' : STAGE[k]);
+  /** دایره‌های مراحل؛ مرحله‌های گذشته تیک دارند و مرحله فعلی برجسته است */
+  function stepper(o, cls = '') {
+    const flow = flowOf(o);
+    const cur = Math.max(0, flow.indexOf(o.status));
+    return `<ol class="tl ${cls}" aria-label="مراحل سفارش">${flow.map((k, i) => {
+      const st = o.status === 'done' || i < cur ? 'done' : i === cur ? 'cur' : '';
+      return `<li class="${st}"${i === cur ? ' aria-current="step"' : ''}><span aria-hidden="true">${st === 'done' ? '✓' : (i + 1).toLocaleString('fa-IR')}</span>${stageTitle(o, k)}</li>`;
+    }).join('')}</ol>`;
+  }
+
+  return { flowOf, stepper, stageTitle, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();

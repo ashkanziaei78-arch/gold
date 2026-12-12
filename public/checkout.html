@@ -32,8 +32,8 @@
 
           <fieldset class="choice bare co-group">
             <legend>نحوه تحویل</legend>
-            <label><input type="radio" name="delivery" value="pickup" checked> <b>تحویل حضوری در یزد</b><small>پس از تأیید کارشناس، در شعبه تحویل بگیرید</small></label>
-            <label><input type="radio" name="delivery" value="post"> <b>ارسال به سراسر ایران</b><small>هزینه ارسال را کارشناس اعلام می‌کند</small></label>
+            <label><input type="radio" name="delivery" value="pickup" checked> <b>تحویل حضوری</b><small>پس از پرداخت، با کارت ملی در فروشگاه (یزد، پاساژ کویتی‌ها) تحویل بگیرید</small></label>
+            <label><input type="radio" name="delivery" value="post"> <b>ارسال به درب منزل</b><small>یزد با پیک، سایر شهرها با پست؛ هزینه ارسال در مبلغ نهایی اعلام می‌شود</small></label>
           </fieldset>
 
           <fieldset class="co-group" id="addr" hidden>
@@ -42,8 +42,10 @@
               <div class="field"><label for="province">استان</label><select id="province" name="province" autocomplete="address-level1"><option value="">انتخاب کنید</option></select></div>
               <div class="field"><label for="city">شهر</label><input id="city" name="city" autocomplete="address-level2"></div>
             </div>
-            <div class="field"><label for="address">نشانی کامل</label><textarea id="address" name="address" rows="3" autocomplete="street-address" placeholder="خیابان، کوچه، پلاک، طبقه، واحد"></textarea></div>
-            <div class="grid2">
+            <div class="field"><label for="address">نشانی کامل</label><textarea id="address" name="address" rows="3" autocomplete="street-address" placeholder="محله، خیابان، کوچه"></textarea></div>
+            <div class="grid3">
+              <div class="field"><label for="plaque">پلاک</label><input id="plaque" name="plaque" class="num" inputmode="numeric" maxlength="20"></div>
+              <div class="field"><label for="unit">واحد (اختیاری)</label><input id="unit" name="unit" class="num" maxlength="20"></div>
               <div class="field"><label for="postalCode">کد پستی ۱۰ رقمی</label><input id="postalCode" name="postalCode" class="ltr num" inputmode="numeric" maxlength="11" autocomplete="postal-code"></div>
             </div>
           </fieldset>
@@ -51,7 +53,7 @@
           <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
           <div id="co-msg" aria-live="polite"></div>
           <button class="btn btn-crimson btn-block" type="submit" id="co-btn">ثبت سفارش</button>
-          <p class="calc-note">با ثبت سفارش، کارشناس برای تأیید قیمت و هماهنگی تحویل با شما تماس می‌گیرد. پرداخت پس از تأیید انجام می‌شود.</p>
+          <p class="calc-note">پس از ثبت، سفارش توسط کارشناس بررسی می‌شود. با تأیید سفارش، پیامک پرداخت برایتان ارسال و دکمه «پرداخت آنلاین» در بخش سفارش‌های من فعال می‌شود.</p>
         </form>
 
         <aside class="panel co-sum">

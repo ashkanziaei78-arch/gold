@@ -71,8 +71,20 @@ test('order notification text lists lines, total and delivery', () => {
   const notify = require('../src/notify');
   const t = notify.orderText({ id: 'o_abc', kind: 'shop', fullName: 'مریم', customerType: 'retail', mobile: '09121234567',
     lines: [{ title: 'شمش ۱۰۰ سوتی', qty: 2, total: 2000000 }], total: 2000000, delivery: 'post', address: 'یزد، خیابان کاشانی' });
-  assert.match(t, /o_abc/);
+  assert.match(t, /ABC/);
   assert.match(t, /شمش ۱۰۰ سوتی/);
-  assert.match(t, /ارسال پستی — یزد/);
+  assert.match(t, /ارسال به درب منزل — یزد/);
   assert.equal(notify.channels({}).telegram.ready, false);
+});
+
+test('order stages and editable customer sms texts', () => {
+  const notify = require('../src/notify');
+  assert.deepEqual(notify.flowOf({ delivery: 'post' }), ['pending', 'confirmed', 'paid', 'shipped', 'done']);
+  assert.deepEqual(notify.flowOf({ delivery: 'pickup' }), ['pending', 'confirmed', 'paid', 'ready', 'done']);
+  assert.deepEqual(notify.flowOf({ side: 'sell' }), ['pending', 'confirmed', 'done']);
+  const t = notify.smsTexts({ smsTexts: { shipped: { on: true, text: 'سفارش {order} رفت{tracking}' } } });
+  assert.equal(t.shipped.text, 'سفارش {order} رفت{tracking}');
+  assert.equal(t.done.on, false);
+  assert.match(t.confirmed.text, /\{link\}/);
+  assert.equal(notify.fill('سلام {name} {x}', { name: 'مریم' }), 'سلام مریم {x}');
 });

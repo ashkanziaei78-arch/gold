@@ -160,10 +160,10 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   assert.equal((await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0499370899' })).status, 400);
 
   // پرداخت: مشخصات و نشانی
-  const bad = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 1 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', postalCode: '123' });
+  const bad = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 1 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', plaque: '4', postalCode: '123' });
   assert.equal(bad.status, 400);
   assert.equal(bad.json.field, 'postalCode');
-  const ord = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 2 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', postalCode: '۸۹۱۶۷۱۳۱۱۱' });
+  const ord = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 2 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', plaque: '۴', unit: '۲', postalCode: '۸۹۱۶۷۱۳۱۱۱' });
   assert.equal(ord.status, 200, JSON.stringify(ord.json));
   assert.equal(ord.json.order.total, first.price * 2);
   assert.equal(ord.json.user.shipping.postalCode, '8916713111');
@@ -183,7 +183,7 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   assert.equal((await call('admin', '/admin/notify/test', {})).status, 400);
   assert.equal((await call('admin', '/admin/settings', { notify: { telegramChatId: 'not valid!' } })).status, 400);
   const ok = await call('admin', '/admin/settings', { notify: { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '۰۹۱۲۱۲۳۴۵۶۷' } });
-  assert.deepEqual(ok.json.settings.notify, { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobile: '09121234567' });
+  assert.deepEqual(ok.json.settings.notify, { telegram: true, sms: false, telegramChatId: '-1001234567890', adminMobiles: ['09121234567'] });
   assert.equal((await call('anon', '/admin/notify')).status, 401);
 });
 
@@ -289,4 +289,63 @@ test('contact: real phones and address by default, license image is served', asy
   const about = await (await fetch(origin + '/about')).text();
   assert.match(about, /09121134962/);
   assert.match(about, /parvane-kasb\.jpg/);
+});
+
+test('order flow: review → admin confirm with final amount → pay → stages; customer cancel; integrations', async () => {
+  await call('admin', '/admin/login', { password: 'secret-admin' });
+  const o1 = await call('flow', '/auth/otp', { mobile: '09124445566', nationalCode: '0010532129', acceptTerms: true });
+  await call('flow', '/auth/verify', { mobile: '09124445566', code: o1.json.dev });
+  const prod = (await call('anon', '/products')).json.products.find((p) => p.price);
+  const mk = () => call('flow', '/checkout', { items: [{ id: prod.id, qty: 1 }], fullName: 'رضا کریمی', nationalCode: '0010532129', delivery: 'post', province: 'یزد', city: 'یزد', address: 'بلوار جمهوری، کوچه ۵', plaque: '12', unit: '3', postalCode: '8916713111' });
+  const ord = (await mk()).json.order;
+  assert.equal(ord.status, 'pending');
+  assert.match(ord.address, /پلاک 12، واحد 3/);
+  // پیش از تأیید پرداخت ممکن نیست
+  assert.equal((await call('flow', `/orders/${ord.id}/pay`, {})).status, 409);
+  // مرحله نامربوط رد می‌شود (سفارش ارسالی «آماده تحویل حضوری» ندارد)
+  assert.equal((await call('admin', `/admin/orders/${ord.id}/status`, { status: 'ready' })).status, 400);
+  const conf = await call('admin', `/admin/orders/${ord.id}/status`, { status: 'confirmed', payable: '۱۲۳۴۵۰۰۰' });
+  assert.equal(conf.json.order.payable, 12345000);
+  // پرداخت (درگاه آزمایشی در محیط توسعه)
+  const pay = await call('flow', `/orders/${ord.id}/pay`, {});
+  assert.equal(pay.status, 200);
+  const u = new URL(pay.json.url);
+  const cb = await fetch(base.replace(/\/api$/, '') + u.pathname + u.search, { redirect: 'manual' });
+  assert.equal(cb.status, 302);
+  assert.match(cb.headers.get('location'), /pay=ok/);
+  let mine = (await call('flow', '/orders')).json.orders.find((x) => x.id === ord.id);
+  assert.equal(mine.status, 'paid');
+  assert.ok(mine.payment.refId);
+  assert.equal(mine.payment.authority, undefined, 'authority is not exposed');
+  // پس از پرداخت لغو ممکن نیست
+  assert.equal((await call('flow', `/orders/${ord.id}/cancel`, {})).status, 409);
+  await call('admin', `/admin/orders/${ord.id}/status`, { status: 'shipped', trackingCode: '۱۲۳۴۵۶' });
+  mine = (await call('flow', '/orders')).json.orders.find((x) => x.id === ord.id);
+  assert.equal(mine.trackingCode, '123456');
+  assert.deepEqual(mine.history.map((h) => h.status), ['pending', 'confirmed', 'paid', 'shipped']);
+
+  // لغو توسط مشتری پیش از پرداخت
+  const ord2 = (await mk()).json.order;
+  const c2 = await call('flow', `/orders/${ord2.id}/cancel`, {});
+  assert.equal(c2.json.order.status, 'cancelled');
+  assert.equal(c2.json.order.cancelledBy, 'customer');
+  // سفارش دیگران
+  assert.equal((await call('buyer', `/orders/${ord2.id}/cancel`, {})).status, 404);
+
+  // اتصال‌ها: کلیدها کامل برنمی‌گردند
+  const saved = await call('admin', '/admin/integrations', { smsir: { apiKey: 'abcdefghijklmnop1234', lineNumber: '3000505', otpTemplateId: '123456' }, payment: { merchantId: 'bad' } });
+  assert.equal(saved.status, 400);
+  const ok = await call('admin', '/admin/integrations', { smsir: { apiKey: 'abcdefghijklmnop1234', lineNumber: '3000505', otpTemplateId: '123456' } });
+  assert.equal(ok.json.smsir.hasKey, true);
+  assert.equal(ok.json.smsir.keyHint, '••••1234');
+  assert.equal(JSON.stringify(ok.json).includes('abcdefghijklmnop'), false);
+  // پاک کردن کلید تا بقیه تست‌ها پیامک واقعی نفرستند
+  await call('admin', '/admin/integrations', { smsir: { removeKey: true } });
+
+  // متن پیامک‌ها از پنل
+  const t = await call('admin', '/admin/settings', { smsTexts: { shipped: { on: true, text: 'مرسوله {order} ارسال شد{tracking}' } } });
+  assert.equal(t.json.settings.smsTexts.shipped.text, 'مرسوله {order} ارسال شد{tracking}');
+  const ov = (await call('admin', '/admin/overview')).json;
+  assert.equal(ov.smsTexts.shipped.text, 'مرسوله {order} ارسال شد{tracking}');
+  assert.ok(ov.smsTexts.confirmed.text.includes('{link}'));
 });

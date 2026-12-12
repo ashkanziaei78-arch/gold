@@ -42,6 +42,11 @@ module.exports = {
   // خبر سفارش جدید به مدیر (بعداً وصل می‌شود؛ تا آن موقع غیرفعال است)
   kavenegarOrderTemplate: env('KAVENEGAR_ORDER_TEMPLATE', ''),
   adminMobile: env('ADMIN_MOBILE', ''),
+  // sms.ir (در پنل مدیریت هم قابل تنظیم است)
+  smsirApiKey: env('SMSIR_API_KEY', ''),
+  smsirLineNumber: env('SMSIR_LINE_NUMBER', ''),
+  // درگاه پرداخت زرین‌پال (در پنل مدیریت هم قابل تنظیم است)
+  zarinpalMerchantId: env('ZARINPAL_MERCHANT_ID', ''),
   telegramBotToken: env('TELEGRAM_BOT_TOKEN', ''),
   telegramAdminChatId: env('TELEGRAM_ADMIN_CHAT_ID', ''),
 

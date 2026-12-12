@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, toEn, time, steps, renderChrome } = MSC;
+  const { api, fmt, esc, $, toEn, time, steps, renderChrome, stepper } = MSC;
   const qs = new URLSearchParams(location.search);
   let user = null;
   let prices = [];
@@ -11,7 +11,7 @@
   const TYPE_TITLE = { retail: 'مشتری بدون مجوز', licensed: 'همکار دارای پروانه' };
   // بازگشت به صفحه قبلی (مثلاً سبد خرید) پس از تکمیل حساب؛ فقط مسیرهای همین سایت
   const nextUrl = (() => { const n = qs.get('next') || ''; return /^\/(?!\/)[\w\-/#?=&.%]*$/.test(n) ? n : ''; })();
-  const STATUS = { pending: 'ثبت‌شده', confirmed: 'تأیید شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو شده', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص' };
+  const STATUS = { pending: 'در حال بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو شده', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص' };
 
   // ---------- انتخاب نوع مشتری ----------
   document.querySelectorAll('.pick-card').forEach((a) => {
@@ -118,31 +118,66 @@
     updateTotal();
   }
 
-  // مراحل هر سفارش: ثبت‌شده ← تأییدشده ← آماده تحویل / ارسال‌شده ← تحویل شد
+  // مراحل هر سفارش به صورت دایره: ثبت و بررسی ← تأیید ← پرداخت ← آماده تحویل / ارسال ← تحویل
   function timeline(o) {
-    const shop = o.kind === 'shop';
-    const third = o.delivery === 'post' ? ['shipped', 'ارسال شد'] : ['ready', 'آماده تحویل'];
-    const flow = shop ? [['pending', 'ثبت‌شده'], ['confirmed', 'تأیید شده'], third, ['done', 'تحویل شد']] : [['pending', 'ثبت‌شده'], ['confirmed', 'تأیید شده'], ['done', 'انجام شده']];
-    const rank = { pending: 0, confirmed: 1, ready: 2, shipped: 2, done: shop ? 3 : 2 };
-    if (o.status === 'cancelled') return '<p class="o-cancel">این سفارش لغو شده است. برای پرسش با پشتیبانی تماس بگیرید.</p>';
-    const cur = rank[o.status] ?? 0;
-    return `<ol class="tl" aria-label="مراحل سفارش">${flow.map(([k, t], i) => `<li class="${i < cur ? 'done' : i === cur ? 'cur' : ''}"${i === cur ? ' aria-current="step"' : ''}><span></span>${t}</li>`).join('')}</ol>`;
+    if (o.status === 'cancelled') return `<p class="o-cancel">این سفارش ${o.cancelledBy === 'customer' ? 'به درخواست شما ' : ''}لغو شده است.</p>`;
+    return stepper(o);
+  }
+  const amountOf = (o) => o.payable || o.total;
+  let payMode = 'demo';
+
+  function actions(o) {
+    const out = [];
+    const canPay = o.status === 'confirmed' && o.side !== 'sell' && !o.paidAt;
+    if (canPay) {
+      out.push(payMode === 'off'
+        ? '<p class="o-note">پرداخت آنلاین به‌زودی فعال می‌شود؛ برای پرداخت با پشتیبانی تماس بگیرید.</p>'
+        : `<button class="btn btn-crimson" type="button" data-pay="${esc(o.id)}">پرداخت آنلاین <b class="num">${fmt(amountOf(o))}</b> تومان</button>`);
+    }
+    if (['pending', 'confirmed'].includes(o.status) && !o.paidAt) out.push(`<button class="btn btn-ghost btn-sm" type="button" data-cancel="${esc(o.id)}">لغو سفارش</button>`);
+    return out.length ? `<div class="ocard-acts">${out.join('')}</div>` : '';
+  }
+
+  function hint(o) {
+    if (o.status === 'pending') return 'سفارش شما در حال بررسی است. پس از تأیید کارشناس، دکمه پرداخت فعال و پیامک آن ارسال می‌شود.';
+    if (o.status === 'confirmed' && o.side !== 'sell') return o.payable && o.payable !== o.total ? `مبلغ نهایی پس از تأیید: ${fmt(o.payable)} تومان.` : 'سفارش تأیید شد؛ لطفاً پرداخت را انجام دهید.';
+    if (o.status === 'paid') return 'پرداخت انجام شد' + (o.payment && o.payment.refId ? ` (کد پیگیری ${esc(o.payment.refId)})` : '') + '. سفارش در حال آماده‌سازی است.';
+    return '';
   }
 
   async function loadOrders() {
     const r = await api('/orders');
-    $('#orders-body').innerHTML = r.orders.length ? r.orders.map((o) => `<li class="ocard">
+    payMode = r.paymentMode || payMode;
+    $('#orders-body').innerHTML = r.orders.length ? r.orders.map((o) => `<li class="ocard" id="order-${esc(o.id)}">
       <div class="ocard-head">
         <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
         <small>${time(o.createdAt)} · شماره <span class="num" dir="ltr">${esc(o.id.replace(/^o_/, '').toUpperCase())}</span></small></div>
         <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span>
       </div>
-      <p class="ocard-items">${o.kind === 'shop' ? esc(o.itemTitle) : `<span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}`} · <b class="num">${fmt(o.total)}</b> تومان${o.kind === 'shop' ? ` · ${o.delivery === 'post' ? 'ارسال پستی' : 'تحویل حضوری'}` : ''}</p>
+      <p class="ocard-items">${o.kind === 'shop' ? esc(o.itemTitle) : `<span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}`} · <b class="num">${fmt(amountOf(o))}</b> تومان${o.kind === 'shop' ? ` · ${o.delivery === 'post' ? 'ارسال به درب منزل' : 'تحویل حضوری'}` : ''}</p>
       ${timeline(o)}
+      ${hint(o) ? `<p class="o-note">${hint(o)}</p>` : ''}
       ${o.trackingCode ? `<p class="ocard-track">کد رهگیری مرسوله: <b class="num" dir="ltr">${esc(o.trackingCode)}</b></p>` : ''}
+      ${actions(o)}
     </li>`).join('')
       : '<li class="muted">هنوز سفارشی ثبت نکرده‌اید. <a href="/shop">رفتن به فروشگاه</a></li>';
   }
+
+  $('#orders-body').addEventListener('click', async (e) => {
+    const pay = e.target.closest('[data-pay]'); const cancel = e.target.closest('[data-cancel]');
+    if (!pay && !cancel) return;
+    const btn = pay || cancel; btn.disabled = true;
+    try {
+      if (pay) {
+        const r = await api(`/orders/${pay.dataset.pay}/pay`, { body: {} });
+        location.href = r.url; return;
+      }
+      if (!confirm('این سفارش لغو شود؟')) { btn.disabled = false; return; }
+      await api(`/orders/${cancel.dataset.cancel}/cancel`, { body: {} });
+      await loadOrders();
+      msg('orders-msg', 'سفارش لغو شد.', 'ok');
+    } catch (err) { msg('orders-msg', err.message); btn.disabled = false; }
+  });
 
   (async () => {
     const s = await renderChrome();
@@ -164,7 +199,12 @@
     if (user.type) {
       show('order'); show('my-orders');
       await Promise.all([loadPrices(), loadOrders()]);
-      if (location.hash === '#my-orders') $('#my-orders').focus();
+      // بازگشت از درگاه پرداخت
+      const pay = qs.get('pay');
+      if (pay) msg('orders-msg', pay === 'ok' ? 'پرداخت با موفقیت انجام شد. سپاس از خرید شما.' : 'پرداخت انجام نشد یا لغو شد. اگر مبلغی از حساب شما کم شده، تا ۷۲ ساعت برمی‌گردد؛ می‌توانید دوباره پرداخت کنید.', pay === 'ok' ? 'ok' : 'error');
+      const oid = qs.get('order');
+      const card = oid && document.getElementById('order-' + oid);
+      if (card) { card.classList.add('focus'); card.scrollIntoView({ block: 'center' }); } else if (location.hash === '#my-orders') $('#my-orders').focus();
       setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
     }
   })();

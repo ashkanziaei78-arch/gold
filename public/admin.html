@@ -58,6 +58,7 @@
         <a href="#blog" data-tab="blog"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>وبلاگ</span></a>
         <a href="#coins" data-tab="coins"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><span>بارکد و کد سکه‌ها</span></a>
         <p class="side-label">تنظیمات</p>
+        <a href="#sms" data-tab="sms"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>پیامک و پرداخت</span></a>
         <a href="#settings" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>قیمت و تنظیمات</span></a>
       </nav>
       <div class="side-foot">
@@ -108,7 +109,8 @@
               <div class="chips" role="group" aria-label="فیلتر وضعیت" id="order-filter"></div>
               <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">جستجوی سفارش</span><input id="order-q" type="search" placeholder="نام یا موبایل مشتری"></label>
             </div>
-            <div class="table-wrap"><table class="dtable stack s-orders"><thead><tr><th>زمان</th><th>مشتری</th><th>معامله</th><th>مبلغ (تومان)</th><th>وضعیت</th></tr></thead><tbody id="orders-body"></tbody></table></div>
+            <p class="help">هر سفارش را مرحله به مرحله جلو ببرید: روی دکمه تیک مرحله بعد بزنید. با هر مرحله، پیامک همان مرحله (طبق متن «پیامک و پرداخت») برای مشتری ارسال می‌شود.</p>
+            <div class="table-wrap"><table class="dtable stack s-orders"><thead><tr><th>زمان</th><th>مشتری</th><th>معامله و نشانی</th><th>مبلغ (تومان)</th><th>مراحل</th></tr></thead><tbody id="orders-body"></tbody></table></div>
           </div>
         </section>
 
@@ -274,6 +276,44 @@
           </article>
         </section>
 
+        <section data-pane="sms" hidden>
+          <div class="settings">
+            <form class="card" id="smsir-form" novalidate>
+              <div class="card-head"><h2>پنل پیامک sms.ir</h2><span id="smsir-pill"></span></div>
+              <p class="help">کلید API را از پنل sms.ir ← «برنامه‌نویسان» ← «لیست کلیدهای API» بسازید. کلید فقط ذخیره می‌شود و دوباره نمایش داده نمی‌شود.</p>
+              <div class="field"><label for="sm-key">کلید API</label><input id="sm-key" name="apiKey" class="ltr" autocomplete="off" placeholder="برای تغییر، کلید جدید را وارد کنید"></div>
+              <div class="grid3">
+                <div class="field"><label for="sm-line">شماره خط (برای متن‌های قابل ویرایش)</label><input id="sm-line" name="lineNumber" class="ltr num" inputmode="numeric" placeholder="30007732..."></div>
+                <div class="field"><label for="sm-otp">شناسه قالب کد ورود (پارامتر CODE)</label><input id="sm-otp" name="otpTemplateId" class="ltr num" inputmode="numeric" placeholder="اختیاری"></div>
+                <div class="field"><label for="sm-admin">شناسه قالب خبر سفارش به مدیر (ORDER, NAME, AMOUNT)</label><input id="sm-admin" name="adminTemplateId" class="ltr num" inputmode="numeric" placeholder="اختیاری"></div>
+              </div>
+              <div class="grid2">
+                <div class="field"><label for="sm-test">شماره برای پیامک آزمایشی</label><input id="sm-test" name="testMobile" class="ltr num" inputmode="tel" placeholder="09xxxxxxxxx"></div>
+                <div class="field acts-end"><button type="button" class="btn btn-ink-outline btn-sm" id="sm-test-btn">آزمایش اتصال و ارسال</button></div>
+              </div>
+              <div id="smsir-msg" aria-live="polite"></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="sm-remove">حذف کلید</button><button class="btn btn-crimson">ذخیره پنل پیامک</button></div>
+            </form>
+
+            <form class="card" id="pay-form" novalidate>
+              <div class="card-head"><h2>درگاه پرداخت (زرین‌پال)</h2><span id="pay-pill"></span></div>
+              <p class="help">مرچنت ۳۶ کاراکتری را از پنل زرین‌پال ← «درگاه‌ها» بردارید. مبلغ‌ها به ریال فرستاده می‌شوند. تا وقتی مرچنت وارد نشده، مشتری دکمه پرداخت را نمی‌بیند و پیام «با پشتیبانی تماس بگیرید» نمایش داده می‌شود.</p>
+              <div class="field"><label for="pay-mid">مرچنت (Merchant ID)</label><input id="pay-mid" name="merchantId" class="ltr" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+              <label class="check"><input type="checkbox" name="sandbox"> حالت آزمایشی زرین‌پال (Sandbox) — پرداخت واقعی انجام نمی‌شود</label>
+              <div id="pay-msg" aria-live="polite"></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="pay-remove">حذف مرچنت</button><button class="btn btn-crimson">ذخیره درگاه</button></div>
+            </form>
+
+            <form class="card span-2" id="texts-form" novalidate>
+              <div class="card-head"><h2>متن پیامک‌های مشتری در هر مرحله</h2></div>
+              <p class="help">متغیرها: <code>{name}</code> نام مشتری، <code>{order}</code> شماره سفارش، <code>{amount}</code> مبلغ، <code>{link}</code> لینک پرداخت و پیگیری، <code>{tracking}</code> کد رهگیری، <code>{brand}</code> نام مجموعه.
+              متن آزاد با «شماره خط» ارسال می‌شود. اگر برای مرحله‌ای «شناسه قالب» وارد کنید، پیامک با قالب تأییدشده sms.ir فرستاده می‌شود (پارامترهای NAME, ORDER, AMOUNT, LINK, TRACKING) و متن این صفحه استفاده نمی‌شود.</p>
+              <div id="texts-list" class="sms-texts"></div>
+              <div id="texts-msg" aria-live="polite"></div>
+              <div class="save-bar"><button class="btn btn-crimson">ذخیره متن پیامک‌ها</button></div>
+            </form>
+          </div>
+        </section>
         <section data-pane="settings" hidden>
           <form id="settings-form" class="settings">
             <article class="card">
@@ -303,13 +343,13 @@
             </article>
             <article class="card span-2">
               <div class="card-head"><h2>خبر سفارش جدید به مدیر</h2><button type="button" class="btn btn-ink-outline btn-sm" id="notify-test">ارسال پیام آزمایشی</button></div>
-              <p class="help">هر سفارش جدید (سکه، طلا یا فروشگاه) با جزئیات برای شما فرستاده می‌شود. تا وقتی ربات تلگرام یا الگوی پیامک وصل نشده، این بخش غیرفعال است و سفارش‌ها فقط در «سفارش‌ها» دیده می‌شوند.</p>
+              <p class="help">هر سفارش جدید، پرداخت و لغو سفارش برای شما فرستاده می‌شود. پیامک از طریق پنل sms.ir (برگه «پیامک و پرداخت») ارسال می‌شود.</p>
               <div id="notify-status" class="notify-status"></div>
               <div class="grid2">
                 <div class="field"><label class="check"><input type="checkbox" name="notifyTelegram" checked> ارسال به تلگرام</label>
                   <label for="n-chat">شناسه گفتگو یا کانال تلگرام مدیر</label><input id="n-chat" name="telegramChatId" class="ltr" placeholder="123456789 یا -100xxxxxxxxxx"></div>
                 <div class="field"><label class="check"><input type="checkbox" name="notifySms" checked> ارسال پیامک</label>
-                  <label for="n-mobile">شماره موبایل مدیر</label><input id="n-mobile" name="adminMobile" class="ltr num" inputmode="tel" placeholder="09xxxxxxxxx"></div>
+                  <label for="n-mobile">شماره موبایل‌های دریافت پیامک سفارش جدید (حداکثر ۵؛ با فاصله یا ویرگول)</label><input id="n-mobile" name="adminMobile" class="ltr num" inputmode="tel" placeholder="09131531331, 09121134962"></div>
               </div>
               <div id="notify-msg"></div>
             </article>
