@@ -65,7 +65,7 @@
       <td class="nowrap">${time(o.createdAt)}</td>
       <td><b>${esc(o.fullName)}</b><span class="sub num">${esc(o.mobile)}</span> <span class="tier ${esc(o.tier)}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
       <td>${o.kind === 'shop' ? orderShopCell(o) : `${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span>`}</td>
-      <td class="num strong">${fmt(o.payable || o.total)}${o.payable && o.payable !== o.total ? `<span class="sub">ثبت‌شده: ${fmt(o.total)}</span>` : ''}</td>
+      <td class="num strong">${fmt(o.payable || o.total)}${o.payable && o.payable !== o.total ? `<span class="sub">ثبت‌شده: ${fmt(o.total)}${o.extra ? ` · اضافه: ${fmt(o.extra)}` : ''}</span>` : ''}</td>
       <td class="steps-cell">${orderSteps(o)}</td></tr>`).join('')
       || empty(5, data.orders.length ? 'سفارشی با این فیلتر نیست.' : 'هنوز سفارشی ثبت نشده است.');
   }
@@ -79,13 +79,13 @@
     const info = [];
     if (o.payment && o.payment.refId) info.push(`کد پیگیری پرداخت <span class="num" dir="ltr">${esc(o.payment.refId)}</span>${o.payment.demo ? ' (آزمایشی)' : ''}`);
     else if (o.paidManually) info.push('پرداخت دستی ثبت شد');
-    if (o.status === 'confirmed' && o.side !== 'sell') info.push('منتظر پرداخت آنلاین مشتری');
+    if (o.status === 'confirmed' && o.side !== 'sell') info.push('منتظر پرداخت مشتری در سایت (نرخ هر ۵ دقیقه با قیمت لحظه‌ای تازه می‌شود)');
     const sms = o.customerSms && o.customerSms[o.status];
     if (sms) info.push(SMS_T[sms] || '');
     if (info.length) html += `<span class="sub">${info.filter(Boolean).join(' · ')}</span>`;
     const acts = [];
     if (next) {
-      if (next === 'confirmed' && o.side !== 'sell') acts.push(`<label class="step-field">مبلغ نهایی (تومان)<input class="ltr num" data-payable value="${esc(String(o.payable || o.total || ''))}" inputmode="numeric"></label>`);
+      if (next === 'confirmed' && o.side !== 'sell') acts.push(`<label class="step-field">هزینه ارسال/اضافه (تومان)<input class="ltr num" data-extra value="${esc(String(o.extra || ''))}" placeholder="0" inputmode="numeric"></label>`);
       if (next === 'shipped') acts.push(`<label class="step-field">کد رهگیری<input class="ltr num" data-tracking value="${esc(o.trackingCode || '')}"></label>`);
       const label = next === 'paid' ? 'ثبت پرداخت حضوری' : stageTitle(o, next);
       acts.push(`<button class="btn ${next === 'paid' ? 'btn-ink-outline' : 'btn-crimson'} btn-xs" data-next="${esc(o.id)}" data-status="${next}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>${label}</button>`);
@@ -355,8 +355,8 @@
       const body = {};
       if (nx) {
         body.status = nx.dataset.status;
-        const pay = row.querySelector('[data-payable]'); const tr = row.querySelector('[data-tracking]');
-        if (pay && body.status === 'confirmed') body.payable = toEn(pay.value);
+        const pay = row.querySelector('[data-extra]'); const tr = row.querySelector('[data-tracking]');
+        if (pay && body.status === 'confirmed' && pay.value.trim()) body.extra = toEn(pay.value);
         if (tr && body.status === 'shipped') body.trackingCode = toEn(tr.value);
         if (body.status === 'paid' && !confirm('پرداخت این سفارش را به‌صورت دستی (حضوری یا کارت‌به‌کارت) ثبت می‌کنید؟')) return;
         if (body.status === 'shipped' && !body.trackingCode && !confirm('کد رهگیری وارد نشده است. بدون کد ادامه می‌دهید؟')) return;

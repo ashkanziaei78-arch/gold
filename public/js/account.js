@@ -126,29 +126,60 @@
   const amountOf = (o) => o.payable || o.total;
   let payMode = 'demo';
 
+  const mmss = (ms) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); };
+  // مهلت هر نرخ: بر اساس زمان سرور، با ساعت مرورگر شمرده می‌شود
+  let loadedAt = Date.now();
+  const leftOf = (o) => Math.max(0, (o.quoteLeftMs || 0) - (Date.now() - loadedAt));
+
   function actions(o) {
     const out = [];
     const canPay = o.status === 'confirmed' && o.side !== 'sell' && !o.paidAt;
-    if (canPay) {
-      out.push(payMode === 'off'
-        ? '<p class="o-note">پرداخت آنلاین به‌زودی فعال می‌شود؛ برای پرداخت با پشتیبانی تماس بگیرید.</p>'
-        : `<button class="btn btn-crimson" type="button" data-pay="${esc(o.id)}">پرداخت آنلاین <b class="num">${fmt(amountOf(o))}</b> تومان</button>`);
+    if (canPay && payMode === 'off') out.push('<p class="o-note">پرداخت آنلاین به‌زودی فعال می‌شود؛ برای پرداخت با پشتیبانی تماس بگیرید.</p>');
+    else if (canPay && leftOf(o) > 0) {
+      out.push(`<button class="btn btn-crimson" type="button" data-pay="${esc(o.id)}">پرداخت آنلاین <b class="num">${fmt(amountOf(o))}</b> تومان</button>`);
+      out.push(`<span class="pay-timer" data-left="${esc(o.id)}">اعتبار این نرخ: <b class="num" dir="ltr">${mmss(leftOf(o))}</b></span>`);
+    } else if (canPay) {
+      out.push(`<button class="btn btn-crimson" type="button" data-quote="${esc(o.id)}">محاسبه مبلغ با نرخ لحظه‌ای</button>`);
     }
     if (['pending', 'confirmed'].includes(o.status) && !o.paidAt) out.push(`<button class="btn btn-ghost btn-sm" type="button" data-cancel="${esc(o.id)}">لغو سفارش</button>`);
     return out.length ? `<div class="ocard-acts">${out.join('')}</div>` : '';
   }
 
   function hint(o) {
-    if (o.status === 'pending') return 'سفارش شما در حال بررسی است. پس از تأیید کارشناس، دکمه پرداخت فعال و پیامک آن ارسال می‌شود.';
-    if (o.status === 'confirmed' && o.side !== 'sell') return o.payable && o.payable !== o.total ? `مبلغ نهایی پس از تأیید: ${fmt(o.payable)} تومان.` : 'سفارش تأیید شد؛ لطفاً پرداخت را انجام دهید.';
+    if (o.status === 'pending') return 'سفارش شما در حال بررسی است. پس از تأیید کارشناس، پیامک تأیید برایتان ارسال می‌شود و پرداخت از همین صفحه انجام می‌شود.';
+    if (o.status === 'confirmed' && o.side !== 'sell') {
+      const parts = leftOf(o) > 0
+        ? [`سفارش تأیید شد. مبلغ با نرخ لحظه‌ای محاسبه شده و تا ۵ دقیقه معتبر است.`]
+        : ['سفارش تأیید شد. مهلت نرخ قبلی تمام شده؛ برای پرداخت، مبلغ را با نرخ لحظه‌ای دوباره محاسبه کنید (هر نرخ ۵ دقیقه معتبر است).'];
+      if (o.extra) parts.push(`شامل <span class="num">${fmt(o.extra)}</span> تومان هزینه ارسال/اضافه.`);
+      return parts.join(' ');
+    }
     if (o.status === 'paid') return 'پرداخت انجام شد' + (o.payment && o.payment.refId ? ` (کد پیگیری ${esc(o.payment.refId)})` : '') + '. سفارش در حال آماده‌سازی است.';
     return '';
+  }
+
+  let orders = [];
+  let ticker = null;
+  function tick() {
+    let expired = false;
+    for (const el of document.querySelectorAll('[data-left]')) {
+      const o = orders.find((x) => x.id === el.dataset.left);
+      const left = o ? leftOf(o) : 0;
+      if (left <= 0) expired = true;
+      else el.querySelector('b').textContent = mmss(left);
+    }
+    if (expired) renderOrders();
   }
 
   async function loadOrders() {
     const r = await api('/orders');
     payMode = r.paymentMode || payMode;
-    $('#orders-body').innerHTML = r.orders.length ? r.orders.map((o) => `<li class="ocard" id="order-${esc(o.id)}">
+    orders = r.orders; loadedAt = Date.now();
+    renderOrders();
+  }
+  function renderOrders() {
+    clearInterval(ticker);
+    $('#orders-body').innerHTML = orders.length ? orders.map((o) => `<li class="ocard" id="order-${esc(o.id)}">
       <div class="ocard-head">
         <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
         <small>${time(o.createdAt)} · شماره <span class="num" dir="ltr">${esc(o.id.replace(/^o_/, '').toUpperCase())}</span></small></div>
@@ -161,16 +192,29 @@
       ${actions(o)}
     </li>`).join('')
       : '<li class="muted">هنوز سفارشی ثبت نکرده‌اید. <a href="/shop">رفتن به فروشگاه</a></li>';
+    if (document.querySelector('[data-left]')) ticker = setInterval(tick, 1000);
   }
 
   $('#orders-body').addEventListener('click', async (e) => {
-    const pay = e.target.closest('[data-pay]'); const cancel = e.target.closest('[data-cancel]');
-    if (!pay && !cancel) return;
-    const btn = pay || cancel; btn.disabled = true;
+    const pay = e.target.closest('[data-pay]'); const cancel = e.target.closest('[data-cancel]'); const quote = e.target.closest('[data-quote]');
+    if (!pay && !cancel && !quote) return;
+    const btn = pay || cancel || quote; btn.disabled = true;
     try {
+      if (quote) {
+        const r = await api(`/orders/${quote.dataset.quote}/quote`, { body: {} });
+        orders.forEach((x) => { if (x.quoteLeftMs) x.quoteLeftMs = leftOf(x); });
+        loadedAt = Date.now();
+        const i = orders.findIndex((x) => x.id === r.order.id);
+        if (i >= 0) orders[i] = { ...orders[i], ...r.order, quoteLeftMs: r.quoteLeftMs };
+        renderOrders();
+        msg('orders-msg', `مبلغ با نرخ لحظه‌ای: ${fmt(r.order.payable)} تومان — تا ۵ دقیقه برای پرداخت فرصت دارید.`, 'ok');
+        return;
+      }
       if (pay) {
-        const r = await api(`/orders/${pay.dataset.pay}/pay`, { body: {} });
-        location.href = r.url; return;
+        try {
+          const r = await api(`/orders/${pay.dataset.pay}/pay`, { body: {} });
+          location.href = r.url; return;
+        } catch (err) { await loadOrders(); throw err; }
       }
       if (!confirm('این سفارش لغو شود؟')) { btn.disabled = false; return; }
       await api(`/orders/${cancel.dataset.cancel}/cancel`, { body: {} });

@@ -1135,3 +1135,5 @@ body.drawer-open { overflow: hidden; }
 .admin-body .sms-text textarea, .admin-body .sms-text-foot input, .admin-body .step-act .step-field input { background: #fff; color: var(--ink); }
 .sms-text-foot .btn, .step-act .btn { white-space: nowrap; }
 @media (max-width: 480px) { .tl li { font-size: .68rem; line-height: 1.5; } .tl:not(.sm) li span { width: 26px; height: 26px; } }
+.pay-timer { font-size: .85rem; color: var(--muted); align-self: center; }
+.pay-timer b { color: var(--gold, #e3c27a); font-size: 1rem; margin-inline-start: 4px; }

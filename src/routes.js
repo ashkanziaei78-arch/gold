@@ -49,11 +49,40 @@ async function announce(order, settings, event = 'new') {
 // نشانی پایه سایت برای لینک پیامک و بازگشت از درگاه
 const siteBase = (req) => config.siteUrl || `${req.protocol}://${req.get('host')}`;
 const payable = (o) => Math.round(o.payable || o.total || 0);
-const orderLink = (req, o) => `${siteBase(req)}/account?order=${encodeURIComponent(o.id)}#my-orders`;
+// پیامک فقط نشانی سایت را می‌فرستد (لینک مستقیم پرداخت ندارد)؛ مشتری وارد حسابش می‌شود و از آنجا پرداخت می‌کند
+const orderLink = (req) => `${siteBase(req)}/account`;
+
+// ---- نرخ قفل‌شده برای پرداخت: هر نرخ فقط چند دقیقه معتبر است و پس از آن با قیمت لحظه‌ای دوباره محاسبه می‌شود
+const PAY_WINDOW_MS = 5 * 60_000;
+async function liveTotal(o) {
+  if (o.kind === 'shop') {
+    const products = await shop.pricedProducts(st());
+    let total = 0; const lines = [];
+    for (const l of o.lines || []) {
+      const p = products.find((x) => x.id === l.productId);
+      if (!p || !p.price) { const e = new Error(`قیمت لحظه‌ای «${l.title}» در دسترس نیست؛ چند دقیقه بعد دوباره تلاش کنید.`); e.status = 503; throw e; }
+      lines.push({ productId: l.productId, unitPrice: p.price, total: p.price * l.qty }); total += p.price * l.qty;
+    }
+    return { total, lines };
+  }
+  const r = await prices.getBasePrices();
+  const item = r.source !== 'none' && prices.applyMargins(r.base, o.tier, r.settings).find((i) => i.key === o.item);
+  const unit = item && (o.side === 'sell' ? item.buy : item.sell);
+  if (!unit) { const e = new Error('قیمت لحظه‌ای در دسترس نیست؛ چند دقیقه بعد دوباره تلاش کنید.'); e.status = 503; throw e; }
+  return { total: Math.round(unit * o.qty), unitPrice: unit };
+}
+async function requote(o) {
+  const live = await liveTotal(o);
+  const now = Date.now();
+  o.quote = { ...live, extra: o.extra || 0, at: new Date(now).toISOString(), expiresAt: new Date(now + PAY_WINDOW_MS).toISOString() };
+  o.payable = live.total + (o.extra || 0);
+  return o;
+}
+const quoteLeft = (o) => (o.quote ? Math.max(0, Date.parse(o.quote.expiresAt) - Date.now()) : 0);
 // پیامک مرحله سفارش به مشتری؛ نتیجه روی سفارش ثبت می‌شود
 async function tellCustomer(req, o, stage, settings) {
   try {
-    const r = await notify.toCustomer(o, stage, settings || await st().settings(), await smsir.settings(st()), orderLink(req, o));
+    const r = await notify.toCustomer(o, stage, settings || await st().settings(), await smsir.settings(st()), orderLink(req));
     if (r.sms !== 'off') { o.customerSms = { ...(o.customerSms || {}), [stage]: r.sms }; await st().put('order', o.id, o); }
     return r;
   } catch (e) { console.error('[notify]', e.message); return { sms: 'error' }; }
@@ -288,7 +317,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
 router.get('/orders', auth.requireUser, a(async (req, res) => {
   const orders = await st().findBy('order', 'userId', req.user.id, { limit: 50 });
   const mode = payment.mode(await payment.settings(st()));
-  res.json({ orders: orders.map((o) => ({ ...o, payment: o.payment ? { refId: o.payment.refId, paidAt: o.payment.paidAt, demo: o.payment.demo } : undefined })), paymentMode: mode });
+  res.json({ orders: orders.map((o) => ({ ...o, quoteLeftMs: o.status === 'confirmed' && !o.paidAt ? quoteLeft(o) : undefined, payment: o.payment ? { refId: o.payment.refId, paidAt: o.payment.paidAt, demo: o.payment.demo } : undefined })), paymentMode: mode, payWindowMs: PAY_WINDOW_MS });
 }));
 
 // لغو سفارش توسط مشتری (فقط پیش از پرداخت)
@@ -305,6 +334,21 @@ router.post('/orders/:id/cancel', auth.requireUser, rateLimiter({ windowMs: 60_0
   res.json({ order: o });
 }));
 
+// نرخ تازه: وقتی مهلت پرداخت تمام شده، مبلغ با قیمت لحظه‌ای دوباره محاسبه می‌شود و مهلت تازه شروع می‌شود
+router.post('/orders/:id/quote', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+  const o = await st().get('order', req.params.id);
+  if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
+  if (o.status !== 'confirmed' || o.paidAt || o.side === 'sell') return res.status(409).json({ error: 'این سفارش در مرحله پرداخت نیست.' });
+  if (quoteLeft(o) > 0) return res.json({ order: o, quoteLeftMs: quoteLeft(o) });
+  const settings = await st().settings();
+  if (!settings.tradingOpen) return res.status(423).json({ error: 'معاملات در حال حاضر بسته است؛ در ساعت کاری دوباره تلاش کنید.' });
+  try { await requote(o); } catch (e) { return res.status(e.status || 502).json({ error: e.message }); }
+  o.quotes = (o.quotes || 0) + 1;
+  o.updatedAt = new Date().toISOString();
+  await st().put('order', o.id, o);
+  res.json({ order: o, quoteLeftMs: quoteLeft(o) });
+}));
+
 // شروع پرداخت سفارش تأییدشده
 router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
   const o = await st().get('order', req.params.id);
@@ -312,6 +356,7 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
   if (o.side === 'sell') return res.status(400).json({ error: 'این سفارش فروش است و پرداخت آنلاین ندارد.' });
   if (o.paidAt) return res.status(409).json({ error: 'این سفارش قبلاً پرداخت شده است.' });
   if (o.status !== 'confirmed') return res.status(409).json({ error: o.status === 'pending' ? 'سفارش هنوز توسط کارشناس تأیید نشده است.' : 'این سفارش قابل پرداخت نیست.' });
+  if (!quoteLeft(o)) return res.status(409).json({ error: 'مهلت پرداخت با این نرخ تمام شده است؛ مبلغ را با نرخ لحظه‌ای دوباره محاسبه کنید.', expired: true });
   const amount = payable(o);
   if (!amount) return res.status(400).json({ error: 'مبلغ سفارش مشخص نیست؛ با پشتیبانی تماس بگیرید.' });
   const c = await payment.settings(st());
@@ -320,7 +365,7 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
     callbackUrl: `${siteBase(req)}/api/pay/callback?o=${encodeURIComponent(o.id)}`,
     description: `سفارش ${notify.shortId(o)} — ${config.brandFa}`,
   });
-  o.payment = { authority: r.authority, amount, startedAt: new Date().toISOString() };
+  o.payment = { authority: r.authority, amount, startedAt: new Date().toISOString(), quoteAt: o.quote.at };
   await st().put('order', o.id, o);
   res.json({ url: r.url });
 }));
@@ -534,21 +579,25 @@ router.post('/admin/orders/:id/status', a(async (req, res) => {
   if (!ORDER_STATUS.includes(req.body.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
   if (req.body.status !== 'cancelled' && !notify.flowOf(o).includes(req.body.status)) return res.status(400).json({ error: 'این مرحله برای این سفارش وجود ندارد.' });
   const prev = o.status;
-  if (prev === req.body.status && req.body.payable === undefined && req.body.trackingCode === undefined) return res.json({ order: o, sms: null });
-  // مبلغ نهایی قابل پرداخت (مثلاً با قیمت لحظه تأیید یا هزینه ارسال)
-  if (req.body.payable !== undefined && req.body.payable !== '') {
-    const v = parseNumber(req.body.payable);
-    if (!v || v < 1000) return res.status(400).json({ error: 'مبلغ نهایی معتبر نیست.' });
+  if (prev === req.body.status && req.body.extra === undefined && req.body.trackingCode === undefined) return res.json({ order: o, sms: null });
+  // هزینه اضافه (مثلاً ارسال) روی مبلغ لحظه‌ای؛ خود مبلغ همیشه با نرخ لحظه‌ای حساب می‌شود
+  if (req.body.extra !== undefined && req.body.extra !== '') {
+    const v = parseNumber(req.body.extra);
+    if (!Number.isFinite(v) || v < 0 || v > 1_000_000_000) return res.status(400).json({ error: 'هزینه اضافه معتبر نیست.' });
     if (o.paidAt) return res.status(409).json({ error: 'سفارش پرداخت شده؛ مبلغ قابل تغییر نیست.' });
-    o.payable = Math.round(v);
+    o.extra = Math.round(v);
   }
+  // تأیید سفارش خرید: نرخ لحظه‌ای قفل می‌شود و مهلت پرداخت شروع می‌شود
+  if (req.body.status === 'confirmed' && prev !== 'confirmed' && o.side !== 'sell' && !o.paidAt) {
+    try { await requote(o); } catch (e) { return res.status(e.status || 502).json({ error: e.message }); }
+  } else if (req.body.extra !== undefined && o.quote) o.payable = o.quote.total + (o.extra || 0);
   o.status = req.body.status;
   if (o.status === 'paid' && !o.paidAt) { o.paidAt = new Date().toISOString(); o.paidManually = true; }
   if (typeof req.body.trackingCode === 'string') o.trackingCode = toEnDigits(cleanText(req.body.trackingCode, 40));
   pushHistory(o, o.status, 'admin');
   o.updatedAt = new Date().toISOString();
   await st().put('order', o.id, o);
-  // پیامک مرحله جدید به مشتری (متن از پنل؛ تأیید سفارش خرید شامل لینک پرداخت است)
+  // پیامک مرحله جدید به مشتری (متن از پنل؛ پیامک تأیید فقط نشانی سایت را دارد)
   let sms = null;
   if (o.status !== prev) sms = await tellCustomer(req, o, o.status);
   res.json({ order: o, sms });

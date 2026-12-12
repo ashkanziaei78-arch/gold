@@ -109,7 +109,7 @@
               <div class="chips" role="group" aria-label="فیلتر وضعیت" id="order-filter"></div>
               <label class="search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">جستجوی سفارش</span><input id="order-q" type="search" placeholder="نام یا موبایل مشتری"></label>
             </div>
-            <p class="help">هر سفارش را مرحله به مرحله جلو ببرید: روی دکمه تیک مرحله بعد بزنید. با هر مرحله، پیامک همان مرحله (طبق متن «پیامک و پرداخت») برای مشتری ارسال می‌شود.</p>
+            <p class="help">هر سفارش را مرحله به مرحله جلو ببرید: روی دکمه تیک مرحله بعد بزنید. با هر مرحله، پیامک همان مرحله (طبق متن «پیامک و پرداخت») برای مشتری ارسال می‌شود. با تأیید سفارش خرید، مبلغ با نرخ لحظه‌ای حساب می‌شود و مشتری ۵ دقیقه برای پرداخت در سایت فرصت دارد؛ پس از آن نرخ دوباره محاسبه می‌شود.</p>
             <div class="table-wrap"><table class="dtable stack s-orders"><thead><tr><th>زمان</th><th>مشتری</th><th>معامله و نشانی</th><th>مبلغ (تومان)</th><th>مراحل</th></tr></thead><tbody id="orders-body"></tbody></table></div>
           </div>
         </section>
@@ -306,7 +306,7 @@
 
             <form class="card span-2" id="texts-form" novalidate>
               <div class="card-head"><h2>متن پیامک‌های مشتری در هر مرحله</h2></div>
-              <p class="help">متغیرها: <code>{name}</code> نام مشتری، <code>{order}</code> شماره سفارش، <code>{amount}</code> مبلغ، <code>{link}</code> لینک پرداخت و پیگیری، <code>{tracking}</code> کد رهگیری، <code>{brand}</code> نام مجموعه.
+              <p class="help">متغیرها: <code>{name}</code> نام مشتری، <code>{order}</code> شماره سفارش، <code>{amount}</code> مبلغ، <code>{link}</code> نشانی سایت (حساب کاربری)، <code>{tracking}</code> کد رهگیری، <code>{brand}</code> نام مجموعه.
               متن آزاد با «شماره خط» ارسال می‌شود. اگر برای مرحله‌ای «شناسه قالب» وارد کنید، پیامک با قالب تأییدشده sms.ir فرستاده می‌شود (پارامترهای NAME, ORDER, AMOUNT, LINK, TRACKING) و متن این صفحه استفاده نمی‌شود.</p>
               <div id="texts-list" class="sms-texts"></div>
               <div id="texts-msg" aria-live="polite"></div>

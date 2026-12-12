@@ -304,8 +304,24 @@ test('order flow: review → admin confirm with final amount → pay → stages;
   assert.equal((await call('flow', `/orders/${ord.id}/pay`, {})).status, 409);
   // مرحله نامربوط رد می‌شود (سفارش ارسالی «آماده تحویل حضوری» ندارد)
   assert.equal((await call('admin', `/admin/orders/${ord.id}/status`, { status: 'ready' })).status, 400);
-  const conf = await call('admin', `/admin/orders/${ord.id}/status`, { status: 'confirmed', payable: '۱۲۳۴۵۰۰۰' });
-  assert.equal(conf.json.order.payable, 12345000);
+  const conf = await call('admin', `/admin/orders/${ord.id}/status`, { status: 'confirmed', extra: '۵۰۰۰۰' });
+  // مبلغ = نرخ لحظه‌ای + هزینه ارسال؛ نرخ ۵ دقیقه معتبر است
+  assert.equal(conf.json.order.extra, 50000);
+  assert.equal(conf.json.order.payable, conf.json.order.quote.total + 50000);
+  const left = Date.parse(conf.json.order.quote.expiresAt) - Date.parse(conf.json.order.quote.at);
+  assert.equal(left, 5 * 60_000);
+  const listed = (await call('flow', '/orders')).json.orders.find((x) => x.id === ord.id);
+  assert.ok(listed.quoteLeftMs > 290_000 && listed.quoteLeftMs <= 300_000);
+  // نرخ منقضی: پرداخت رد می‌شود تا مبلغ با نرخ لحظه‌ای دوباره محاسبه شود
+  const s = require('../src/store').get();
+  const stored = await s.get('order', ord.id); stored.quote.expiresAt = new Date(Date.now() - 1000).toISOString(); await s.put('order', stored.id, stored);
+  const late = await call('flow', `/orders/${ord.id}/pay`, {});
+  assert.equal(late.status, 409);
+  assert.equal(late.json.expired, true);
+  const rq = await call('flow', `/orders/${ord.id}/quote`, {});
+  assert.equal(rq.status, 200);
+  assert.ok(rq.json.quoteLeftMs > 290_000);
+  assert.equal(rq.json.order.payable, rq.json.order.quote.total + 50000);
   // پرداخت (درگاه آزمایشی در محیط توسعه)
   const pay = await call('flow', `/orders/${ord.id}/pay`, {});
   assert.equal(pay.status, 200);

@@ -84,12 +84,12 @@ async function toAdmin(order, settings, smsCfg, { event = 'new', force = false }
 // متغیرها: {name} {order} {amount} {link} {tracking} {brand}
 const STAGES = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
 const STAGE_TITLE = {
-  pending: 'ثبت سفارش و در حال بررسی', confirmed: 'تأیید سفارش و لینک پرداخت', paid: 'پرداخت موفق',
+  pending: 'ثبت سفارش و در حال بررسی', confirmed: 'تأیید سفارش (پرداخت در سایت)', paid: 'پرداخت موفق',
   ready: 'آماده تحویل حضوری', shipped: 'ارسال شد', done: 'تحویل شد', cancelled: 'لغو سفارش',
 };
 const DEFAULT_TEXTS = {
   pending: '{name} عزیز، سفارش {order} ثبت شد و در حال بررسی است. پس از تأیید، لینک پرداخت برایتان پیامک می‌شود.\n{brand}',
-  confirmed: '{name} عزیز، سفارش {order} تأیید شد.\nمبلغ قابل پرداخت: {amount} تومان\nپرداخت: {link}\n{brand}',
+  confirmed: '{name} عزیز، سفارش {order} تأیید شد.\nبرای پرداخت وارد حساب خود در سایت شوید (مبلغ با نرخ لحظه‌ای محاسبه می‌شود):\n{link}\n{brand}',
   paid: 'پرداخت سفارش {order} به مبلغ {amount} تومان با موفقیت انجام شد. سفارش شما در حال آماده‌سازی است.\n{brand}',
   ready: 'سفارش {order} آماده تحویل است. لطفاً با کارت ملی به فروشگاه مراجعه کنید.\n{brand}',
   shipped: 'سفارش {order} برای شما ارسال شد.{tracking}\n{brand}',
