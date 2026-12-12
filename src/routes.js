@@ -52,6 +52,7 @@ router.get('/site', a(async (req, res) => {
     brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: c.phone,
     contactAddress: c.address, hours: c.hours, mapUrl: c.mapUrl,
     enamad: c.enamadId && c.enamadCode ? { id: c.enamadId, code: c.enamadCode } : null,
+    licenses: content.licenseList(c), licenseImage: c.licenseImage ? `/api/media/${c.licenseImage}` : '',
     identityCheck: identity.enabled(), provinces: PROVINCES,
     notice: s.notice, tradingOpen: s.tradingOpen,
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
@@ -389,7 +390,7 @@ router.get('/admin/overview', a(async (req, res) => {
   ]);
   res.json({
     settings: r.settings,
-    defaultTerms: content.DEFAULT_TERMS,
+    defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES,
     users: users.map(publicUser),
     orders,
     coins: { total, recent },
@@ -582,6 +583,7 @@ router.post('/admin/settings', a(async (req, res) => {
       mapUrl: str('mapUrl', 500), enamadId: toEnDigits(str('enamadId', 20)), enamadCode: str('enamadCode', 60),
       aboutIntro: str('aboutIntro', 600), aboutHistory: str('aboutHistory', 4000), licenses: str('licenses', 1500),
       managerName: str('managerName', 80), managerTitle: str('managerTitle', 80), terms: str('terms', 15000),
+      licenseImage: typeof c.licenseImage === 'string' ? c.licenseImage.replace(/[^\w]/g, '').slice(0, 40) : cur.licenseImage,
       managerPhoto: typeof c.managerPhoto === 'string' ? c.managerPhoto.replace(/[^\w]/g, '').slice(0, 40) : cur.managerPhoto,
       aparat: typeof c.aparat === 'string' ? content.aparatId(c.aparat) : cur.aparat,
       gallery: Array.isArray(c.gallery) ? c.gallery.slice(0, 24).map((g) => ({ id: String(g.id || '').replace(/[^\w]/g, '').slice(0, 40), caption: cleanText(g.caption, 120) })).filter((g) => g.id) : cur.gallery,

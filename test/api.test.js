@@ -264,3 +264,13 @@ test('terms: page, sitemap entry, and new users must accept before OTP', async (
   assert.equal(partner.status, 200);
   assert.notEqual(partner.json.field, 'acceptTerms');
 });
+
+test('footer licenses: business license is public via /site and on about page', async () => {
+  const s = (await call('anon', '/site')).json;
+  assert.ok(s.licenses.length >= 1);
+  assert.equal(s.licenses[0].title, 'پروانه کسب');
+  assert.equal(s.licenses[0].number, '۱۴۰۳۱۷۷۷۰');
+  const about = await (await fetch(base.replace(/\/api$/, '') + '/about')).text();
+  assert.match(about, /id="licenses"/);
+  assert.match(about, /۱۴۰۳۱۷۷۷۰/);
+});

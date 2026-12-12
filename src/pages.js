@@ -193,7 +193,7 @@ router.get('/about', a(async (req, res) => {
   const s = await st().settings();
   const c = content.siteContent(s);
   const paras = (t) => String(t || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('');
-  const licenses = String(c.licenses || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const licenses = content.licenseList(c);
   const media = (id) => `/api/media/${encodeURIComponent(id)}`;
   const trail = [['/', 'خانه'], ['/about', 'درباره ما']];
   const intro = c.aboutIntro || 'خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل حضوری در یزد و ارسال به سراسر ایران.';
@@ -204,7 +204,7 @@ router.get('/about', a(async (req, res) => {
   if (c.managerPhoto) org.image = abs(req, media(c.managerPhoto));
   const sections = [];
   if (c.aboutHistory) sections.push(`<section class="about-block" aria-labelledby="h-hist"><h2 class="kufi" id="h-hist">سابقه مجموعه</h2>${paras(c.aboutHistory)}</section>`);
-  if (licenses.length) sections.push(`<section class="about-block" aria-labelledby="h-lic"><h2 class="kufi" id="h-lic">مجوزها</h2><ul class="lic-list">${licenses.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>`);
+  if (licenses.length) sections.push(`<section class="about-block" id="licenses" aria-labelledby="h-lic"><h2 class="kufi" id="h-lic">مجوزها</h2><ul class="lic-list">${licenses.map((l) => `<li><b>${esc(l.title)}</b>${l.issuer ? ` — ${esc(l.issuer)}` : ''}${l.number ? `<br><span class="muted">شماره: <span class="num">${esc(l.number)}</span></span>` : ''}${l.validUntil ? ` <span class="muted">· اعتبار تا <span class="num">${esc(l.validUntil)}</span></span>` : ''}</li>`).join('')}</ul>${c.licenseImage ? `<a class="btn btn-ink btn-sm" href="${media(c.licenseImage)}" target="_blank" rel="noopener">مشاهده تصویر پروانه</a>` : ''}</section>`);
   if (c.managerName) {
     sections.push(`<section class="about-block manager" aria-labelledby="h-man">
       ${c.managerPhoto ? `<img src="${media(c.managerPhoto)}" alt="${esc(c.managerName)}" width="240" height="240" loading="lazy">` : ''}

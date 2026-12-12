@@ -306,7 +306,7 @@ details p { margin: 8px 0 0; color: var(--muted); }
 
 /* ---------- footer ---------- */
 .site-footer { background: var(--crimson-deep); color: var(--cream-2); padding: 48px 0 24px; font-size: .93rem; border-top: 3px solid var(--cream-line); }
-.site-footer .wrap { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 24px; }
+.site-footer .wrap { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; }
 .site-footer h4 { color: var(--cream); margin: 0 0 14px; font-family: var(--display); font-weight: 700; font-size: 1.55rem; line-height: 1.3; letter-spacing: 0; }
 .site-footer a { color: var(--cream-2); display: block; text-decoration: none; padding: 3px 0; }
 .site-footer a:hover { color: var(--cream); }
@@ -1070,3 +1070,15 @@ body.drawer-open { overflow: hidden; }
 .terms-list { margin: 0; padding-inline-start: 1.4em; display: grid; gap: 12px; line-height: 2; }
 .terms-list li::marker { color: var(--crimson); font-weight: 700; }
 .terms-check a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+
+/* نوار مجوزها و نماد اعتماد در پاورقی */
+.site-footer .trust-band { display: block; margin-top: 28px; padding-top: 22px; border-top: 1px solid rgba(243,234,216,.18); }
+.trust-band h4 { font-size: 1.2rem; margin-bottom: 12px; }
+.trust-items { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.site-footer a.lic-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border: 1px solid rgba(243,234,216,.28); border-radius: 14px; background: rgba(0,0,0,.14); max-width: 460px; }
+.site-footer a.lic-card:hover { border-color: var(--cream); }
+.lic-card .ic { width: 30px; height: 30px; flex: none; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lic-card b { display: block; color: var(--cream); font-size: 1rem; }
+.lic-card small { display: block; color: #d9c3b8; font-size: .82rem; line-height: 1.8; }
+.site-footer a.enamad { padding: 0; }
+.site-footer a.enamad img { background: #fff; border-radius: 10px; padding: 4px; display: block; }

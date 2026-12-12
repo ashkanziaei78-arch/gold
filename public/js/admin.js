@@ -194,6 +194,7 @@
     const c = data.settings.content || {}; const f = $('#content-form');
     for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle']) f[k].value = c[k] || (k === 'hours' ? 'پشتیبانی ۹ تا ۲۱' : '');
     f.aparat.value = c.aparat ? 'https://www.aparat.com/v/' + c.aparat : '';
+    f.licenses.value = c.licenses || data.defaultLicenses || '';
     f.terms.value = c.terms || (data.defaultTerms || []).join('\n');
     f.testimonials.value = (c.testimonials || []).map((t) => [t.name, t.city, t.text].join(' | ')).join('\n');
     renderMedia(c);
@@ -203,6 +204,9 @@
     const sel = $('#content-form').managerPhoto; const cur = sel.value || c.managerPhoto || '';
     sel.innerHTML = '<option value="">بدون عکس</option>' + media.map((m) => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
     sel.value = media.some((m) => m.id === cur) ? cur : '';
+    const lsel = $('#content-form').licenseImage; const lcur = lsel.value || c.licenseImage || '';
+    lsel.innerHTML = '<option value="">بدون تصویر</option>' + media.map((m) => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
+    lsel.value = media.some((m) => m.id === lcur) ? lcur : '';
     $('#media-grid').innerHTML = media.map((m) => `<figure class="media-item">
         <img src="${esc(m.url)}" alt="${esc(m.name || '')}" loading="lazy" width="160" height="120">
         <figcaption>
@@ -230,7 +234,7 @@
   $('#content-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target; const body = {};
-    for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'aparat', 'testimonials', 'terms']) body[k] = f[k].value;
+    for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'licenseImage', 'aparat', 'testimonials', 'terms']) body[k] = f[k].value;
     body.phone = toEn(body.phone); body.enamadId = toEn(body.enamadId);
     body.gallery = [...document.querySelectorAll('[data-gal]:checked')].map((x) => ({ id: x.dataset.gal, caption: $(`[data-cap="${x.dataset.gal}"]`).value }));
     try { await api('/admin/settings', { body: { content: body } }); msg('content-msg', 'محتوا ذخیره شد.', 'ok'); data = await api('/admin/overview'); }

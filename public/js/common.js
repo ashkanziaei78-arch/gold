@@ -86,12 +86,24 @@ const MSC = (() => {
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
         <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/blog">وبلاگ</a><a href="/about">درباره ما</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a><a href="/terms">قوانین و مقررات</a></div>
-        ${s.enamad ? `<div class="trust"><h4>نماد اعتماد</h4><a href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="125" height="136" referrerpolicy="origin" loading="lazy"></a></div>` : ''}
-      </div><div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
+      </div>${trustBand(s)}<div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
     }
     mobileBar(s);
     cart.paint();
     return s;
+  }
+
+  // نوار مجوزها و نماد اعتماد در پایین پاورقی
+  function trustBand(s) {
+    const lic = s.licenses || [];
+    if (!lic.length && !s.enamad) return '';
+    const seal = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>';
+    const card = (l) => {
+      const inner = `${seal}<span><b>${esc(l.title)}</b>${l.issuer ? `<small>${esc(l.issuer)}</small>` : ''}${l.number || l.validUntil ? `<small>${l.number ? `شماره صنفی <span class="num">${esc(l.number)}</span>` : ''}${l.number && l.validUntil ? ' · ' : ''}${l.validUntil ? `معتبر تا <span class="num">${esc(l.validUntil)}</span>` : ''}</small>` : ''}</span>`;
+      return s.licenseImage ? `<a class="lic-card" href="${esc(s.licenseImage)}" target="_blank" rel="noopener" title="مشاهده تصویر پروانه">${inner}</a>` : `<a class="lic-card" href="/about#licenses">${inner}</a>`;
+    };
+    const en = s.enamad ? `<a class="enamad" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="96" height="104" referrerpolicy="origin" loading="lazy"></a>` : '';
+    return `<section class="trust-band wrap" aria-label="مجوزها و نماد اعتماد"><h4>مجوزها و نماد اعتماد</h4><div class="trust-items">${lic.map(card).join('')}${en}</div></section>`;
   }
 
   // نوار ثابت پایین در موبایل: تماس، سبد خرید، ثبت سفارش

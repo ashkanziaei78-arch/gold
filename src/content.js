@@ -12,7 +12,8 @@ const DEFAULT_CONTENT = {
   enamadCode: '',
   aboutIntro: '',
   aboutHistory: '',
-  licenses: '',       // هر خط یک مجوز
+  licenses: '',       // هر خط یک مجوز: عنوان | صادرکننده | شماره | اعتبار تا
+  licenseImage: '',   // شناسه رسانه: تصویر پروانه (بدون اطلاعات شخصی)
   managerName: '',
   managerTitle: '',
   managerPhoto: '',   // شناسه رسانه
@@ -56,8 +57,20 @@ function termsList(c) {
   return lines.length ? lines : DEFAULT_TERMS;
 }
 
+// پروانه کسب مجموعه (از روی تصویر پروانه؛ از پنل ادمین قابل ویرایش است)
+const DEFAULT_LICENSES = 'پروانه کسب | اتحادیه صنف سازندگان و فروشندگان طلا و جواهر شهرستان یزد | ۱۴۰۳۱۷۷۷۰ | ۱۴۰۸/۱۲/۱۲';
+
+/** هر خط: عنوان | صادرکننده | شماره | اعتبار تا — فقط عنوان الزامی است */
+function licenseList(c) {
+  return String(c.licenses || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [title, issuer = '', number = '', validUntil = ''] = l.split('|').map((x) => x.trim());
+    return { title, issuer, number, validUntil };
+  }).filter((x) => x.title);
+}
+
 function siteContent(settings) {
   const c = { ...DEFAULT_CONTENT, ...(settings.content || {}) };
+  c.licenses = c.licenses || DEFAULT_LICENSES;
   c.phone = c.phone || config.contactPhone;
   c.address = c.address || config.contactAddress;
   return c;
@@ -260,4 +273,4 @@ async function listPosts(st, { all = false } = {}) {
   return list.filter((p) => all || p.published !== false);
 }
 
-module.exports = { listPosts, DEFAULT_CONTENT, DEFAULT_TERMS, termsList, siteContent, slugify, cleanSlug, uniqueSlug, SLUG_RE, aparatId, renderBody, plain, esc, SEED_POSTS, cleanText };
+module.exports = { listPosts, licenseList, DEFAULT_LICENSES, DEFAULT_CONTENT, DEFAULT_TERMS, termsList, siteContent, slugify, cleanSlug, uniqueSlug, SLUG_RE, aparatId, renderBody, plain, esc, SEED_POSTS, cleanText };
