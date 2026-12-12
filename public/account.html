@@ -14,16 +14,35 @@
   <main class="page">
     <div class="wrap narrow">
 
+      <!-- انتخاب نوع مشتری (قبل از ورود) -->
+      <section class="panel pick" id="pick" hidden>
+        <h2 class="kufi">نوع حساب خود را انتخاب کنید</h2>
+        <p class="muted">قیمت و شرایط معامله برای هر گروه جداست؛ بعداً هم می‌توانید آن را تغییر دهید.</p>
+        <div class="pick-grid">
+          <a class="pick-card" href="?type=retail" data-type="retail">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+            <b>مشتریان بدون مجوز</b>
+            <span>خرید شخصی سکه، شمش و طلا با نرخ مصرف‌کننده؛ فعال‌سازی فوری.</span>
+          </a>
+          <a class="pick-card licensed" href="?type=licensed" data-type="licensed">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            <b>همکاران دارای پروانه</b>
+            <span>طلافروشان و واحدهای صنفی؛ نرخ همکاری پس از تأیید پروانه کسب.</span>
+          </a>
+        </div>
+      </section>
+
       <!-- ورود -->
       <section class="panel" id="login" hidden>
         <h2>ورود یا ثبت‌نام</h2>
         <p class="muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
+        <p class="picked" id="picked" hidden></p>
         <form id="otp-form" novalidate>
           <div class="field"><label for="mobile">شماره موبایل</label><input id="mobile" class="ltr num" inputmode="numeric" autocomplete="tel" placeholder="09121234567" required></div>
           <button class="btn btn-primary" type="submit">ارسال کد تأیید</button>
         </form>
         <form id="code-form" hidden novalidate>
-          <div class="field"><label for="otp">کد ۵ رقمی پیامک‌شده</label><input id="otp" class="ltr num" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required></div>
+          <div class="field"><label for="otp">کد تأیید پیامک‌شده</label><input id="otp" class="ltr num" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required></div>
           <button class="btn btn-primary" type="submit">ورود</button>
           <button class="btn btn-ghost" type="button" id="change-mobile">تغییر شماره</button>
         </form>

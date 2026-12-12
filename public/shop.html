@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>فروشگاه شمش و هدیه طلا | ملک ثابت کوین</title>
+  <meta name="description" content="خرید آنلاین شمش طلای ۱۰۰ سوتی، ۲۰۰ سوتی، نیم گرمی و یک گرمی با قیمت روز. تحویل در یزد و ارسال به سراسر ایران.">
+  <meta name="theme-color" content="#0c231c">
+  <link rel="preload" href="/fonts/dana-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c9a45c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+  <div class="notice" id="notice" hidden><div class="wrap"></div></div>
+  <main class="shop-page">
+    <section class="shop-hero">
+      <div class="wrap">
+        <p class="eyebrow">فروشگاه ملک ثابت کوین</p>
+        <h1 class="kufi">شمش و هدیه طلا</h1>
+        <p class="lead">شمش‌های کوچک طلا، جدا از سکه، با قیمت روز. تحویل حضوری در یزد یا ارسال به سراسر ایران.</p>
+      </div>
+    </section>
+
+    <div class="wrap shop-layout">
+      <section aria-labelledby="list-title">
+        <div class="shop-bar">
+          <h2 class="sr" id="list-title">محصولات</h2>
+          <div class="chips" id="cats" role="group" aria-label="دسته‌بندی"></div>
+          <span class="muted" id="shop-meta" aria-live="polite"></span>
+        </div>
+        <div class="pgrid" id="products"><p class="muted">در حال بارگذاری محصولات…</p></div>
+      </section>
+
+      <aside class="cart" id="cart" aria-labelledby="cart-title" tabindex="-1">
+        <h2 class="kufi" id="cart-title">سبد خرید</h2>
+        <div id="cart-lines"></div>
+        <form id="checkout" hidden novalidate>
+          <dl class="cart-sum"><dt>جمع کل</dt><dd><b class="num" id="cart-total">—</b> تومان</dd></dl>
+          <fieldset class="choice bare">
+            <legend>نحوه تحویل</legend>
+            <label><input type="radio" name="delivery" value="pickup" checked> <b>تحویل حضوری در یزد</b><small>پس از تأیید کارشناس</small></label>
+            <label><input type="radio" name="delivery" value="post"> <b>ارسال به سراسر ایران</b><small>هزینه ارسال را کارشناس اعلام می‌کند</small></label>
+          </fieldset>
+          <div class="field" id="addr-field" hidden><label for="address">نشانی کامل و کد پستی</label><textarea id="address" name="address" rows="3" autocomplete="street-address"></textarea></div>
+          <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
+          <button class="btn btn-crimson btn-block" type="submit" id="checkout-btn">ثبت سفارش</button>
+          <p class="calc-note">قیمت‌ها هنگام ثبت سفارش دوباره با نرخ لحظه‌ای محاسبه می‌شوند و کارشناس برای تأیید تماس می‌گیرد.</p>
+        </form>
+        <div id="cart-msg" aria-live="polite"></div>
+      </aside>
+    </div>
+  </main>
+  <footer id="site-footer" class="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/shop.js"></script>
+</body>
+</html>

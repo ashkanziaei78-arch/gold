@@ -331,6 +331,23 @@
     } else load();
   })();
 
+  // ---------- فروشگاه (ردیف محصولات صفحه اول) ----------
+  (() => {
+    const row = $('#home-products');
+    if (!row) return;
+    MSC.api('/products').then((r) => {
+      const list = r.products.slice(0, 12);
+      if (!list.length) { $('#shop').hidden = true; return; }
+      row.innerHTML = list.map(MSC.productCard).join('');
+    }).catch(() => { row.innerHTML = '<p class="muted">محصولات در دسترس نیست.</p>'; });
+    document.querySelectorAll('[data-prow]').forEach((b) => b.addEventListener('click', () => {
+      const card = row.querySelector('.pcard');
+      const step = card ? card.getBoundingClientRect().width + 18 : 280;
+      // RTL: «بعدی» به سمت چپ می‌رود (scrollLeft منفی)
+      row.scrollBy({ left: -Number(b.dataset.prow) * step, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }));
+  })();
+
   loadPrices();
   setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
 })();

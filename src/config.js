@@ -42,6 +42,9 @@ module.exports = {
 
   // بدون سرویس پیامک، نمایش کد ورود روی صفحه (فقط برای نسخه نمایشی)
   otpDemo: env('OTP_DEMO', '') === '1',
+  // پنل مجموعه (لینک منوی بالا) و کانال تلگرام پیش‌فرض (در پنل مدیریت هم قابل تنظیم است)
+  panelUrl: env('PANEL_URL', 'https://pnl.maleksabettala.com/#auth/login'),
+  telegramChannel: env('TELEGRAM_CHANNEL', ''),
   contactPhone: env('CONTACT_PHONE', '035-00000000'),
   contactAddress: env('CONTACT_ADDRESS', 'یزد'),
 };

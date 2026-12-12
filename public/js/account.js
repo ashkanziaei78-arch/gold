@@ -8,7 +8,15 @@
 
   const show = (id, on = true) => { $('#' + id).hidden = !on; };
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
+  const TYPE_TITLE = { retail: 'مشتری بدون مجوز', licensed: 'همکار دارای پروانه' };
+  // بازگشت به صفحه قبلی (مثلاً سبد خرید) پس از تکمیل حساب؛ فقط مسیرهای همین سایت
+  const nextUrl = (() => { const n = qs.get('next') || ''; return /^\/(?!\/)[\w\-/#?=&.%]*$/.test(n) ? n : ''; })();
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'تأیید شده', done: 'انجام شده', cancelled: 'لغو شده', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص' };
+
+  // ---------- انتخاب نوع مشتری ----------
+  document.querySelectorAll('.pick-card').forEach((a) => {
+    const p = new URLSearchParams(qs); p.set('type', a.dataset.type); a.href = '?' + p;
+  });
 
   // ---------- ورود ----------
   $('#otp-form').addEventListener('submit', async (e) => {
@@ -19,7 +27,7 @@
       const r = await api('/auth/otp', { body: { mobile } });
       show('otp-form', false); show('code-form');
       $('#otp').focus();
-      msg('login-msg', r.dev ? `کد تأیید ارسال شد (حالت آزمایشی: ${r.dev})` : 'کد تأیید ارسال شد؛ تا ۲ دقیقه معتبر است.', 'ok');
+      msg('login-msg', r.dev ? `حالت آزمایشی: کد تأیید ${r.dev} است.` : 'کد تأیید ارسال شد؛ تا ۲ دقیقه معتبر است.', 'ok');
     } catch (err) { msg('login-msg', err.message); }
   });
   $('#code-form').addEventListener('submit', async (e) => {
@@ -57,6 +65,7 @@
     try {
       const r = await api('/me/profile', { body });
       user = r.user;
+      if (nextUrl) { location.href = nextUrl; return; }
       msg('profile-msg', 'مشخصات ذخیره شد.', 'ok');
       fillProfile();
       await loadPrices();
@@ -118,7 +127,13 @@
   (async () => {
     const s = await renderChrome();
     user = s.user;
-    if (!user) { show('login'); $('#mobile').focus(); return; }
+    if (!user) {
+      const t = qs.get('type');
+      if (t !== 'retail' && t !== 'licensed') { show('pick'); return; }
+      $('#picked').innerHTML = `نوع حساب: <b>${TYPE_TITLE[t]}</b> · <a href="?${new URLSearchParams([...qs].filter(([k]) => k !== 'type'))}">تغییر</a>`;
+      show('picked'); show('login'); $('#mobile').focus(); return;
+    }
+    if (nextUrl && user.type && user.nationalCode) { location.replace(nextUrl); return; }
     show('profile'); fillProfile();
     if (user.type) {
       show('order'); show('my-orders');

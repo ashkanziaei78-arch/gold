@@ -3,7 +3,7 @@
   const { api, site, fmt, esc, $, time, toEn } = MSC;
   const STATUS = { pending: 'در انتظار', confirmed: 'تأیید شده', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', settings: 'قیمت و تنظیمات' };
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', settings: 'قیمت و تنظیمات' };
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
   const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
@@ -63,10 +63,69 @@
     $('#orders-body').innerHTML = rows.map((o) => `<tr>
       <td class="nowrap">${time(o.createdAt)}</td>
       <td><b>${esc(o.fullName)}</b><span class="sub num">${esc(o.mobile)}</span> <span class="tier ${esc(o.tier)}">${o.tier === 'licensed' ? 'همکار' : 'مشتری'}</span></td>
-      <td>${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span></td>
+      <td>${o.kind === 'shop' ? orderShopCell(o) : `${o.side === 'buy' ? 'فروش به مشتری' : 'خرید از مشتری'}: ${esc(o.itemTitle)} × <span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}<span class="sub">نرخ واحد <span class="num">${fmt(o.unitPrice)}</span>${o.note ? ' · ' + esc(o.note) : ''}</span>`}</td>
       <td class="num strong">${fmt(o.total)}</td>
       <td>${select(['pending', 'confirmed', 'done', 'cancelled'], o.status, `data-order="${esc(o.id)}"`, 'وضعیت سفارش')}</td></tr>`).join('')
       || empty(5, data.orders.length ? 'سفارشی با این فیلتر نیست.' : 'هنوز سفارشی ثبت نشده است.');
+  }
+
+  function orderShopCell(o) {
+    const lines = (o.lines || []).map((l) => `${esc(l.title)} × <span class="num">${fmt(l.qty)}</span>`).join('، ');
+    const how = o.delivery === 'post' ? `ارسال پستی: ${esc(o.address)}` : 'تحویل حضوری در یزد';
+    return `<span class="tier licensed">فروشگاه</span> ${lines}<span class="sub">${how}${o.note ? ' · ' + esc(o.note) : ''}</span>`;
+  }
+
+  // ---------- فروشگاه ----------
+  let products = { products: [], categories: {} };
+  async function loadProducts() {
+    products = await api('/admin/products');
+    renderProducts();
+  }
+  function renderProducts() {
+    const f = $('#product-form');
+    if (!f.category.options.length) f.category.innerHTML = Object.entries(products.categories).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+    $('#products-body').innerHTML = products.products.map((p) => `<tr>
+      <td><div class="p-cell">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44">` : '<span class="p-noimg" aria-hidden="true"></span>'}<div><b>${esc(p.title)}</b><span class="sub">${esc(p.categoryTitle)}${p.subtitle ? ' · ' + esc(p.subtitle) : ''}</span></div></div></td>
+      <td class="num">${p.weight ? fmt3(p.weight) + ' گرم' : '—'}</td>
+      <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
+      <td>${p.active ? (p.inStock ? '<span class="badge approved">در سایت</span>' : '<span class="badge pending">ناموجود</span>') : '<span class="badge rejected">پنهان</span>'}</td>
+      <td><div class="acts"><button class="btn btn-ink-outline btn-xs" data-p-edit="${esc(p.id)}">ویرایش</button><button class="btn btn-ink-outline btn-xs" data-p-del="${esc(p.id)}">حذف</button></div></td></tr>`).join('')
+      || empty(5, 'هنوز محصولی ثبت نشده است. از «افزودن محصول» شروع کنید.');
+  }
+  const fmt3 = (n) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 }).format(n);
+
+  let pImage; // undefined: بدون تغییر · '': حذف · data URL: تصویر جدید
+  function syncMode() {
+    const mode = $('#product-form').priceMode.value;
+    document.querySelectorAll('#product-form [data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
+  }
+  function resetProductForm() {
+    const f = $('#product-form'); f.reset(); f.pid.value = ''; pImage = undefined;
+    $('#p-preview').hidden = true; $('#p-submit').textContent = 'افزودن محصول'; $('#product-form-title').textContent = 'افزودن محصول'; $('#p-cancel').hidden = true;
+    syncMode();
+  }
+  function editProduct(id) {
+    const p = products.products.find((x) => x.id === id); if (!p) return;
+    const f = $('#product-form');
+    f.pid.value = p.id; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.category.value = p.category;
+    f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
+    f.sort.value = p.sort || 0; f.inStock.checked = p.inStock; f.active.checked = p.active; f.image.value = ''; pImage = undefined;
+    $('#p-preview').hidden = !p.image; if (p.image) $('#p-preview-img').src = p.image;
+    $('#p-submit').textContent = 'ذخیره تغییرات'; $('#product-form-title').textContent = 'ویرایش: ' + p.title; $('#p-cancel').hidden = false;
+    syncMode(); $('#product-card').open = true; $('#product-card').scrollIntoView({ block: 'start' });
+  }
+  // کوچک کردن تصویر در مرورگر تا حجم کم بماند
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file);
+    for (const [max, q] of [[900, 0.85], [720, 0.78], [560, 0.7]]) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      let url = c.toDataURL('image/webp', q);
+      if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', q);
+      if (url.length < 420_000) return url;
+    }
+    throw new Error('تصویر خیلی بزرگ است؛ تصویر کوچک‌تری انتخاب کنید.');
   }
 
   // ---------- کاربران ----------
@@ -111,6 +170,7 @@
     f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
     f.notice.value = s.notice || '';
+    f.telegram.value = s.telegram ? '@' + s.telegram : '';
     f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
     f.useManualOnly.checked = s.useManualOnly;
@@ -125,6 +185,7 @@
   async function load({ keepSettings } = {}) {
     data = await api('/admin/overview');
     renderDashboard(); renderOrders(); renderUsers(); renderCoins();
+    loadProducts().catch((err) => msg('product-msg', err.message));
     if (!keepSettings) renderSettings();
   }
 
@@ -181,6 +242,41 @@
     } catch (err) { msg('user-msg', err.message); }
   });
 
+  // ---------- رویدادهای فروشگاه ----------
+  $('#product-form').addEventListener('change', async (e) => {
+    if (e.target.name === 'priceMode') syncMode();
+    if (e.target.name === 'image' && e.target.files[0]) {
+      try { pImage = await shrink(e.target.files[0]); $('#p-preview-img').src = pImage; $('#p-preview').hidden = false; msg('product-msg', ''); }
+      catch (err) { e.target.value = ''; msg('product-msg', err.message); }
+    }
+  });
+  $('#p-img-clear').addEventListener('click', () => { pImage = ''; $('#product-form').image.value = ''; $('#p-preview').hidden = true; });
+  $('#p-cancel').addEventListener('click', () => { resetProductForm(); msg('product-msg', ''); });
+  $('#products-body').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-p-edit]'); const del = e.target.closest('[data-p-del]');
+    if (ed) editProduct(ed.dataset.pEdit);
+    if (del) {
+      const p = products.products.find((x) => x.id === del.dataset.pDel);
+      if (!confirm(`«${p ? p.title : ''}» برای همیشه حذف شود؟ (برای پنهان کردن موقت، تیک «نمایش در سایت» را بردارید.)`)) return;
+      try { await api(`/admin/products/${del.dataset.pDel}/delete`, { body: {} }); loadProducts(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#product-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = {
+      id: f.pid.value || undefined, title: f.ptitle.value, subtitle: f.subtitle.value, category: f.category.value,
+      weight: toEn(f.weight.value), priceMode: f.priceMode.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
+      sort: toEn(f.sort.value || '0'), inStock: f.inStock.checked, active: f.active.checked,
+    };
+    if (pImage !== undefined) body.image = pImage;
+    try {
+      await api('/admin/products', { body });
+      msg('product-msg', `«${body.title}» ذخیره شد.`, 'ok');
+      resetProductForm(); loadProducts();
+    } catch (err) { msg('product-msg', err.message); }
+  });
+
   $('#coins-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -199,7 +295,7 @@
     try {
       await api('/admin/settings', { body: {
         margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
-        retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value,
+        retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');

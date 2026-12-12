@@ -42,9 +42,11 @@ function setCookie(res, name, value, maxAge = MAX_AGE) {
 }
 
 // ---------- OTP ----------
+const DEMO_CODE = '0000';
 // کد در پایگاه داده ذخیره می‌شود (فقط هش آن) تا بین نمونه‌های serverless مشترک باشد
 async function createOtp(mobile) {
-  const code = String(crypto.randomInt(10000, 100000));
+  // نسخه آزمایشی بدون سرویس پیامک (OTP_DEMO=1): کد ثابت ۰۰۰۰
+  const code = config.otpDemo && !config.kavenegarApiKey ? DEMO_CODE : String(crypto.randomInt(10000, 100000));
   await store.get().put('otp', mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0 });
   return code;
 }

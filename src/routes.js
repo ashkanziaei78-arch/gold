@@ -6,6 +6,7 @@ const auth = require('./auth');
 const sms = require('./sms');
 const prices = require('./prices');
 const market = require('./market');
+const shop = require('./shop');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -38,6 +39,8 @@ router.get('/site', a(async (req, res) => {
     brandFa: config.brandFa, brandEn: config.brandEn, contactPhone: config.contactPhone,
     contactAddress: config.contactAddress, notice: s.notice, tradingOpen: s.tradingOpen,
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
+    telegram: s.telegram || config.telegramChannel || '', panelUrl: config.panelUrl,
+    otpDemo: config.otpDemo && !config.kavenegarApiKey,
     branches: s.branches && s.branches.length ? s.branches : [{ city: 'یزد', address: config.contactAddress, phone: config.contactPhone }],
   });
 }));
@@ -224,6 +227,56 @@ router.get('/orders', auth.requireUser, a(async (req, res) => {
   res.json({ orders: await st().findBy('order', 'userId', req.user.id, { limit: 50 }) });
 }));
 
+
+// ---------------- فروشگاه ----------------
+router.get('/products', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ products: await shop.pricedProducts(st()), categories: shop.CATEGORIES });
+}));
+
+const IMG_RE = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/;
+router.get('/products/:id/image', a(async (req, res) => {
+  const img = await st().get('pimg', String(req.params.id));
+  const m = img && IMG_RE.exec(img.data);
+  if (!m) return res.status(404).json({ error: 'تصویر پیدا نشد.' });
+  res.set({ 'Content-Type': 'image/' + m[1], 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(m[2], 'base64'));
+}));
+
+// ثبت سفارش سبد خرید (فقط خرید؛ قیمت‌ها در سرور دوباره محاسبه می‌شوند)
+router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+  const u = req.user;
+  const settings = await st().settings();
+  if (!settings.tradingOpen) return res.status(423).json({ error: 'فروشگاه در حال حاضر بسته است.' });
+  if (!u.type || !u.nationalCode) return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
+  const want = Array.isArray(req.body.items) ? req.body.items.slice(0, 30) : [];
+  if (!want.length) return res.status(400).json({ error: 'سبد خرید خالی است.' });
+  const products = await shop.pricedProducts(st());
+  const lines = [];
+  for (const w of want) {
+    const p = products.find((x) => x.id === w.id);
+    const qty = parseNumber(w.qty);
+    if (!p) return res.status(400).json({ error: 'یکی از محصولات سبد دیگر موجود نیست؛ سبد را بررسی کنید.' });
+    if (!p.inStock) return res.status(400).json({ error: `«${p.title}» ناموجود است.` });
+    if (!p.price) return res.status(503).json({ error: `قیمت «${p.title}» در دسترس نیست؛ کمی بعد دوباره تلاش کنید.` });
+    if (!Number.isInteger(qty) || qty < 1 || qty > 100) return res.status(400).json({ error: 'تعداد هر محصول باید بین ۱ تا ۱۰۰ باشد.' });
+    lines.push({ productId: p.id, title: p.title, weight: p.weight, qty, unitPrice: p.price, total: p.price * qty });
+  }
+  const total = lines.reduce((t, l) => t + l.total, 0);
+  const retailCap = settings.retailOrderCap || 1_000_000_000;
+  if (auth.tierOf(u) === 'retail' && total > retailCap) return res.status(400).json({ error: `سقف هر سفارش آنلاین برای مشتریان بدون مجوز ${retailCap.toLocaleString('fa-IR')} تومان است. برای مبالغ بیشتر تماس بگیرید.` });
+  const delivery = req.body.delivery === 'post' ? 'post' : 'pickup';
+  const address = cleanText(req.body.address, 300);
+  if (delivery === 'post' && address.length < 10) return res.status(400).json({ error: 'برای ارسال پستی، نشانی کامل و کد پستی را وارد کنید.' });
+  const order = {
+    id: st().id('o'), kind: 'shop', userId: u.id, mobile: u.mobile, fullName: u.fullName, customerType: u.type, tier: auth.tierOf(u),
+    side: 'buy', item: 'shop', itemTitle: lines.map((l) => `${l.title}${l.qty > 1 ? ' ×' + l.qty : ''}`).join('، ').slice(0, 200),
+    qty: lines.reduce((t, l) => t + l.qty, 0), unit: 'عدد', unitPrice: null, total, lines,
+    delivery, address: delivery === 'post' ? address : '', note: cleanText(req.body.note, 300),
+    status: 'pending', createdAt: new Date().toISOString(), priceValidUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
+  };
+  await st().put('order', order.id, order);
+  res.json({ order });
+}));
+
 // ---------------- مدیریت ----------------
 router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), (req, res) => {
   if (!auth.checkAdminPassword(req.body.password)) return res.status(401).json({ error: 'رمز عبور اشتباه است.' });
@@ -333,6 +386,47 @@ router.post('/admin/coins/:code/status', a(async (req, res) => {
   res.json({ coin: c });
 }));
 
+// ---------------- مدیریت فروشگاه ----------------
+router.get('/admin/products', a(async (req, res) => {
+  res.json({ products: await shop.pricedProducts(st(), { all: true }), categories: shop.CATEGORIES });
+}));
+
+router.post('/admin/products', a(async (req, res) => {
+  const b = req.body || {};
+  const now = new Date().toISOString();
+  const p = (b.id && (await st().get('product', String(b.id)))) || { id: st().id('p'), createdAt: now };
+  const title = cleanText(b.title, 80);
+  if (title.length < 3) return res.status(400).json({ error: 'نام محصول را وارد کنید.' });
+  const weight = parseNumber(b.weight);
+  const priceMode = b.priceMode === 'fixed' ? 'fixed' : 'gold';
+  const price = parseNumber(b.price) || 0;
+  const premium = Number(toEnDigits(b.premium ?? 0));
+  if (priceMode === 'gold' && !(weight > 0 && weight <= 1000)) return res.status(400).json({ error: 'برای قیمت‌گذاری با نرخ طلا، وزن (گرم) را وارد کنید.' });
+  if (priceMode === 'fixed' && !(price > 0)) return res.status(400).json({ error: 'قیمت ثابت را به تومان وارد کنید.' });
+  if (!Number.isFinite(premium) || premium < 0 || premium > 200) return res.status(400).json({ error: 'اجرت باید بین ۰ تا ۲۰۰ درصد باشد.' });
+  Object.assign(p, {
+    title, subtitle: cleanText(b.subtitle, 80), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
+    weight: weight || null, priceMode, price, premium, inStock: b.inStock !== false, active: b.active !== false,
+    sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
+  });
+  if (typeof b.image === 'string') {
+    if (b.image === '') { await st().del('pimg', p.id); p.image = false; }
+    else {
+      if (!IMG_RE.test(b.image) || b.image.length > 450_000) return res.status(400).json({ error: 'تصویر باید JPG، PNG یا WebP و کمتر از ۳۰۰ کیلوبایت باشد.' });
+      await st().put('pimg', p.id, { data: b.image });
+      p.image = true;
+    }
+  }
+  await st().put('product', p.id, p);
+  res.json({ ok: true, id: p.id });
+}));
+
+router.post('/admin/products/:id/delete', a(async (req, res) => {
+  await st().del('product', req.params.id);
+  await st().del('pimg', req.params.id);
+  res.json({ ok: true });
+}));
+
 router.post('/admin/settings', a(async (req, res) => {
   const s = await st().settings();
   const b = req.body || {};
@@ -359,6 +453,12 @@ router.post('/admin/settings', a(async (req, res) => {
   if (typeof b.branches === 'string') {
     s.branches = b.branches.split(/\r?\n/).map((l) => l.split('|').map((x) => cleanText(x, 200)))
       .filter(([city]) => city).slice(0, 20).map(([city, address = '', phone = '']) => ({ city, address, phone: toEnDigits(phone) }));
+  }
+  // کانال تلگرام: لینک t.me یا @نام
+  if (typeof b.telegram === 'string') {
+    const t = b.telegram.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?(t|telegram)\.me\//i, '').replace(/[/?#].*$/, '');
+    if (t && !/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(t)) return res.status(400).json({ error: 'نام کانال تلگرام معتبر نیست (مثال: @maleksabet یا https://t.me/maleksabet).' });
+    s.telegram = t;
   }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);

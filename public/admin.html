@@ -17,6 +17,7 @@
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
@@ -50,6 +51,7 @@
         <a href="#dashboard" data-tab="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>داشبورد</span></a>
         <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders" hidden></b></a>
         <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان و همکاران</span><b class="count num" id="n-users" hidden></b></a>
+        <a href="#products" data-tab="products"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>فروشگاه</span></a>
         <a href="#coins" data-tab="coins"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><span>بارکد و کد سکه‌ها</span></a>
         <p class="side-label">تنظیمات</p>
         <a href="#settings" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>قیمت و تنظیمات</span></a>
@@ -133,6 +135,36 @@
           </div>
         </section>
 
+        <!-- فروشگاه -->
+        <section data-pane="products" hidden>
+          <details class="card add-card" id="product-card">
+            <summary><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span id="product-form-title">افزودن محصول</span></summary>
+            <form id="product-form" novalidate>
+              <input type="hidden" name="pid">
+              <div class="grid3">
+                <div class="field"><label for="p-title">نام محصول</label><input id="p-title" name="ptitle" placeholder="شمش طلا ۱۰۰ سوتی" required></div>
+                <div class="field"><label for="p-sub">توضیح کوتاه (اختیاری)</label><input id="p-sub" name="subtitle" placeholder="بسته‌بندی پلمب"></div>
+                <div class="field"><label for="p-cat">دسته</label><select id="p-cat" name="category"></select></div>
+                <div class="field"><label for="p-w">وزن (گرم)</label><input id="p-w" name="weight" class="ltr num" inputmode="decimal" placeholder="0.1"></div>
+                <div class="field"><label for="p-mode">روش قیمت</label><select id="p-mode" name="priceMode"><option value="gold">نرخ روز طلای ۲۴ عیار × وزن + اجرت</option><option value="fixed">قیمت ثابت</option></select></div>
+                <div class="field" data-mode="gold"><label for="p-prem">اجرت و سود (٪)</label><input id="p-prem" name="premium" class="ltr num" inputmode="decimal" value="0"></div>
+                <div class="field" data-mode="fixed" hidden><label for="p-price">قیمت ثابت (تومان)</label><input id="p-price" name="price" class="ltr num" inputmode="numeric"></div>
+                <div class="field"><label for="p-sort">ترتیب نمایش</label><input id="p-sort" name="sort" class="ltr num" inputmode="numeric" value="0"></div>
+                <div class="field"><label for="p-img">تصویر (JPG/PNG/WebP)</label><input id="p-img" name="image" type="file" accept="image/jpeg,image/png,image/webp"></div>
+              </div>
+              <div class="p-preview" id="p-preview" hidden><img id="p-preview-img" alt="پیش‌نمایش تصویر محصول"><button type="button" class="btn btn-ink-outline btn-xs" id="p-img-clear">حذف تصویر</button></div>
+              <label class="check"><input type="checkbox" name="inStock" checked> موجود است</label>
+              <label class="check"><input type="checkbox" name="active" checked> در سایت نمایش داده شود</label>
+              <div class="acts"><button class="btn btn-crimson" id="p-submit">افزودن محصول</button><button type="button" class="btn btn-ink-outline" id="p-cancel" hidden>انصراف</button></div>
+            </form>
+            <div id="product-msg"></div>
+          </details>
+          <div class="card">
+            <div class="toolbar"><h2 class="toolbar-title">محصولات فروشگاه</h2><span class="help" id="p-rate"></span></div>
+            <div class="table-wrap"><table class="dtable stack s-products"><thead><tr><th>محصول</th><th>وزن</th><th>قیمت فعلی (تومان)</th><th>وضعیت</th><th><span class="sr">اقدام</span></th></tr></thead><tbody id="products-body"></tbody></table></div>
+          </div>
+        </section>
+
         <!-- سکه‌ها -->
         <section data-pane="coins" hidden>
           <div class="coins-grid">
@@ -177,10 +209,11 @@
               <div class="field"><label for="cap">سقف هر سفارش آنلاین مشتریان (تومان)</label><input id="cap" name="retailOrderCap" class="ltr num"></div>
             </article>
             <article class="card span-2">
-              <div class="card-head"><h2>شعب و پیام سایت</h2></div>
+              <div class="card-head"><h2>شعب، پیام سایت و تلگرام</h2></div>
               <div class="grid2">
                 <div class="field"><label for="branches-in">شعب — هر خط: شهر | نشانی | تلفن</label><textarea id="branches-in" name="branches" rows="3" placeholder="یزد | میدان امیرچخماق | 035-36200000"></textarea></div>
-                <div class="field"><label for="notice-in">پیام بالای سایت (خالی یعنی بدون پیام)</label><input id="notice-in" name="notice"></div>
+                <div class="field"><label for="notice-in">پیام بالای سایت (خالی یعنی بدون پیام)</label><input id="notice-in" name="notice">
+                  <label for="tg-in" class="mt">کانال تلگرام (در پاورقی سایت)</label><input id="tg-in" name="telegram" class="ltr" placeholder="@maleksabet یا https://t.me/maleksabet"></div>
               </div>
             </article>
             <article class="card span-2">
