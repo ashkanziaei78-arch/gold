@@ -155,6 +155,8 @@
       const other = new URLSearchParams([...qs].filter(([k]) => k !== 'type'));
       if (nextUrl === '/checkout') other.set('type', t === 'retail' ? 'licensed' : 'retail');
       $('#picked').innerHTML = `نوع حساب: <b>${TYPE_TITLE[t]}</b> · <a href="?${other}">تغییر</a>`;
+      // قوانین و مقررات فقط برای مشتریان است، نه همکاران دارای پروانه
+      $('.terms-check').hidden = t === 'licensed';
       show('picked'); show('login'); $('#mobile').focus(); return;
     }
     if (nextUrl === '/checkout' || (nextUrl && user.type && user.nationalCode)) { location.replace(nextUrl); return; }

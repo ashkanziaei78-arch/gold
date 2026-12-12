@@ -259,4 +259,8 @@ test('terms: page, sitemap entry, and new users must accept before OTP', async (
   assert.equal(no.json.field, 'acceptTerms');
   const yes = await call('newbie', '/auth/otp', { mobile: '09127778899', nationalCode: '0012345679', acceptTerms: true });
   assert.equal(yes.status, 200);
+  // همکاران دارای پروانه مشمول قوانین مشتریان نیستند
+  const partner = await call('partner', '/auth/otp', { mobile: '09127778800', nationalCode: '0067749828', type: 'licensed' });
+  assert.equal(partner.status, 200);
+  assert.notEqual(partner.json.field, 'acceptTerms');
 });

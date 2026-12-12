@@ -242,13 +242,13 @@ router.get('/terms', a(async (req, res) => {
   const trail = [['/', 'خانه'], ['/terms', 'قوانین و مقررات']];
   page(req, res, {
     title: `قوانین و مقررات | ${config.brandFa}`,
-    desc: `قوانین و مقررات استفاده از خدمات ${config.brandFa}: ثبت‌نام و احراز هویت، امنیت حساب، معاملات، تحویل طلا و حریم شخصی.`,
+    desc: `قوانین و مقررات مشتریان ${config.brandFa}: ثبت‌نام و احراز هویت، امنیت حساب، معاملات، تحویل طلا و حریم شخصی.`,
     canonical: '/terms',
     jsonld: [breadcrumbLd(req, trail)],
     main: `<main class="page about-page terms-page"><div class="wrap">
       ${crumbs(trail)}
       <header class="blog-head"><p class="eyebrow">${esc(config.brandEn)}</p><h1 class="kufi">قوانین و مقررات</h1>
-      <p class="lead">استفاده از خدمات ${esc(config.brandFa)} به معنای پذیرش بندهای زیر است. لطفاً پیش از ثبت‌نام همه را بخوانید.</p></header>
+      <p class="lead">این قوانین برای مشتریان ${esc(config.brandFa)} است و ثبت‌نام و خرید به معنای پذیرش بندهای زیر است. لطفاً پیش از ثبت‌نام همه را بخوانید. همکاران دارای پروانه طبق قرارداد همکاری جداگانه کار می‌کنند.</p></header>
       <section class="about-block"><ol class="terms-list">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></section>
     </div></main>`,
   });

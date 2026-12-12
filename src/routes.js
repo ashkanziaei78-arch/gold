@@ -165,9 +165,9 @@ router.post('/auth/otp', otpLimiter, a(async (req, res) => {
     if (r.checked && !r.matched) return res.status(400).json({ error: 'این شماره موبایل به نام صاحب این کد ملی ثبت نشده است. شماره‌ای را وارد کنید که به نام خودتان است.' });
     identityChecked = r.checked;
   }
-  // بند ۱ قوانین: ثبت‌نام فقط پس از پذیرش قوانین و مقررات
-  if (!existing && req.body.acceptTerms !== true) return res.status(400).json({ error: 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', field: 'acceptTerms' });
   const type = ['retail', 'licensed'].includes(req.body.type) ? req.body.type : '';
+  // بند ۱ قوانین: مشتری جدید فقط پس از پذیرش قوانین و مقررات ثبت‌نام می‌کند (همکاران دارای پروانه مشمول نیستند)
+  if (!existing && type !== 'licensed' && req.body.acceptTerms !== true) return res.status(400).json({ error: 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', field: 'acceptTerms' });
   const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked, termsAcceptedAt: req.body.acceptTerms === true ? new Date().toISOString() : undefined });
   try {
     const r = await sms.sendOtp(mobile, code);
