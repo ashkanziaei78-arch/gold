@@ -311,6 +311,10 @@ details p { margin: 8px 0 0; color: var(--muted); }
 .site-footer a { color: var(--cream-2); display: block; text-decoration: none; padding: 3px 0; }
 .site-footer a:hover { color: var(--cream); }
 .copy { text-align: center; border-top: 1px solid rgba(243,234,216,.18); margin-top: 24px; padding-top: 16px; font-size: .84rem; color: #d9c3b8; }
+.site-footer .copy.wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; }
+.copy .credit a { display: inline; margin: 0; padding: 0; color: var(--cream); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(243,234,216,.4); }
+.copy .credit a:hover { border-bottom-color: var(--cream); }
+@media (max-width: 700px) { .site-footer .copy.wrap { justify-content: center; text-align: center; } }
 @media (max-width: 700px) { .site-footer .wrap { grid-template-columns: 1fr; } }
 
 /* ---------- panels (account / admin) ---------- */

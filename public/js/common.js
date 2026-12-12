@@ -64,7 +64,7 @@ const MSC = (() => {
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
         <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/account">ثبت سفارش</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a></div>
-      </div><div class="copy wrap">© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</div>`;
+      </div><div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
     }
     cart.paint();
     return s;
