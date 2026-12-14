@@ -4,15 +4,18 @@
 const prices = require('./prices');
 const content = require('./content');
 
-const CATEGORIES = { coin: 'سکه', bar: 'شمش', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
+const CATEGORIES = { coin: 'سکه', bar: 'شمش', melted: 'طلای آب‌شده', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
 
 // سکه‌هایی که قیمتشان مستقیم از نرخ لحظه‌ای همان سکه می‌آید (priceMode: 'item')
 const COIN_KEYS = { emami: 'سکه امامی', bahar: 'سکه بهار آزادی', nim: 'نیم سکه', rob: 'ربع سکه', gerami: 'سکه گرمی' };
+// همه نرخ‌هایی که یک محصول می‌تواند قیمتش را از آن بگیرد
+const ITEM_KEYS = { ...COIN_KEYS, abshodeh: 'طلای آبشده (هر مثقال)', mesghal: 'مثقال طلا', gold18: 'طلای ۱۸ عیار (هر گرم)', gold24: 'طلای ۲۴ عیار (هر گرم)' };
 const COIN_WEIGHT = { emami: 8.133, bahar: 8.133, nim: 4.066, rob: 2.033, gerami: null };
-const COIN_SEED = ['emami', 'nim', 'rob', 'gerami'].map((key, i) => ({
+const COIN_SEED = ['emami', 'bahar', 'nim', 'rob', 'gerami'].map((key, i) => ({
   title: COIN_KEYS[key], weight: COIN_WEIGHT[key], category: 'coin', priceMode: 'item', priceKey: key,
   premium: 0, price: 0, inStock: true, active: true, sort: -10 + i,
-}));
+})).concat([{ slug: 'tala-abshodeh', title: 'طلای آب‌شده (یک مثقال)', subtitle: 'هر عدد = یک مثقال', weight: null, category: 'melted', priceMode: 'item', priceKey: 'abshodeh',
+  premium: 0, price: 0, inStock: true, active: true, sort: -4 }]);
 
 // نمونه‌های اولیه (یک بار ساخته می‌شوند تا مدیر قیمت و تصویرشان را تنظیم کند)
 const SEED = [
@@ -57,14 +60,14 @@ async function pricedProducts(st, { all = false } = {}) {
     list = await st.list('product', { limit: 500 });
   }
   // سکه‌ها یک بار به فروشگاه اضافه می‌شوند (برای سایت‌هایی که قبلاً محصول داشتند هم)
-  if (!settings.coinsSeeded) {
+  if (settings.itemsSeeded !== 2) {
     const now = Date.now();
     for (const [i, p] of COIN_SEED.entries()) {
       if (list.some((x) => x.priceMode === 'item' && x.priceKey === p.priceKey)) continue;
       const rec = { id: st.id('p'), ...p, createdAt: new Date(now - i * 1000).toISOString() };
       await st.put('product', rec.id, rec);
     }
-    settings.coinsSeeded = true;
+    settings.itemsSeeded = 2;
     await st.saveSettings(settings);
     list = await st.list('product', { limit: 500 });
   }
@@ -94,4 +97,4 @@ function publicProduct(p, unitPrice, withAdmin) {
   return out;
 }
 
-module.exports = { CATEGORIES, COIN_KEYS, pricedProducts, priceOf, gold24Rate };
+module.exports = { CATEGORIES, COIN_KEYS, ITEM_KEYS, pricedProducts, priceOf, gold24Rate };

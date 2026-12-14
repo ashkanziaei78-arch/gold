@@ -60,15 +60,15 @@ router.get('/product', a(async (req, res) => {
 router.get('/product/:slug', a(async (req, res) => {
   const products = await shop.pricedProducts(st());
   const p = products.find((x) => x.slug === req.params.slug) || products.find((x) => x.id === req.params.slug);
-  if (!p) return notFound(req, res, 'محصول پیدا نشد', 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.', ['/shop', 'رفتن به فروشگاه']);
+  if (!p) return notFound(req, res, 'محصول پیدا نشد', 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.', ['/shop', 'دیدن محصولات']);
   if (p.slug !== req.params.slug) return res.redirect(301, p.url);
   const desc = `${p.title}${p.weight ? ' — ' + weightLabel(p.weight) : ''}، خرید آنلاین با قیمت روز از ${config.brandFa}. تحویل در یزد و ارسال به سراسر ایران.`;
   const descLines = (p.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const specs = [];
   if (p.weight) specs.push(['وزن', weightLabel(p.weight)]);
-  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `${p.priceKey ? `نرخ لحظه‌ای ${shop.COIN_KEYS[p.priceKey] || 'سکه'}` : 'نرخ روز طلای ۲۴ عیار'}${p.premium ? ` + ${fa(p.premium, 2)}٪ ${p.priceKey ? 'کارمزد' : 'اجرت'}` : ''}`]);
+  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `${p.priceKey ? `نرخ لحظه‌ای ${shop.ITEM_KEYS[p.priceKey] || ''}` : 'نرخ روز طلای ۲۴ عیار'}${p.premium ? ` + ${fa(p.premium, 2)}٪ ${p.priceKey ? 'کارمزد' : 'اجرت'}` : ''}`]);
   specs.push(['وضعیت', p.inStock ? 'موجود' : 'ناموجود']);
-  const trail = [['/', 'خانه'], ['/shop', 'فروشگاه'], [p.url, p.title]];
+  const trail = [['/', 'خانه'], ['/shop', 'محصولات'], [p.url, p.title]];
   const product = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.title, sku: p.id,
     description: descLines.join(' ') || desc, brand: { '@type': 'Brand', name: config.brandFa }, url: abs(req, p.url),
@@ -89,7 +89,7 @@ router.get('/product/:slug', a(async (req, res) => {
       <article class="pd" id="pd">
         <div class="pd-media" id="pd-media">${media}${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}</div>
         <div class="pd-info">
-          <p class="eyebrow" id="pd-cat">${esc(p.categoryTitle || 'فروشگاه')}</p>
+          <p class="eyebrow" id="pd-cat">${esc(p.categoryTitle || 'محصولات')}</p>
           <h1 class="kufi" id="pd-title">${esc(p.title)}</h1>
           <p class="pd-sub" id="pd-sub"${p.subtitle ? '' : ' hidden'}>${esc(p.subtitle)}</p>
           <dl class="pd-specs" id="pd-specs">${specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -122,7 +122,7 @@ router.get('/product/:slug', a(async (req, res) => {
     </div>
   </main>`;
   page(req, res, {
-    title: `${p.title} | فروشگاه ${config.brandFa}`, desc, canonical: p.url, ogType: 'product', image: p.image,
+    title: `${p.title} | ${config.brandFa}`, desc, canonical: p.url, ogType: 'product', image: p.image,
     jsonld: [product, breadcrumbLd(req, trail)], main, scripts: ['/js/product.js'],
   });
 }));

@@ -47,7 +47,7 @@
             <div class="pm-list"><div class="pm-ch-h"><span>قیمت قطعات سکه</span><small>تومان</small></div><ul></ul></div>
             <div class="pm-chart"><div class="pm-ch-h"><span>نمودار قیمت</span><b class="pm-ch-c num"></b></div><svg class="pm-spark" viewBox="0 0 200 54" preserveAspectRatio="none" aria-hidden="true"><path class="pm-area"/><path class="pm-line"/></svg></div>
           </div>
-          <nav class="pm-nav" aria-hidden="true"><span class="on">${ic('home')}خانه</span><span>${ic('chart')}قیمت‌ها</span><span>${ic('bag')}فروشگاه</span><span>${ic('list')}سفارش‌ها</span></nav>
+          <nav class="pm-nav" aria-hidden="true"><span class="on">${ic('home')}خانه</span><span>${ic('chart')}قیمت‌ها</span><span>${ic('bag')}محصولات</span><span>${ic('list')}سفارش‌ها</span></nav>
           <span class="pm-home-ind"></span>
         </div>
       </div>`;

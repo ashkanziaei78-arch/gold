@@ -55,7 +55,7 @@
         <a href="#dashboard" data-tab="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>داشبورد</span></a>
         <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders" hidden></b></a>
         <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان و همکاران</span><b class="count num" id="n-users" hidden></b></a>
-        <a href="#products" data-tab="products"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>فروشگاه</span></a>
+        <a href="#products" data-tab="products"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>محصولات</span></a>
         <a href="#banners" data-tab="banners"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>بنرها</span></a>
         <a href="#content" data-tab="content"><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg><span>محتوای سایت</span></a>
         <a href="#blog" data-tab="blog"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>وبلاگ</span></a>
@@ -166,8 +166,8 @@
                 <div class="field"><label for="p-sub">توضیح کوتاه (اختیاری)</label><input id="p-sub" name="subtitle" placeholder="بسته‌بندی پلمب"></div>
                 <div class="field"><label for="p-cat">دسته</label><select id="p-cat" name="category"></select></div>
                 <div class="field"><label for="p-w">وزن (گرم)</label><input id="p-w" name="weight" class="ltr num" inputmode="decimal" placeholder="0.1"></div>
-                <div class="field"><label for="p-mode">روش قیمت</label><select id="p-mode" name="priceMode"><option value="gold">نرخ روز طلای ۲۴ عیار × وزن + اجرت</option><option value="item">نرخ لحظه‌ای سکه + کارمزد</option><option value="fixed">قیمت ثابت</option></select></div>
-                <div class="field" data-mode="item"><label for="p-key">کدام سکه</label><select id="p-key" name="priceKey"><option value="emami">سکه امامی</option><option value="bahar">سکه بهار آزادی</option><option value="nim">نیم سکه</option><option value="rob">ربع سکه</option><option value="gerami">سکه گرمی</option></select></div>
+                <div class="field"><label for="p-mode">روش قیمت</label><select id="p-mode" name="priceMode"><option value="gold">نرخ روز طلای ۲۴ عیار × وزن + اجرت</option><option value="item">نرخ لحظه‌ای (سکه / آب‌شده / …) + کارمزد</option><option value="fixed">قیمت ثابت</option></select></div>
+                <div class="field" data-mode="item"><label for="p-key">نرخ مبنا</label><select id="p-key" name="priceKey"><option value="emami">سکه امامی</option><option value="bahar">سکه بهار آزادی</option><option value="nim">نیم سکه</option><option value="rob">ربع سکه</option><option value="gerami">سکه گرمی</option><option value="abshodeh">طلای آبشده (هر مثقال)</option><option value="mesghal">مثقال طلا</option><option value="gold18">طلای ۱۸ عیار (هر گرم)</option><option value="gold24">طلای ۲۴ عیار (هر گرم)</option></select></div>
                 <div class="field" data-mode="gold item"><label for="p-prem">اجرت / کارمزد (٪)</label><input id="p-prem" name="premium" class="ltr num" inputmode="decimal" value="0"></div>
                 <div class="field" data-mode="fixed" hidden><label for="p-price">قیمت ثابت (تومان)</label><input id="p-price" name="price" class="ltr num" inputmode="numeric"></div>
                 <div class="field"><label for="p-slug">نشانی صفحه (انگلیسی)</label><input id="p-slug" name="pslug" class="ltr" placeholder="shemsh-100-soot"><small class="hint">خالی بماند تا از نام ساخته شود.</small></div>
@@ -183,7 +183,7 @@
             <div id="product-msg"></div>
           </details>
           <div class="card">
-            <div class="toolbar"><h2 class="toolbar-title">محصولات فروشگاه</h2><span class="help" id="p-rate"></span></div>
+            <div class="toolbar"><h2 class="toolbar-title">محصولات</h2><span class="help" id="p-rate"></span></div>
             <div class="table-wrap"><table class="dtable stack s-products"><thead><tr><th>محصول</th><th>وزن</th><th>قیمت فعلی (تومان)</th><th>وضعیت</th><th><span class="sr">اقدام</span></th></tr></thead><tbody id="products-body"></tbody></table></div>
           </div>
         </section>

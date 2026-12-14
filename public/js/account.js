@@ -211,7 +211,7 @@
   const FINISHED = ['done', 'cancelled', 'rejected'];
   const isDone = (o) => FINISHED.includes(o.status);
   const headOf = (o) => `<div class="ocard-head">
-        <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
+        <div><b>${o.kind === 'shop' ? 'خرید محصولات' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
         <small>${time(o.createdAt)} · شماره <span class="num" dir="ltr">${esc(o.id.replace(/^o_/, '').toUpperCase())}</span></small></div>
         <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span>
       </div>`;
@@ -225,7 +225,7 @@
     $('#st-sum').textContent = fmt(sum);
     $('#orders-count').textContent = orders.length ? `${fmt(orders.length)} سفارش` : '';
     $('#orders-body').innerHTML = active.length ? active.map((o) => `<li class="ocard" id="order-${esc(o.id)}">${headOf(o)}${bodyOf(o)}</li>`).join('')
-      : `<li class="o-empty">${orders.length ? 'سفارش در جریانی ندارید.' : 'هنوز سفارشی ثبت نکرده‌اید.'} <a href="/shop">رفتن به فروشگاه</a></li>`;
+      : `<li class="o-empty">${orders.length ? 'سفارش در جریانی ندارید.' : 'هنوز سفارشی ثبت نکرده‌اید.'} <a href="/shop">دیدن محصولات</a></li>`;
     $('#orders-archive').hidden = !finished.length;
     $('#archive-count').textContent = `(${fmt(finished.length)})`;
     $('#orders-done').innerHTML = finished.map((o) => `<li class="ocard ocard-min" id="order-${esc(o.id)}"><details><summary>${headOf(o)}</summary>${bodyOf(o)}</details></li>`).join('');

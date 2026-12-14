@@ -687,7 +687,7 @@ router.post('/admin/products', a(async (req, res) => {
   const weight = parseNumber(b.weight);
   const priceMode = ['fixed', 'item'].includes(b.priceMode) ? b.priceMode : 'gold';
   const priceKey = priceMode === 'item' ? String(b.priceKey || '') : null;
-  if (priceMode === 'item' && !shop.COIN_KEYS[priceKey]) return res.status(400).json({ error: 'نوع سکه را برای قیمت‌گذاری با نرخ سکه انتخاب کنید.' });
+  if (priceMode === 'item' && !shop.ITEM_KEYS[priceKey]) return res.status(400).json({ error: 'نرخ مبنای قیمت را انتخاب کنید.' });
   const price = parseNumber(b.price) || 0;
   const premium = Number(toEnDigits(b.premium ?? 0));
   if (priceMode === 'gold' && !(weight > 0 && weight <= 1000)) return res.status(400).json({ error: 'برای قیمت‌گذاری با نرخ طلا، وزن (گرم) را وارد کنید.' });

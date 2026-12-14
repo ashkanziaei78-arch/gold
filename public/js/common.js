@@ -63,7 +63,7 @@ const MSC = (() => {
         <button class="menu-btn" aria-expanded="false" aria-controls="nav">منو</button>
         <nav class="nav" id="nav" aria-label="منوی اصلی">
           <a href="/#prices">نرخ لحظه‌ای</a>
-          <a href="/shop">فروشگاه</a>
+          <a href="/shop">محصولات</a>
           <a href="/#verify">اصالت‌سنجی</a>
           <a href="/#customers">همکاران و مشتریان</a>
           <a href="/about">درباره ما</a>
@@ -99,7 +99,7 @@ const MSC = (() => {
         <ul class="foot-phones">${(s.phones && s.phones.length ? s.phones : [{ label: 'تلفن', number: s.contactPhone || '' }]).map((p) => `<li><span>${esc(p.label || 'تلفن')}${p.name ? ` <small>(${esc(p.name)})</small>` : ''}</span><a class="num" dir="ltr" href="tel:${esc(String(p.number).replace(/[^\d+]/g, ''))}">${esc(p.number)}</a></li>`).join('')}</ul>
         <p>نشانی: ${esc(s.contactAddress || '')}${s.hours ? `<br>${esc(s.hours)}` : ''}</p>
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/about">درباره ما</a></div>
+        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">محصولات (سکه، شمش، آب‌شده)</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/about">درباره ما</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a><a href="/terms">قوانین و مقررات</a></div>
       </div>${trustBand(s)}<div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
     }
@@ -174,7 +174,7 @@ const MSC = (() => {
     const body = $('#drawer-body'); const foot = $('#drawer-foot');
     const items = cart.read();
     if (!items.length) {
-      body.innerHTML = '<div class="drawer-empty"><p>سبد خرید خالی است.</p><a class="btn btn-ink btn-sm" href="/shop">رفتن به فروشگاه</a></div>';
+      body.innerHTML = '<div class="drawer-empty"><p>سبد خرید خالی است.</p><a class="btn btn-ink btn-sm" href="/shop">دیدن محصولات</a></div>';
       foot.innerHTML = ''; return;
     }
     let products;
@@ -249,7 +249,7 @@ const MSC = (() => {
     <svg x="68" y="41" width="64" height="13" viewBox="${VB.fa}" class="cc-ink"><use href="${BRAND_SPRITE}#wordmark-fa"/></svg>
     <path class="cc-frame" d="M48 104c8-4 12-9 16-15a36 36 0 0 1 72 0c4 6 8 11 16 15-8 4-12 9-16 15a36 36 0 0 1-72 0c-4-6-8-11-16-15z"/>
     ${inner}
-    <path class="cc-chip" d="M76 186v-16a6 6 0 0 1 6-6h12l6-7 6 7h12a6 6 0 0 1 6 6v16z"/>
+    ${p.weight ? '<path class="cc-chip" d="M76 186v-16a6 6 0 0 1 6-6h12l6-7 6 7h12a6 6 0 0 1 6 6v16z"/>' : ''}
     <text x="100" y="180" class="cc-w"${weightLabel(p.weight).length > 6 ? ' textLength="44" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(weightLabel(p.weight))}</text>
   </svg>`;
   };

@@ -53,7 +53,7 @@
     if (!summary()) {
       $('#co-title').textContent = 'سبد خرید خالی است';
       $('#co-loading').hidden = false;
-      $('#co-loading').innerHTML = '<a class="btn btn-crimson" href="/shop">رفتن به فروشگاه</a>';
+      $('#co-loading').innerHTML = '<a class="btn btn-crimson" href="/shop">دیدن محصولات</a>';
       return;
     }
     const u = s.user; const sh = u.shipping || {};

@@ -10,7 +10,7 @@
       cart.write(items.filter((it) => products.some((p) => p.id === it.id))); return; // محصول حذف‌شده
     }
     if (!items.length) {
-      $('#cart-lines').innerHTML = '<div class="empty-state"><p>سبد خرید خالی است.</p><a class="btn btn-crimson" href="/shop">رفتن به فروشگاه</a></div>';
+      $('#cart-lines').innerHTML = '<div class="empty-state"><p>سبد خرید خالی است.</p><a class="btn btn-crimson" href="/shop">دیدن محصولات</a></div>';
       $('#cart-sum').hidden = true; return;
     }
     let total = 0; let ok = true;
@@ -54,7 +54,7 @@
     try { list = (await api('/orders')).orders || []; } catch { return; }
     if (!list.length) return;
     const row = (o) => `<div class="ocard-head">
-        <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
+        <div><b>${o.kind === 'shop' ? 'خرید محصولات' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
         <small>${time(o.createdAt)} · <b class="num">${fmt(o.payable || o.total)}</b> تومان</small></div>
         <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span></div>`;
     const link = (o) => `<a class="btn btn-ghost btn-sm" href="/account?order=${encodeURIComponent(o.id)}#my-orders">جزئیات${o.status === 'confirmed' && o.side !== 'sell' ? ' و پرداخت' : ''}</a>`;
