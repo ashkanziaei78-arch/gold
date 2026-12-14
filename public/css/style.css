@@ -1,6 +1,8 @@
 /* ---------- fonts ----------
    Dana (FaNum): همه متن‌ها و عنوان‌ها (نزدیک‌ترین جایگزین در دسترس برای Peyda کتاب برند)
    لوگو، نشانه و تایپوگرافی فارسی/انگلیسی برند به صورت SVG از کتاب برند: /img/brand/sprite.svg */
+/* Baskerville Old Face: فقط حروف لاتین (unicode-range)؛ عددها و متن فارسی همچنان Dana */
+@font-face { font-family: 'MS Latin'; font-weight: 100 900; font-display: swap; src: url(/fonts/baskerville-old-face.woff2) format('woff2'); unicode-range: U+0041-005A, U+0061-007A, U+0026, U+00C0-017F; }
 @font-face { font-family: Dana; font-weight: 400; font-display: swap; src: url(/fonts/dana-Regular.woff2) format('woff2'); }
 @font-face { font-family: Dana; font-weight: 500; font-display: swap; src: url(/fonts/dana-Medium.woff2) format('woff2'); }
 @font-face { font-family: Dana; font-weight: 600; font-display: swap; src: url(/fonts/dana-DemiBold.woff2) format('woff2'); }
@@ -31,9 +33,9 @@
   --ok: #4cbf8b; --bad: #e0705f; --warn: #e3b341;
   --radius: 14px;
   --ease-out: cubic-bezier(.2,.8,.2,1);
-  --font: Dana, Tahoma, sans-serif;
-  --display: Dana, Tahoma, sans-serif;
-  --heading: Dana, Tahoma, sans-serif;
+  --font: 'MS Latin', Dana, Tahoma, sans-serif;
+  --display: 'MS Latin', Dana, Tahoma, sans-serif;
+  --heading: 'MS Latin', Dana, Tahoma, sans-serif;
   --teal: #004346; --burgundy: #4c1036; --ivory: #eae0d5;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -764,7 +766,7 @@ section.shop-band { background: linear-gradient(160deg, var(--cream-3), var(--cr
 .pack-card.ivory .cc-frame { fill: var(--teal); }
 .pack-card .cc-chip { fill: var(--ivory); }
 .pack-card.ivory .cc-chip { fill: var(--burgundy); }
-.pack-card .cc-w { fill: var(--burgundy); font: 800 11px Dana, sans-serif; text-anchor: middle; }
+.pack-card .cc-w { fill: var(--burgundy); font: 800 11px 'MS Latin', Dana, sans-serif; text-anchor: middle; }
 .pack-card.ivory .cc-w { fill: var(--ivory); }
 .pcard-media:has(.pack-card) { background: none; }
 
