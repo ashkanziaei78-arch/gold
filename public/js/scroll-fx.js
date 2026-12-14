@@ -39,28 +39,63 @@
   collect();
 
   const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-  const set = (el, k, v) => { const s = v.toFixed(3); if (el['_' + k] !== s) { el['_' + k] = s; el.style.setProperty(k, s); } };
+  const KEYS = ['--p', '--e', '--o', '--k'];
+  // مقدار فعلی هر متغیر به‌آرامی به مقدار هدف می‌رسد (نرمی حرکت با چرخ موس و لمس)
+  const cur = new WeakMap();
+  const EASE = 0.14;
 
-  let queued = false;
-  function tick() {
-    queued = false;
-    const vh = innerHeight;
+  // ارتفاع صفحه فقط وقتی عرض عوض شود به‌روز می‌شود؛ جمع‌شدن نوار نشانی موبایل نباید حرکت‌ها را بپراند
+  let vh = innerHeight; let vw = innerWidth;
+  const header = document.querySelector('.site-header');
+  const measure = () => {
+    vh = innerHeight; vw = innerWidth;
+    html.style.setProperty('--vh-stable', vh + 'px');
+    if (header) html.style.setProperty('--hdr-h', Math.round(header.getBoundingClientRect().height) + 'px');
+  };
+  measure();
+  // هدر بعد از اسکرول کوچک می‌شود؛ ارتفاع تازه‌اش را بگیر
+  if (header) header.querySelector('.wrap')?.addEventListener('transitionend', () => html.style.setProperty('--hdr-h', Math.round(header.getBoundingClientRect().height) + 'px'));
+  addEventListener('resize', () => { if (innerWidth !== vw) { measure(); schedule(); } });
+
+  function targets(el) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < -vh || r.top > vh * 2) return null;
+    const t = {
+      '--p': clamp((vh - r.top) / (vh + r.height)),
+      '--e': clamp((vh - r.top) / (vh * 0.75)),
+      '--o': clamp(-r.top / Math.max(r.height, 1)),
+    };
+    // پیشرفت در طول چسبیدن (صحنه نشان)
+    if (r.height > vh) t['--k'] = clamp(-r.top / (r.height - vh));
+    return t;
+  }
+
+  let running = false;
+  let spCur = -1;
+  function frame() {
+    let moving = false;
     const max = document.documentElement.scrollHeight - vh;
-    set(html, '--sp', max > 0 ? clamp(scrollY / max) : 0);
+    const sp = max > 0 ? clamp(scrollY / max) : 0;
+    spCur = spCur < 0 ? sp : spCur + (sp - spCur) * 0.2;
+    if (Math.abs(sp - spCur) > 0.0005) moving = true; else spCur = sp;
+    html.style.setProperty('--sp', spCur.toFixed(4));
     html.classList.toggle('scrolled', scrollY > 24);
     for (const el of els) {
-      const r = el.getBoundingClientRect();
-      if (r.bottom < -vh || r.top > vh * 2) continue;
-      set(el, '--p', clamp((vh - r.top) / (vh + r.height)));
-      set(el, '--e', clamp((vh - r.top) / (vh * 0.75)));
-      set(el, '--o', clamp(-r.top / Math.max(r.height, 1)));
-      // پیشرفت در طول چسبیدن (برای صحنه نشان)
-      if (r.height > vh) set(el, '--k', clamp(-r.top / (r.height - vh)));
+      const t = targets(el); if (!t) continue;
+      let c = cur.get(el);
+      if (!c) { c = { ...t }; cur.set(el, c); }
+      for (const k of KEYS) {
+        if (t[k] === undefined) continue;
+        const d = t[k] - c[k];
+        if (Math.abs(d) > 0.0008) { c[k] += d * EASE; moving = true; } else c[k] = t[k];
+        const s = c[k].toFixed(4);
+        if (el['_' + k] !== s) { el['_' + k] = s; el.style.setProperty(k, s); }
+      }
     }
+    if (moving) requestAnimationFrame(frame); else running = false;
   }
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
+  const schedule = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
   addEventListener('scroll', schedule, { passive: true });
-  addEventListener('resize', schedule);
 
   // محتوای پویا (فوتر، کارت محصول) بعداً اضافه می‌شود
   let t;
