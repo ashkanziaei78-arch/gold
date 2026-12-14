@@ -719,6 +719,48 @@ router.post('/admin/products/:id/delete', a(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------------- بنرهای صفحه اصلی ----------------
+// نوع image: تصویر آماده (رسانه یا بنر پیش‌فرض) — نوع text: بنر ساخته‌شده در پنل با عنوان و دکمه
+const DEFAULT_BANNERS = [{ id: 'b_default', kind: 'image', image: 'default', href: '/account', alt: 'خرید و فروش سکه، نیم سکه و شمش طلا — سرمایه شما، آینده شما. یزد، پاساژ کویتی‌ها، طبقه اول', active: true }];
+const BANNER_TONES = ['teal', 'burgundy', 'ivory'];
+const MEDIA_ID = /^m_[a-f0-9]+$/;
+const bannerList = (s) => (Array.isArray(s.banners) ? s.banners : DEFAULT_BANNERS);
+const safeHref = (h) => { const t = String(h || '').trim(); return /^\/(?!\/)[^\s<>"']*$/.test(t) || /^https:\/\/[^\s<>"']+$/.test(t) ? t.slice(0, 300) : ''; };
+function cleanBanner(b, i) {
+  const kind = b.kind === 'text' ? 'text' : 'image';
+  const image = b.image === 'default' || MEDIA_ID.test(b.image || '') ? b.image : '';
+  const out = { id: /^b_[a-z0-9_]+$/.test(b.id || '') ? b.id : 'b_' + Date.now().toString(36) + i, kind, image, href: safeHref(b.href), alt: cleanText(b.alt, 200), active: b.active !== false };
+  if (kind === 'image') {
+    if (!image) throw new Error(`بنر ${i + 1}: تصویر بنر را انتخاب کنید.`);
+    out.imageMobile = MEDIA_ID.test(b.imageMobile || '') ? b.imageMobile : '';
+  } else {
+    out.title = cleanText(b.title, 80); out.subtitle = cleanText(b.subtitle, 160); out.cta = cleanText(b.cta, 30);
+    out.tone = BANNER_TONES.includes(b.tone) ? b.tone : 'teal';
+    if (!out.title) throw new Error(`بنر ${i + 1}: عنوان بنر را بنویسید.`);
+  }
+  return out;
+}
+const mediaUrl = (id) => (id === 'default' ? '/img/banner-malek-1536.webp' : id ? '/api/media/' + id : '');
+router.get('/banners', a(async (req, res) => {
+  const s = await st().settings();
+  const banners = bannerList(s).filter((b) => b.active).map((b) => ({ ...b, src: mediaUrl(b.image), srcMobile: mediaUrl(b.imageMobile), isDefault: b.image === 'default' }));
+  res.set('Cache-Control', 'no-store').json({ banners });
+}));
+router.get('/admin/banners', a(async (req, res) => {
+  const s = await st().settings();
+  res.json({ banners: bannerList(s).map((b) => ({ ...b, src: mediaUrl(b.image), srcMobile: mediaUrl(b.imageMobile) })) });
+}));
+router.post('/admin/banners', a(async (req, res) => {
+  const list = Array.isArray(req.body && req.body.banners) ? req.body.banners.slice(0, 12) : null;
+  if (!list) return res.status(400).json({ error: 'فهرست بنرها نامعتبر است.' });
+  let banners;
+  try { banners = list.map(cleanBanner); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const s = await st().settings();
+  s.banners = banners;
+  await st().saveSettings(s);
+  res.json({ ok: true, banners });
+}));
+
 // کلیدهای سریع داشبورد: باز و بسته کردن معاملات
 router.post('/admin/trading', a(async (req, res) => {
   const s = await st().settings();

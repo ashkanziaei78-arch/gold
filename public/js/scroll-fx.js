@@ -9,7 +9,7 @@
   const PATS = [
     ['.hero', 'arch-teal'], ['.verify', 'sign-light'], ['#services', 'sign-light'],
     ['#prices', 'arch-teal'], ['.brand-scene', 'sign-dark'], ['#market', 'sign-dark'],
-    ['#customers', 'arch-ivory'], ['#branches', 'arch-teal'], ['.poster-band', 'sign-dark'],
+    ['#customers', 'arch-ivory'], ['.poster-band', 'sign-dark'],
     ['section.block.alt:not([id])', 'sign-dark'], ['#faq', 'arch-teal'],
     ['.site-footer', 'sign-dark'], ['.shop-hero', 'arch-teal'],
   ];

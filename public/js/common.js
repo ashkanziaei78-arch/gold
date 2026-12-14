@@ -65,11 +65,8 @@ const MSC = (() => {
           <a href="/shop">فروشگاه</a>
           <a href="/#verify">اصالت‌سنجی</a>
           <a href="/#customers">همکاران و مشتریان</a>
-          <a href="/#branches">شعب</a>
-          <a href="/blog">وبلاگ</a>
           <a href="/about">درباره ما</a>
           ${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}
-          ${s.isAdmin ? '<a href="/admin">پنل مدیریت</a>' : ''}
           <a class="cart-link" href="/cart" data-open-cart aria-label="سبد خرید"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="cart-count num" data-cart-count hidden>0</span></a>
           <a class="cta" href="/account">${acc}</a>
         </nav></div>`;
@@ -97,7 +94,7 @@ const MSC = (() => {
         <ul class="foot-phones">${(s.phones && s.phones.length ? s.phones : [{ label: 'تلفن', number: s.contactPhone || '' }]).map((p) => `<li><span>${esc(p.label || 'تلفن')}${p.name ? ` <small>(${esc(p.name)})</small>` : ''}</span><a class="num" dir="ltr" href="tel:${esc(String(p.number).replace(/[^\d+]/g, ''))}">${esc(p.number)}</a></li>`).join('')}</ul>
         <p>نشانی: ${esc(s.contactAddress || '')}${s.hours ? `<br>${esc(s.hours)}` : ''}</p>
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/#branches">لیست شعب</a><a href="/blog">وبلاگ</a><a href="/about">درباره ما</a></div>
+        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">فروشگاه شمش طلا</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/about">درباره ما</a></div>
         <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a><a href="/terms">قوانین و مقررات</a></div>
       </div>${trustBand(s)}<div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
     }

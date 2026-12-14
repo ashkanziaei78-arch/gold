@@ -3,7 +3,7 @@
   const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
   const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
@@ -215,6 +215,78 @@
     }).join('');
   }
 
+  // ---------- بنرهای صفحه اصلی ----------
+  let banners = [];
+  const TONES = { teal: 'سبز', burgundy: 'زرشکی', ivory: 'کرم' };
+  async function loadBanners() { banners = (await api('/admin/banners')).banners; renderBanners(); }
+  function renderBanners() {
+    const n = banners.length;
+    $('#bn-list').innerHTML = banners.map((b, i) => {
+      const prev = b.kind === 'text'
+        ? `<div class="bn-prev slide-text tone-${esc(b.tone || 'teal')}"><div class="st-body"><h2>${esc(b.title || 'عنوان بنر')}</h2>${b.subtitle ? `<p>${esc(b.subtitle)}</p>` : ''}${b.cta ? `<span class="st-cta">${esc(b.cta)}</span>` : ''}</div>${b.src ? `<img class="st-img" src="${esc(b.src)}" alt="">` : ''}</div>`
+        : `<img class="bn-prev" src="${esc(b.src)}" alt="" width="300" height="200" loading="lazy">`;
+      const imgOpts = (cur, none) => `<option value="">${none}</option>` + media.map((m) => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${esc(m.name || m.id)}</option>`).join('');
+      return `<article class="bn-item ${b.active ? '' : 'off'}" data-i="${i}">
+        ${prev}
+        <div class="bn-fields">
+          <div class="bn-top"><b>${b.kind === 'text' ? 'بنر متنی' : 'بنر تصویری'} <span class="num">${(i + 1).toLocaleString('fa-IR')}</span></b>
+            <label class="check"><input type="checkbox" data-bf="active" ${b.active ? 'checked' : ''}> نمایش در سایت</label></div>
+          ${b.kind === 'text' ? `
+            <div class="field"><label>عنوان</label><input data-bf="title" maxlength="80" value="${esc(b.title || '')}"></div>
+            <div class="field"><label>متن کوتاه</label><input data-bf="subtitle" maxlength="160" value="${esc(b.subtitle || '')}"></div>
+            <div class="grid3">
+              <div class="field"><label>متن دکمه</label><input data-bf="cta" maxlength="30" value="${esc(b.cta || '')}" placeholder="خرید سکه"></div>
+              <div class="field"><label>رنگ</label><select data-bf="tone">${Object.entries(TONES).map(([k, v]) => `<option value="${k}" ${k === b.tone ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+              <div class="field"><label>تصویر کنار متن</label><select data-bf="image">${imgOpts(b.image, 'بدون تصویر')}</select></div>
+            </div>` : `
+            <div class="field"><label>متن جایگزین تصویر (برای نابینایان و گوگل)</label><input data-bf="alt" maxlength="200" value="${esc(b.alt || '')}" placeholder="آنچه روی بنر نوشته شده"></div>
+            ${b.image === 'default' ? '' : `<div class="field"><label>تصویر نسخه موبایل (اختیاری)</label><select data-bf="imageMobile">${imgOpts(b.imageMobile, 'همان تصویر اصلی')}</select></div>`}`}
+          <div class="field"><label>لینک با زدن بنر</label><input data-bf="href" class="ltr" maxlength="300" value="${esc(b.href || '')}" placeholder="/shop یا https://..."></div>
+          <div class="acts">
+            <button type="button" class="btn btn-ink-outline btn-xs" data-bmove="-1" ${i ? '' : 'disabled'}>بالاتر</button>
+            <button type="button" class="btn btn-ink-outline btn-xs" data-bmove="1" ${i < n - 1 ? '' : 'disabled'}>پایین‌تر</button>
+            <button type="button" class="btn btn-ink-outline btn-xs" data-bdel>حذف بنر</button>
+          </div>
+        </div></article>`;
+    }).join('') || '<p class="help">هیچ بنری نیست؛ اسلایدر در سایت نمایش داده نمی‌شود.</p>';
+  }
+  $('#bn-list').addEventListener('input', (e) => {
+    const f = e.target.dataset.bf; const it = e.target.closest('[data-i]'); if (!f || !it) return;
+    const b = banners[+it.dataset.i];
+    b[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (f === 'image') b.src = b.image ? '/api/media/' + b.image : '';
+    if (b.kind === 'text' && f !== 'href' || f === 'active' || f === 'image') {
+      const pos = e.target.selectionStart; const fld = f; renderBanners();
+      const el = $(`#bn-list [data-i="${it.dataset.i}"] [data-bf="${fld}"]`);
+      if (el) { el.focus(); if (pos != null && el.setSelectionRange) el.setSelectionRange(pos, pos); }
+    }
+  });
+  $('#bn-list').addEventListener('click', (e) => {
+    const it = e.target.closest('[data-i]'); if (!it) return; const i = +it.dataset.i;
+    const mv = e.target.closest('[data-bmove]');
+    if (mv) { const j = i + +mv.dataset.bmove; [banners[i], banners[j]] = [banners[j], banners[i]]; renderBanners(); }
+    if (e.target.closest('[data-bdel]') && confirm('این بنر حذف شود؟ (بعد از «ذخیره بنرها» از سایت برداشته می‌شود)')) { banners.splice(i, 1); renderBanners(); }
+  });
+  $('#bn-up').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    msg('bn-msg', 'در حال بارگذاری تصویر…', 'ok');
+    try {
+      const image = await shrink(file, 1600);
+      const r = await api('/admin/media', { body: { image, name: 'بنر - ' + file.name.replace(/\.[^.]+$/, '') } });
+      banners.unshift({ kind: 'image', image: r.media.id, src: r.media.url, href: '/account', alt: '', active: true });
+      renderBanners(); loadMedia().catch(() => {});
+      msg('bn-msg', 'تصویر اضافه شد. متن جایگزین و لینک را بنویسید و «ذخیره بنرها» را بزنید.', 'ok');
+    } catch (err) { msg('bn-msg', err.message); }
+  });
+  $('#bn-text').addEventListener('click', () => {
+    banners.unshift({ kind: 'text', title: 'خرید و فروش سکه و شمش طلا', subtitle: 'با قیمت لحظه‌ای، بسته پلمب و کد اختصاصی', cta: 'شروع خرید', tone: 'teal', image: '', href: '/account', active: true });
+    renderBanners(); $('#bn-list [data-bf="title"]').focus();
+  });
+  $('#bn-save').addEventListener('click', async () => {
+    try { banners = (await api('/admin/banners', { body: { banners } })).banners.map((b) => ({ ...b, src: b.image === 'default' ? '/img/banner-malek-1536.webp' : b.image ? '/api/media/' + b.image : '' })); renderBanners(); msg('bn-msg', 'بنرها ذخیره شد و در سایت نمایش داده می‌شود.', 'ok'); }
+    catch (err) { msg('bn-msg', err.message); }
+  });
+
   // ---------- محتوای سایت و تصاویر ----------
   let media = [];
   function renderContent() {
@@ -243,7 +315,7 @@
           <div class="acts"><button type="button" class="btn btn-ink-outline btn-xs" data-copy="${esc(m.url)}">کپی نشانی</button><button type="button" class="btn btn-ink-outline btn-xs" data-mdel="${esc(m.id)}">حذف</button></div>
         </figcaption></figure>`).join('') || '<p class="help">هنوز تصویری بارگذاری نشده است.</p>';
   }
-  async function loadMedia() { media = (await api('/admin/media')).media; renderMedia(); }
+  async function loadMedia() { media = (await api('/admin/media')).media; renderMedia(); if (banners.length) renderBanners(); }
   $('#media-up').addEventListener('change', async (e) => {
     const files = [...e.target.files]; e.target.value = '';
     for (const file of files) {
@@ -322,6 +394,7 @@
       renderSettings(); renderContent(); loadIntegrations();
       loadMedia().catch((err) => msg('media-msg', err.message));
       loadPosts().catch((err) => msg('post-msg', err.message));
+      loadBanners().catch((err) => msg('bn-msg', err.message));
     }
   }
 

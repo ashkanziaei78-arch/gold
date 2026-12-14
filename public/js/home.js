@@ -179,26 +179,33 @@
   const qcode = new URLSearchParams(location.search).get('code');
   if (qcode) { $('#coin-code').value = qcode; form.requestSubmit(); }
 
-  // شعب: عکس برای شهرهایی که عکس دارند (Unsplash)
-  const PHOTOS = { یزد: ['yazd', 'Hasan Almasi', 'hasanalmasi'] };
-  const utm = '?utm_source=malek_sabet_coin&utm_medium=referral';
   renderChrome().then((s) => {
     document.querySelectorAll('[data-hours]').forEach((el) => { if (s.hours) el.textContent = s.hours; });
-    $('#branch-list').innerHTML = (s.branches || []).map((b) => {
-      const ph = PHOTOS[b.city];
-      return `<article class="branch ${ph ? ph[0] : ''}" data-reveal>
-        <div class="photo">${ph ? `<p class="credit">عکس: <a href="https://unsplash.com/@${ph[2]}${utm}" rel="noopener">${esc(ph[1])}</a> / <a href="https://unsplash.com/${utm}" rel="noopener">Unsplash</a></p>` : ''}</div>
-        <div class="body"><h3>شعبه ${esc(b.city)}</h3>
-        ${b.address ? `<p><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> ${esc(b.address)}</p>` : ''}
-        ${b.phone ? `<a class="btn btn-outline btn-sm" href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span class="num" dir="ltr">${esc(b.phone)}</span></a>` : ''}</div>
-      </article>`;
-    }).join('');
-    reveal($('#branch-list'));
   });
-  // ---------- اسلایدر بنر: کشیدن با انگشت با scroll-snap، پخش خودکار فقط وقتی دیده می‌شود ----------
-  (() => {
+  // ---------- اسلایدر بنر (بنرها از پنل مدیریت): کشیدن با انگشت با scroll-snap، پخش خودکار فقط وقتی دیده می‌شود ----------
+  const bannerHtml = (b, i, n) => {
+    const label = `${(i + 1).toLocaleString('fa-IR')} از ${n.toLocaleString('fa-IR')}: ${b.kind === 'text' ? b.title : b.alt || 'بنر'}`;
+    const tag = b.href ? 'a' : 'div';
+    const attrs = `class="slide${b.kind === 'text' ? ' slide-text tone-' + esc(b.tone) : ''}" aria-roledescription="slide" aria-label="${esc(label)}"${b.href ? ` href="${esc(b.href)}"${/^https:/.test(b.href) ? ' target="_blank" rel="noopener"' : ''}` : ''}`;
+    const lazy = i ? ' loading="lazy"' : ' fetchpriority="high"';
+    if (b.kind === 'text') {
+      return `<${tag} ${attrs}><div class="st-body"><svg class="st-sign" viewBox="0 0 303.87 239.74" aria-hidden="true"><use href="/img/brand/sprite.svg#sign"/></svg><h2>${esc(b.title)}</h2>${b.subtitle ? `<p>${esc(b.subtitle)}</p>` : ''}${b.cta ? `<span class="st-cta">${esc(b.cta)}</span>` : ''}</div>${b.src ? `<img class="st-img" src="${esc(b.src)}" alt=""${lazy}>` : ''}</${tag}>`;
+    }
+    const img = b.isDefault
+      ? `<img src="/img/banner-malek-1200.webp" srcset="/img/banner-malek-768.webp 768w, /img/banner-malek-1200.webp 1200w, /img/banner-malek-1536.webp 1536w" sizes="(max-width: 1232px) 100vw, 1200px" width="1536" height="1024" alt="${esc(b.alt)}"${lazy}>`
+      : `<img src="${esc(b.src)}" alt="${esc(b.alt)}" width="1536" height="1024"${lazy}>`;
+    return `<${tag} ${attrs}><picture>${b.srcMobile ? `<source media="(max-width: 700px)" srcset="${esc(b.srcMobile)}">` : ''}${img}</picture></${tag}>`;
+  };
+  (async () => {
     const track = $('#slides'); if (!track) return;
+    const sl = $('.slider');
+    try {
+      const { banners } = await api('/banners');
+      if (!banners.length) { sl.hidden = true; return; }
+      track.innerHTML = banners.map((b, i) => bannerHtml(b, i, banners.length)).join('');
+    } catch { /* بنر پیش‌فرض داخل صفحه می‌ماند */ }
     const slides = [...track.children]; const dots = $('#dots');
+    sl.classList.toggle('single', slides.length < 2);
     let cur = 0; let paused = false; let seen = false;
     dots.innerHTML = slides.map((_, i) => `<button type="button" aria-label="بنر ${(i + 1).toLocaleString('fa-IR')}"></button>`).join('');
     const mark = (i) => { cur = i; [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === i))); $('#sl-count').textContent = `${(i + 1).toLocaleString('fa-IR')}/${slides.length.toLocaleString('fa-IR')}`; };
@@ -211,13 +218,12 @@
     mark(0);
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(slides.indexOf(e.target)); }), { root: track, threshold: 0.6 });
-      slides.forEach((sl) => io.observe(sl));
+      slides.forEach((x) => io.observe(x));
       new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.3 }).observe(track);
     }
     dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go([...dots.children].indexOf(b)); });
     $('.slider .prev').addEventListener('click', () => go(cur - 1));
     $('.slider .next').addEventListener('click', () => go(cur + 1));
-    const sl = $('.slider');
     sl.addEventListener('pointerenter', () => { paused = true; });
     sl.addEventListener('pointerleave', () => { paused = false; });
     sl.addEventListener('focusin', () => { paused = true; });
