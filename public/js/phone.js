@@ -1,4 +1,4 @@
-/* المان گوشی: نمایش اپلیکیشن ملک ثابت با قیمت زنده، تم روشن و تیره
+/* المان گوشی: نمایش اپلیکیشن ملک ثابت با قیمت زنده؛ تم آن همراه تم سایت (روشن/تیره) است
    استفاده: <div class="phone-mock" data-phone></div> */
 (() => {
   'use strict';
@@ -23,10 +23,9 @@
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   };
   const ic = (n, cls = 'pm-ic') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-  const STORE = 'msc-phone-theme';
 
   function render(root) {
-    const theme = localStorage.getItem(STORE) || 'light';
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     root.innerHTML = `
       <div class="pm-device" data-theme="${theme}" role="img" aria-label="اپلیکیشن ملک ثابت روی گوشی: قیمت لحظه‌ای، خرید سکه و استعلام اصالت">
         <span class="pm-btn pm-btn-a" aria-hidden="true"></span><span class="pm-btn pm-btn-b" aria-hidden="true"></span><span class="pm-btn pm-btn-c" aria-hidden="true"></span>
@@ -51,10 +50,6 @@
           <nav class="pm-nav" aria-hidden="true"><span class="on">${ic('home')}خانه</span><span>${ic('chart')}قیمت‌ها</span><span>${ic('bag')}فروشگاه</span><span>${ic('list')}سفارش‌ها</span></nav>
           <span class="pm-home-ind"></span>
         </div>
-      </div>
-      <div class="pm-theme" role="group" aria-label="تم اپلیکیشن">
-        <button type="button" data-theme-set="light" aria-pressed="${theme === 'light'}">${ic('sun', 'ic')}روشن</button>
-        <button type="button" data-theme-set="dark" aria-pressed="${theme === 'dark'}">${ic('moon', 'ic')}تیره</button>
       </div>`;
   }
 
@@ -98,12 +93,9 @@
     root.addEventListener('click', (e) => {
       const t = e.target.closest('[data-k]');
       if (t) { cur = TABS.find((x) => x.key === t.dataset.k); paint(); }
-      const th = e.target.closest('[data-theme-set]');
-      if (th) {
-        dev.dataset.theme = th.dataset.themeSet; localStorage.setItem(STORE, th.dataset.themeSet);
-        root.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', b === th));
-      }
     });
+    // تم گوشی همراه تم سایت عوض می‌شود
+    document.addEventListener('themechange', (e) => { dev.dataset.theme = e.detail === 'light' ? 'light' : 'dark'; });
     // تب‌ها خودکار عوض می‌شوند تا اپ زنده به نظر برسد (فقط وقتی دیده می‌شود)
     let seen = false; let held = false;
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(dev);

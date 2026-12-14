@@ -59,6 +59,7 @@ const MSC = (() => {
       hdr.className = 'site-header';
       hdr.innerHTML = `<div class="wrap">
         <a class="brand" href="/" aria-label="${esc(s.brandFa)} — صفحه اصلی">${LOGO}</a>
+        <button class="theme-btn" type="button" aria-label="تغییر تم روشن و تیره" title="تم روشن / تیره"><svg class="ic t-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ic t-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav">منو</button>
         <nav class="nav" id="nav" aria-label="منوی اصلی">
           <a href="/#prices">نرخ لحظه‌ای</a>
@@ -70,6 +71,10 @@ const MSC = (() => {
           <a class="cart-link" href="/cart" data-open-cart aria-label="سبد خرید"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="cart-count num" data-cart-count hidden>0</span></a>
           <a class="cta" href="/account">${acc}</a>
         </nav></div>`;
+      const tb = $('.theme-btn', hdr);
+      const syncTheme = () => tb.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'light'));
+      syncTheme(); document.addEventListener('themechange', syncTheme);
+      tb.addEventListener('click', () => { if (window.MSCTheme) MSCTheme.toggle(); });
       const btn = $('.menu-btn', hdr);
       const nav = $('#nav');
       const setMenu = (open) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };

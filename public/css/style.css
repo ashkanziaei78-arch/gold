@@ -958,7 +958,7 @@ a.pcard-media { display: block; }
 .drawer-x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #d9cbbb; background: transparent; color: var(--ink); font-size: 1.4rem; cursor: pointer; }
 .drawer-x:hover { background: var(--ink); color: var(--cream); }
 .drawer-body { flex: 1; overflow-y: auto; padding: 0 20px; }
-.drawer-body a { color: var(--ink); text-decoration: none; }
+.drawer-body a:not(.btn) { color: var(--ink); text-decoration: none; }
 .drawer-foot { padding: 12px 20px 20px; border-top: 1px solid #e3d7c9; display: grid; gap: 8px; }
 .drawer-foot .cart-sum { margin: 0 0 4px; }
 .drawer-foot .btn-ghost { color: var(--ink); border-color: #d9cbbb; }
@@ -1423,3 +1423,58 @@ html, body { overflow-x: clip; }
 .bn-fields .field { margin: 0; }
 .bn-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 @media (max-width: 760px) { .bn-item { grid-template-columns: 1fr; } }
+
+/* ---------- دکمه تم ---------- */
+.theme-btn { order: 5; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--cream-line); background: none; color: var(--cream); cursor: pointer; transition: background .2s, rotate .5s var(--ease-out); }
+.theme-btn:hover { background: var(--surface); }
+.theme-btn .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.theme-btn .t-moon, html[data-theme="light"] .theme-btn .t-sun { display: none; }
+html[data-theme="light"] .theme-btn .t-moon { display: block; }
+html[data-theme="light"] .theme-btn { rotate: -20deg; }
+@media (max-width: 900px) { .theme-btn { order: 0; margin-inline-start: auto; } .menu-btn { margin-inline-start: 0; } }
+
+/* ---------- تم روشن: جای رنگ زمینه تیره و عاجی عوض می‌شود ----------
+   بخش‌های تیره (سبزآبی) روشن می‌شوند و بخش‌های عاجی، سبزآبی برند؛ زرشکی ثابت می‌ماند */
+html[data-theme="light"] {
+  --bg: #f7f2ec;
+  --bg-deep: #efe6db;
+  --surface: #fffdfa;
+  --surface-2: #f1e8dd;
+  --line: #e2d6c8;
+  --cream: #004346;
+  --cream-2: #2f5c58;
+  --cream-3: #003336;
+  --cream-line: #8fb0ab;
+  --ink: #eae0d5;
+  --ink-muted: #b9cbc6;
+  --text: #1c2f2c;
+  --muted: #5a6b67;
+  --crimson: #6b1a4d;
+  color-scheme: light;
+}
+/* بلوک‌های رنگی برند در تم روشن هم تیره می‌مانند */
+html[data-theme="light"] :is(.hero, .ticker, .brand-scene, .shop-band, .site-footer, .shop-hero, .mbar, .slide-text, .nav-dark) {
+  --bg: #003336; --bg-deep: #00272a; --surface: #004346; --surface-2: #0a4f52; --line: #1d5f62;
+  --cream: #eae0d5; --cream-2: #ded1c2; --cream-3: #f6f1eb; --cream-line: #cdbfae;
+  --ink: #3a0c29; --ink-muted: #6e5563; --text: var(--cream); --muted: #b4c3bf;
+  color-scheme: dark;
+}
+html[data-theme="light"] :is(.hero, .ticker, .brand-scene, .site-footer, .shop-hero, .mbar) { color: var(--text); }
+/* پترن‌ها: روی زمینه روشن نسخه روشن، روی زمینه سبزآبی نسخه تیره */
+html[data-theme="light"] [data-pat="sign-dark"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-sign-light.svg'); }
+html[data-theme="light"] [data-pat="sign-light"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-sign-dark.svg'); }
+html[data-theme="light"] [data-pat="arch-teal"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); --pat-o: .5; }
+html[data-theme="light"] [data-pat="arch-ivory"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-teal.svg'); --pat-o: .35; }
+html[data-theme="light"] .brand { color: var(--teal); }
+html[data-theme="light"] .site-header { box-shadow: 0 6px 20px -16px rgba(0,40,40,.4); }
+html[data-theme="light"] { --ok: #1d8a5a; --bad: #b8443a; --warn: #9a6d0c; }
+html[data-theme="light"] :is(.hero, .ticker, .brand-scene, .shop-band, .site-footer, .shop-hero, .mbar) { --ok: #4cbf8b; --bad: #e0705f; --warn: #e3b341; }
+html[data-theme="light"] :is(.btn-crimson, .nav a.cta) { color: var(--ivory); }
+html[data-theme="light"] .price-table td.sell { color: #f0c6dd; }
+/* صفحه‌هایی که کل زمینه‌شان عاجی است، در تم روشن هم روشن می‌مانند */
+html[data-theme="light"] :is(.shop-page, .blog-page, .about-page) { --ink: #1c2f2c; --ink-muted: #5a6b67; background: var(--bg); }
+/* کارت محصول (زمینه روشن ثابت) و کارت همکاران (زرشکی ثابت) */
+html[data-theme="light"] :is(.pcard, .pick-card.licensed, .drawer-panel) {
+  --bg: #003336; --cream: #eae0d5; --cream-2: #ded1c2; --ink: #3a0c29; --ink-muted: #6e5563; --muted: #b4c3bf; --line: #1d5f62;
+}
+html[data-theme="light"] .pick-card.licensed { color: var(--cream); }
