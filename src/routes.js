@@ -19,6 +19,15 @@ const st = () => store.get();
 // Express 4 خطاهای async را نمی‌گیرد
 const a = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// نوع سکه از کلید انگلیسی یا نام فارسی («امامی»، «نیم»، ...)
+const TYPE_ALIASES = { 'امامی': 'emami', 'تمام': 'emami', 'بهار': 'bahar', 'نیم': 'nim', 'ربع': 'rob', 'گرمی': 'gerami', 'پارسیان': 'parsian', 'سایر': 'other' };
+function typeOf(v) {
+  const s = String(v || '').trim();
+  if (!s) return null;
+  if (COIN_TYPES[s.toLowerCase()]) return s.toLowerCase();
+  for (const [k, key] of Object.entries(TYPE_ALIASES)) if (s.includes(k)) return key;
+  return null;
+}
 const COIN_TYPES = {
   emami: 'سکه تمام امامی',
   bahar: 'سکه تمام بهار آزادی',
@@ -91,6 +100,15 @@ const pushHistory = (o, status, by) => { o.history = [...(o.history || []), { st
 const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 
 // ---------------- عمومی ----------------
+// وضعیت معاملات: کلید اصلی + کلید هر طرف. خروجی null یعنی باز است.
+function tradeClosed(s, side = 'buy') {
+  if (!s.tradingOpen) return 'معاملات در حال حاضر بسته است.';
+  if (side === 'buy' && s.buyOpen === false) return 'خرید در حال حاضر بسته است.';
+  if (side === 'sell' && s.sellOpen === false) return 'فروش سکه و طلا به مجموعه در حال حاضر بسته است.';
+  return null;
+}
+const tradingView = (s) => ({ tradingOpen: !!s.tradingOpen, buyOpen: s.buyOpen !== false, sellOpen: s.sellOpen !== false });
+
 router.get('/site', a(async (req, res) => {
   const s = await st().settings();
   const c = content.siteContent(s);
@@ -101,7 +119,7 @@ router.get('/site', a(async (req, res) => {
     licenses: content.licenseList(c), licenseImage: c.licenseImage ? `/api/media/${c.licenseImage}` : '/img/parvane-kasb.jpg',
     phones: content.phoneList(c),
     identityCheck: identity.enabled(), provinces: PROVINCES,
-    notice: s.notice, tradingOpen: s.tradingOpen,
+    notice: s.notice, ...tradingView(s),
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
     telegram: s.telegram || config.telegramChannel || '', panelUrl: config.panelUrl,
     otpDemo: config.otpDemo && !config.kavenegarApiKey,
@@ -285,9 +303,10 @@ router.post('/me/profile', auth.requireUser, a(async (req, res) => {
 router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
   const u = req.user;
   const r = await prices.getBasePrices();
-  if (!r.settings.tradingOpen) return res.status(423).json({ error: 'معاملات در حال حاضر بسته است.' });
-  if (!u.type || !u.nationalCode) return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
   const side = req.body.side === 'sell' ? 'sell' : 'buy';
+  const closed = tradeClosed(r.settings, side);
+  if (closed) return res.status(423).json({ error: closed });
+  if (!u.type || !u.nationalCode) return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
   const tier = auth.tierOf(u);
   const list = prices.applyMargins(r.base, tier, r.settings);
   const item = list.find((i) => i.key === req.body.item && i.group !== 'market');
@@ -341,7 +360,8 @@ router.post('/orders/:id/quote', auth.requireUser, rateLimiter({ windowMs: 60_00
   if (o.status !== 'confirmed' || o.paidAt || o.side === 'sell') return res.status(409).json({ error: 'این سفارش در مرحله پرداخت نیست.' });
   if (quoteLeft(o) > 0) return res.json({ order: o, quoteLeftMs: quoteLeft(o) });
   const settings = await st().settings();
-  if (!settings.tradingOpen) return res.status(423).json({ error: 'معاملات در حال حاضر بسته است؛ در ساعت کاری دوباره تلاش کنید.' });
+  const closed = tradeClosed(settings, 'buy');
+  if (closed) return res.status(423).json({ error: closed });
   try { await requote(o); } catch (e) { return res.status(e.status || 502).json({ error: e.message }); }
   o.quotes = (o.quotes || 0) + 1;
   o.updatedAt = new Date().toISOString();
@@ -432,7 +452,8 @@ async function checkout(req, res) {
   const u = req.user;
   const b = req.body || {};
   const settings = await st().settings();
-  if (!settings.tradingOpen) return res.status(423).json({ error: 'فروشگاه در حال حاضر بسته است.' });
+  const closed = tradeClosed(settings, 'buy');
+  if (closed) return res.status(423).json({ error: closed });
   const want = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
   if (!want.length) return res.status(400).json({ error: 'سبد خرید خالی است.' });
 
@@ -607,24 +628,40 @@ router.post('/admin/orders/:id/status', a(async (req, res) => {
 // (قالب قدیمی بدون بارکد «کد,نوع,...» هم پذیرفته می‌شود)
 router.post('/admin/coins', a(async (req, res) => {
   const lines = String(req.body.lines || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  // مقدارهای پیش‌فرض این نوبت (نوع، وزن، سال، سری) برای ستون‌هایی که در خط خالی‌اند
+  const d = req.body.defaults || {};
+  const defType = typeOf(d.type) || 'emami';
   if (lines.length > 2000) return res.status(400).json({ error: 'در هر بار حداکثر ۲۰۰۰ کد ثبت کنید.' });
   const seen = new Set();
   const added = []; const errors = [];
   for (const [i, line] of lines.entries()) {
-    const f = line.split(/[,،\t;]/).map((x) => x.trim());
-    if (COIN_TYPES[f[1]]) f.splice(1, 0, ''); // قالب قدیمی بدون بارکد
-    const [rawCode, rawBarcode, type = 'emami', weight, year, batch] = f;
+    // جداکننده: کاما، تب (اکسل)، نقطه‌ویرگول؛ اگر هیچ‌کدام نبود، فاصله
+    const f = /[,،\t;]/.test(line) ? line.split(/[,،\t;]/) : line.split(/\s+/);
+    for (let k = 0; k < f.length; k++) f[k] = f[k].trim();
+    if (typeOf(f[1])) f.splice(1, 0, ''); // قالب قدیمی بدون بارکد
+    const [rawCode, rawBarcode, rawType, weight, year, batch] = f;
+    const type = rawType ? typeOf(rawType) : defType;
+    if (!type) { errors.push(`خط ${i + 1}: نوع «${rawType}» نامعتبر است`); continue; }
     const code = normalizeCoinCode(rawCode);
     const barcode = normalizeCoinCode(rawBarcode);
     if (!BARCODE_RE.test(code)) { errors.push(`خط ${i + 1}: کد نامعتبر`); continue; }
     if (barcode && !BARCODE_RE.test(barcode)) { errors.push(`خط ${i + 1}: بارکد نامعتبر`); continue; }
-    if (!COIN_TYPES[type]) { errors.push(`خط ${i + 1}: نوع «${type}» نامعتبر است`); continue; }
     if (seen.has(code) || (await st().get('coin', code))) { errors.push(`خط ${i + 1}: کد ${code} تکراری است`); continue; }
     if (barcode && (seen.has(barcode) || (await st().get('coin', barcode)) || (await st().findOne('coin', 'barcode', barcode)))) { errors.push(`خط ${i + 1}: بارکد ${barcode} تکراری است`); continue; }
-    const coin = { code, barcode: barcode || null, type, weight: parseNumber(weight) || null, purity: 900, year: toEnDigits(year || ''), batch: cleanText(batch, 30), status: 'valid', checks: 0, createdAt: new Date().toISOString() };
+    const coin = { code, barcode: barcode || null, type, weight: parseNumber(weight || d.weight) || null, purity: 900, year: toEnDigits(year || d.year || ''), batch: cleanText(batch || d.batch || '', 30), status: 'valid', checks: 0, createdAt: new Date().toISOString() };
     await st().put('coin', code, coin); seen.add(code); if (barcode) seen.add(barcode); added.push(code);
   }
-  res.json({ added: added.length, errors });
+  res.json({ added: added.length, codes: added, errors });
+}));
+
+// حذف کد اشتباه (فقط اگر هنوز استعلام نشده باشد)
+router.delete('/admin/coins/:code', a(async (req, res) => {
+  const code = normalizeCoinCode(req.params.code);
+  const c = await st().get('coin', code);
+  if (!c) return res.status(404).json({ error: 'کد پیدا نشد.' });
+  if (c.checks > 0) return res.status(409).json({ error: 'این کد استعلام شده و حذف نمی‌شود؛ وضعیتش را «مسدود» کنید.' });
+  await st().del('coin', code);
+  res.json({ ok: true });
 }));
 
 router.post('/admin/coins/:code/status', a(async (req, res) => {
@@ -682,6 +719,15 @@ router.post('/admin/products/:id/delete', a(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// کلیدهای سریع داشبورد: باز و بسته کردن معاملات
+router.post('/admin/trading', a(async (req, res) => {
+  const s = await st().settings();
+  const b = req.body || {};
+  for (const k of ['tradingOpen', 'buyOpen', 'sellOpen']) if (typeof b[k] === 'boolean') s[k] = b[k];
+  await st().saveSettings(s);
+  res.json(tradingView(s));
+}));
+
 router.post('/admin/settings', a(async (req, res) => {
   const s = await st().settings();
   const b = req.body || {};
@@ -703,7 +749,7 @@ router.post('/admin/settings', a(async (req, res) => {
     await prices.trackChanges(mp);
   }
   if (typeof b.useManualOnly === 'boolean') s.useManualOnly = b.useManualOnly;
-  if (typeof b.tradingOpen === 'boolean') s.tradingOpen = b.tradingOpen;
+  for (const k of ['tradingOpen', 'buyOpen', 'sellOpen']) if (typeof b[k] === 'boolean') s[k] = b[k];
   if (typeof b.notice === 'string') s.notice = cleanText(b.notice, 300);
   // شعب: هر خط «شهر | نشانی | تلفن»
   if (typeof b.branches === 'string') {

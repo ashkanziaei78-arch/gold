@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, toEn, time, steps, renderChrome, stepper } = MSC;
+  const { api, fmt, esc, $, toEn, time, steps, renderChrome, stepper, tradeClosed } = MSC;
   const qs = new URLSearchParams(location.search);
   let user = null;
   let prices = [];
@@ -95,6 +95,8 @@
   of.addEventListener('change', updateTotal);
   of.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const closed = await tradeClosed(of.side.value === 'sell' ? 'sell' : 'buy');
+    if (closed) { msg('order-msg', closed); return; }
     try {
       const r = await api('/orders', { body: { side: of.side.value, item: of.item.value, qty: toEn(of.qty.value), note: of.note.value } });
       msg('order-msg', 'سفارش ثبت شد. کارشناس برای تأیید تماس می‌گیرد.', 'ok');

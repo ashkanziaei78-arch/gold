@@ -81,6 +81,17 @@
       <div class="content">
         <!-- داشبورد -->
         <section data-pane="dashboard">
+          <article class="trade-panel" id="trade-panel" aria-labelledby="trade-title">
+            <div class="trade-main">
+              <h2 id="trade-title">وضعیت معاملات سایت</h2>
+              <p id="trade-state" class="trade-state">—</p>
+            </div>
+            <div class="trade-switches">
+              <label class="switch big"><input type="checkbox" role="switch" data-trade="tradingOpen"><span class="track" aria-hidden="true"></span><span><b>معاملات باز است</b><small>خاموش: مشتری سایت را می‌بیند و ثبت‌نام می‌کند، ولی نمی‌تواند خرید یا فروش کند.</small></span></label>
+              <label class="switch"><input type="checkbox" role="switch" data-trade="buyOpen"><span class="track" aria-hidden="true"></span><span><b>فروش به مشتری</b><small>خرید سکه و طلا و سبد خرید فروشگاه</small></span></label>
+              <label class="switch"><input type="checkbox" role="switch" data-trade="sellOpen"><span class="track" aria-hidden="true"></span><span><b>خرید از مشتری</b><small>مشتری سکه یا طلایش را به ما بفروشد</small></span></label>
+            </div>
+          </article>
           <div class="kpis">
             <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>سفارش‌های در انتظار</h2><p class="kv num" id="k-pending">—</p><p class="ks" id="k-pending-sub"></p></article>
             <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>فروش امروز (تومان)</h2><p class="kv num" id="k-today">—</p><p class="ks" id="k-today-sub"></p></article>
@@ -177,13 +188,52 @@
         <!-- سکه‌ها -->
         <section data-pane="coins" hidden>
           <div class="coins-grid">
-            <article class="card">
-              <div class="card-head"><h2>ثبت سکه‌های ضرب‌شده</h2></div>
-              <p class="help">هر خط یک سکه: <b>کد پشت سکه، بارکد بسته، نوع، وزن، سال، سری</b>. بارکد اختیاری است. ستون‌ها را می‌توانید مستقیم از اکسل کپی کنید.</p>
-              <p class="help">نوع‌ها: <span id="coin-types"></span></p>
-              <form id="coins-form">
-                <div class="field"><label for="coin-lines" class="sr">لیست سکه‌ها</label><textarea id="coin-lines" rows="9" class="code-in" placeholder="MSC10000001,6260000000017,emami,8.133,1403,A1"></textarea></div>
-                <button class="btn btn-crimson">ثبت لیست</button>
+            <article class="card coin-entry">
+              <div class="card-head"><h2>ثبت سکه</h2></div>
+              <fieldset class="seg" id="coin-mode">
+                <legend class="sr">روش ثبت</legend>
+                <label><input type="radio" name="cmode" value="scan" checked><span>تکی یا با بارکدخوان</span></label>
+                <label><input type="radio" name="cmode" value="bulk"><span>گروهی از اکسل</span></label>
+              </fieldset>
+
+              <fieldset class="batch">
+                <legend>مشخصات این سری <small>برای همه سکه‌هایی که الان ثبت می‌کنید</small></legend>
+                <div class="chips type-chips" id="coin-type-chips" role="radiogroup" aria-label="نوع سکه"></div>
+                <div class="batch-row">
+                  <div class="field"><label for="b-weight">وزن (گرم)</label><input id="b-weight" inputmode="decimal" dir="ltr" autocomplete="off"></div>
+                  <div class="field"><label for="b-year">سال ضرب</label><input id="b-year" inputmode="numeric" dir="ltr" placeholder="۱۴۰۴" autocomplete="off"></div>
+                  <div class="field"><label for="b-batch">سری <small>اختیاری</small></label><input id="b-batch" dir="ltr" placeholder="A1" autocomplete="off"></div>
+                </div>
+              </fieldset>
+
+              <form id="scan-form" data-cpane="scan" autocomplete="off">
+                <div class="scan-row">
+                  <div class="field"><label for="scan-code">کد پشت سکه</label><input id="scan-code" class="code-in" dir="ltr" spellcheck="false" placeholder="MSC10000001" required></div>
+                  <div class="field"><label for="scan-bar">بارکد بسته <small>اختیاری</small></label><input id="scan-bar" class="code-in" dir="ltr" spellcheck="false" placeholder="6260000000017"></div>
+                </div>
+                <div class="scan-actions">
+                  <button class="btn btn-crimson">ثبت سکه</button>
+                  <label class="check"><input type="checkbox" id="scan-next" checked> کد بعدی را خودکار پر کن</label>
+                </div>
+                <p class="help">با بارکدخوان: کد پشت سکه را اسکن کنید، با Enter به بارکد بسته می‌روید و Enter دوم سکه را ثبت می‌کند. اعداد فارسی و صفحه‌کلید فارسی خودکار درست می‌شوند.</p>
+                <div id="scan-msg" aria-live="polite"></div>
+                <h3 class="log-title" id="scan-log-title" hidden>ثبت‌شده در این نوبت <span class="num" id="scan-count"></span></h3>
+                <ul class="scan-log" id="scan-log"></ul>
+              </form>
+
+              <form id="coins-form" data-cpane="bulk" hidden>
+                <p class="help">هر خط یک سکه. فقط <b>کد پشت سکه</b> لازم است؛ ستون دوم بارکد بسته. ستون‌ها را مستقیم از اکسل کپی کنید. نوع، وزن، سال و سری از «مشخصات این سری» گرفته می‌شوند، مگر در خط نوشته شده باشند.</p>
+                <details class="range">
+                  <summary>ساخت خودکار کدهای پشت سر هم</summary>
+                  <div class="batch-row">
+                    <div class="field"><label for="r-start">کد اول</label><input id="r-start" class="code-in" dir="ltr" placeholder="MSC10000001"></div>
+                    <div class="field"><label for="r-count">تعداد</label><input id="r-count" inputmode="numeric" dir="ltr" placeholder="50"></div>
+                    <div class="field"><span class="label-sp" aria-hidden="true">&nbsp;</span><button type="button" class="btn btn-ghost" id="r-make">ساخت لیست</button></div>
+                  </div>
+                </details>
+                <div class="field"><label for="coin-lines">لیست سکه‌ها</label><textarea id="coin-lines" rows="9" class="code-in" dir="ltr" placeholder="MSC10000001	6260000000017&#10;MSC10000002	6260000000024"></textarea></div>
+                <div class="bulk-preview" id="bulk-preview" aria-live="polite"></div>
+                <button class="btn btn-crimson" id="bulk-submit" disabled>ثبت لیست</button>
               </form>
               <div id="coins-msg"></div>
             </article>

@@ -268,9 +268,22 @@ const MSC = (() => {
     t.innerHTML = html; t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
   }
-  document.addEventListener('click', (e) => {
+  // وضعیت معاملات (کلید داشبورد ادمین). null یعنی باز است.
+  async function tradeClosed(side = 'buy') {
+    try {
+      const s = await site();
+      if (!s.tradingOpen) return 'معاملات در حال حاضر بسته است. لطفاً بعداً دوباره سر بزنید.';
+      if (side === 'buy' && s.buyOpen === false) return 'خرید در حال حاضر بسته است.';
+      if (side === 'sell' && s.sellOpen === false) return 'فروش سکه و طلا به مجموعه در حال حاضر بسته است.';
+    } catch { /* سرور جواب نداد؛ سرور هنگام ثبت دوباره بررسی می‌کند */ }
+    return null;
+  }
+  document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-add]');
     if (!b || b.disabled) return;
+    e.preventDefault();
+    const closed = await tradeClosed('buy');
+    if (closed) { toast(closed); return; }
     cart.add(b.dataset.add, 1);
     if (!openCart()) toast('به سبد خرید اضافه شد.');
   });
@@ -292,5 +305,5 @@ const MSC = (() => {
     }).join('')}</ol>`;
   }
 
-  return { flowOf, stepper, stageTitle, LOGO, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  return { tradeClosed, flowOf, stepper, stageTitle, LOGO, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();

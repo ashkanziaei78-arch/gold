@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, cart, productCard, barArt, toast, ago, renderChrome, openCart } = MSC;
+  const { api, fmt, esc, $, cart, productCard, barArt, toast, ago, renderChrome, openCart, tradeClosed } = MSC;
   const id = document.querySelector('main').dataset.product || '';
   let product = null;
   let qty = 1;
@@ -20,11 +20,15 @@
 
   $('#q-plus').addEventListener('click', () => { qty = Math.min(100, qty + 1); paint(); });
   $('#q-minus').addEventListener('click', () => { qty = Math.max(1, qty - 1); paint(); });
-  $('#pd-add').addEventListener('click', () => {
+  $('#pd-add').addEventListener('click', async () => {
+    const closed = await tradeClosed('buy'); if (closed) { toast(closed); return; }
     cart.add(product.id, qty);
     if (!openCart()) toast(`${esc(product.title)} به سبد اضافه شد.`);
   });
-  $('#pd-now').addEventListener('click', () => { cart.add(product.id, qty); location.href = '/checkout'; });
+  $('#pd-now').addEventListener('click', async () => {
+    const closed = await tradeClosed('buy'); if (closed) { toast(closed); return; }
+    cart.add(product.id, qty); location.href = '/checkout';
+  });
 
   async function load() {
     const [r, pr] = await Promise.all([api('/products/' + encodeURIComponent(id)), api('/prices').catch(() => null)]);

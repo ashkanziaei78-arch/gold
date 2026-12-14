@@ -15,7 +15,9 @@ const DEFAULT_SETTINGS = {
   },
   manualPrices: {},
   useManualOnly: false,
-  tradingOpen: true,
+  tradingOpen: true,  // کلید اصلی معاملات
+  buyOpen: true,      // فروش به مشتری (خرید مشتری و فروشگاه)
+  sellOpen: true,     // خرید از مشتری (فروش مشتری به مجموعه)
   notice: '',
   retailOrderCap: 1_000_000_000,
   meltedClicks: 0,

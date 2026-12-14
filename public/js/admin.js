@@ -16,6 +16,7 @@
   // ---------- داشبورد ----------
   function renderDashboard() {
     const d = data;
+    renderTrading(d.settings);
     const pending = d.orders.filter((o) => o.status === 'pending');
     const today = d.orders.filter((o) => isToday(o.createdAt) && o.status !== 'cancelled');
     const lic = d.users.filter((u) => u.type === 'licensed' && u.status === 'pending');
@@ -177,8 +178,8 @@
   // ---------- سکه‌ها ----------
   function renderCoins() {
     const d = data;
-    $('#coin-types').innerHTML = Object.entries(d.coinTypes).map(([k, v]) => `<code>${esc(k)}</code> ${esc(v)}`).join('، ');
     $('#coins-total').textContent = fmt(d.coins.total);
+    renderTypeChips();
     const q = norm(view.coinQ);
     const rows = d.coins.recent.filter((c) => !q || norm(c.code + ' ' + (c.barcode || '')).includes(q));
     $('#coins-body').innerHTML = rows.map((c) => `<tr>
@@ -441,14 +442,132 @@
     } catch (err) { msg('product-msg', err.message); }
   });
 
+  // ---------- کلیدهای معاملات در داشبورد ----------
+  function renderTrading(s) {
+    const v = { tradingOpen: !!s.tradingOpen, buyOpen: s.buyOpen !== false, sellOpen: s.sellOpen !== false };
+    document.querySelectorAll('[data-trade]').forEach((i) => { i.checked = v[i.dataset.trade]; i.disabled = i.dataset.trade !== 'tradingOpen' && !v.tradingOpen; });
+    const open = v.tradingOpen && (v.buyOpen || v.sellOpen);
+    $('#trade-panel').classList.toggle('closed', !open);
+    $('#trade-state').textContent = !v.tradingOpen ? 'بسته — مشتری‌ها فقط سایت را می‌بینند'
+      : v.buyOpen && v.sellOpen ? 'باز — خرید و فروش فعال است'
+      : v.buyOpen ? 'فقط فروش به مشتری باز است' : v.sellOpen ? 'فقط خرید از مشتری باز است' : 'بسته — هر دو طرف خاموش است';
+  }
+  $('#trade-panel').addEventListener('change', async (e) => {
+    const i = e.target.closest('[data-trade]'); if (!i) return;
+    i.disabled = true;
+    try {
+      const v = await api('/admin/trading', { body: { [i.dataset.trade]: i.checked } });
+      Object.assign(data.settings, v); renderTrading(data.settings);
+      if ($('#settings-form').tradingOpen) $('#settings-form').tradingOpen.checked = v.tradingOpen;
+      toast(i.dataset.trade === 'tradingOpen' ? (v.tradingOpen ? 'معاملات باز شد.' : 'معاملات بسته شد.') : 'ذخیره شد.');
+    } catch (err) { i.checked = !i.checked; toast(err.message); renderTrading(data.settings); }
+  });
+
+  // ---------- ثبت سکه: تکی/بارکدخوان و گروهی ----------
+  // بارکدخوان روی صفحه‌کلید فارسی حروف فارسی تایپ می‌کند؛ به حرف لاتین همان کلید برمی‌گردانیم.
+  const FA_KEYS = { 'ض': 'q', 'ص': 'w', 'ث': 'e', 'ق': 'r', 'ف': 't', 'غ': 'y', 'ع': 'u', 'ه': 'i', 'خ': 'o', 'ح': 'p', 'ش': 'a', 'س': 's', 'ی': 'd', 'ي': 'd', 'ب': 'f', 'ل': 'g', 'ا': 'h', 'ت': 'j', 'ن': 'k', 'م': 'l', 'ظ': 'z', 'ط': 'x', 'ز': 'c', 'ر': 'v', 'ذ': 'b', 'د': 'n', 'پ': 'm', 'ئ': 'm', 'و': ',',
+    // لایه Shift صفحه‌کلید فارسی (بارکدخوان حروف بزرگ را با Shift می‌فرستد)
+    'ْ': 'q', 'ٌ': 'w', 'ٍ': 'e', 'ً': 'r', 'ُ': 't', 'ِ': 'y', 'َ': 'u', 'ّ': 'i', 'ؤ': 'a', 'ي': 'd', 'إ': 'f', 'أ': 'g', 'آ': 'h', 'ة': 'j', 'ك': 'z', 'ژ': 'c', 'ء': 'm', '»': 'k', '«': 'l' };
+  const cleanCode = (s) => toEn(String(s || '')).replace(/[\u0600-\u06FF\u00AB\u00BB]/g, (ch) => FA_KEYS[ch] || '').toUpperCase().replace(/[\s\-_]/g, '');
+  const CODE_OK = /^[A-Z0-9]{6,24}$/;
+  // کد بعدی: عدد انتهای کد یکی زیاد می‌شود و طولش حفظ می‌شود (MSC0099 → MSC0100)
+  const nextCode = (c) => { const m = /^(.*?)(\d+)$/.exec(c); if (!m) return ''; const n = String(BigInt(m[2]) + 1n).padStart(m[2].length, '0'); return m[1] + n; };
+  // وزن استاندارد هر نوع (قابل تغییر)
+  const STD_WEIGHT = { emami: '8.133', bahar: '8.133', nim: '4.066', rob: '2.033' };
+  let coinType = 'emami';
+  function renderTypeChips() {
+    if (!data) return;
+    $('#coin-type-chips').innerHTML = Object.entries(data.coinTypes).map(([k, v]) =>
+      `<button type="button" role="radio" aria-checked="${k === coinType}" aria-pressed="${k === coinType}" data-ctype="${esc(k)}">${esc(v)}</button>`).join('');
+  }
+  $('#coin-type-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ctype]'); if (!b) return;
+    const prevStd = STD_WEIGHT[coinType] || '';
+    coinType = b.dataset.ctype;
+    // وزن را فقط وقتی عوض کن که کاربر دستی چیز دیگری ننوشته باشد
+    if ($('#b-weight').value === prevStd || !$('#b-weight').value) $('#b-weight').value = STD_WEIGHT[coinType] || '';
+    renderTypeChips(); refreshPreview();
+  });
+  $('#b-weight').value = STD_WEIGHT.emami;
+  const batchDefaults = () => ({ type: coinType, weight: toEn($('#b-weight').value), year: toEn($('#b-year').value), batch: $('#b-batch').value.trim() });
+
+  $('#coin-mode').addEventListener('change', (e) => {
+    document.querySelectorAll('[data-cpane]').forEach((f) => { f.hidden = f.dataset.cpane !== e.target.value; });
+    msg('coins-msg', '');
+    (e.target.value === 'scan' ? $('#scan-code') : $('#coin-lines')).focus();
+  });
+
+  // تکی: Enter در کد → بارکد؛ Enter در بارکد → ثبت
+  $('#scan-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#scan-bar').focus(); } });
+  for (const id of ['scan-code', 'scan-bar']) {
+    $('#' + id).addEventListener('input', (e) => { const v = cleanCode(e.target.value); if (v !== e.target.value) e.target.value = v; e.target.classList.toggle('bad', !!v && !CODE_OK.test(v)); });
+  }
+  let scanCount = 0;
+  $('#scan-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = cleanCode($('#scan-code').value); const bar = cleanCode($('#scan-bar').value);
+    if (!CODE_OK.test(code)) { msg('scan-msg', 'کد پشت سکه باید ۶ تا ۲۴ حرف انگلیسی یا عدد باشد.'); $('#scan-code').focus(); return; }
+    if (bar && !CODE_OK.test(bar)) { msg('scan-msg', 'بارکد باید ۶ تا ۲۴ حرف انگلیسی یا عدد باشد.'); $('#scan-bar').focus(); return; }
+    if (bar && bar === code) { msg('scan-msg', 'کد پشت سکه و بارکد بسته نباید یکی باشند.'); $('#scan-bar').focus(); return; }
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    try {
+      const r = await api('/admin/coins', { body: { lines: `${code},${bar}`, defaults: batchDefaults() } });
+      if (r.errors.length) { msg('scan-msg', r.errors[0].replace(/^خط ۱: |^خط 1: /, '')); $('#scan-code').select(); return; }
+      msg('scan-msg', '');
+      scanCount++;
+      $('#scan-log-title').hidden = false; $('#scan-count').textContent = `(${fmt(scanCount)})`;
+      $('#scan-log').insertAdjacentHTML('afterbegin', `<li data-code="${esc(code)}"><svg class="ic ok" aria-hidden="true"><use href="#i-check"/></svg><b class="code">${esc(code)}</b>${bar ? `<span class="code">${esc(bar)}</span>` : '<span class="muted-s">بدون بارکد</span>'}<span class="muted-s">${esc(data.coinTypes[coinType])}</span><button type="button" class="link-btn" data-undo="${esc(code)}">حذف</button></li>`);
+      $('#scan-code').value = $('#scan-next').checked ? nextCode(code) : '';
+      $('#scan-bar').value = '';
+      ($('#scan-next').checked && $('#scan-code').value ? $('#scan-bar') : $('#scan-code')).focus();
+      load({ keepSettings: true });
+    } catch (err) { msg('scan-msg', err.message); } finally { if (btn) btn.disabled = false; }
+  });
+  $('#scan-log').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-undo]'); if (!b) return;
+    try {
+      await api(`/admin/coins/${encodeURIComponent(b.dataset.undo)}`, { method: 'DELETE' });
+      b.closest('li').remove(); scanCount--; $('#scan-count').textContent = `(${fmt(scanCount)})`;
+      toast('کد حذف شد.'); load({ keepSettings: true });
+    } catch (err) { toast(err.message); }
+  });
+
+  // گروهی: پیش‌نمایش زنده قبل از ثبت
+  const bulkLines = () => $('#coin-lines').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  function refreshPreview() {
+    const lines = bulkLines(); const seen = new Set(); const bad = [];
+    lines.forEach((l, i) => {
+      const f = /[,،\t;]/.test(l) ? l.split(/[,،\t;]/) : l.split(/\s+/);
+      const code = cleanCode(f[0]); const bar = cleanCode(f[1]);
+      if (!CODE_OK.test(code)) bad.push(`خط ${fmt(i + 1)}: کد «${f[0]}» نامعتبر`);
+      else if (seen.has(code)) bad.push(`خط ${fmt(i + 1)}: کد ${code} در لیست تکرار شده`);
+      else if (bar && !/[\u0600-\u06FF]/.test(f[1]) && !CODE_OK.test(bar)) bad.push(`خط ${fmt(i + 1)}: بارکد نامعتبر`);
+      seen.add(code); if (bar) seen.add(bar);
+    });
+    const ok = lines.length - bad.length;
+    $('#bulk-preview').innerHTML = !lines.length ? '' : `<p><b class="num">${fmt(lines.length)}</b> خط · <span class="good">${fmt(ok)} آماده ثبت</span>${bad.length ? ` · <span class="bad-t">${fmt(bad.length)} خطا</span>` : ''} · نوع: ${esc(data ? data.coinTypes[coinType] : '')}</p>${bad.length ? `<ul>${bad.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('')}${bad.length > 6 ? `<li>و ${fmt(bad.length - 6)} خطای دیگر</li>` : ''}</ul>` : ''}`;
+    $('#bulk-submit').disabled = !lines.length || bad.length > 0;
+    $('#bulk-submit').textContent = lines.length ? `ثبت ${fmt(lines.length)} سکه` : 'ثبت لیست';
+  }
+  $('#coin-lines').addEventListener('input', refreshPreview);
+  $('#r-make').addEventListener('click', () => {
+    let c = cleanCode($('#r-start').value); const n = Math.min(2000, parseInt(toEn($('#r-count').value), 10) || 0);
+    if (!CODE_OK.test(c) || !/\d$/.test(c) || n < 1) { toast('کد اول باید به عدد ختم شود و تعداد را وارد کنید.'); return; }
+    const out = []; for (let i = 0; i < n; i++) { out.push(c); c = nextCode(c); }
+    const cur = $('#coin-lines').value.trim();
+    $('#coin-lines').value = (cur ? cur + '\n' : '') + out.join('\n');
+    refreshPreview();
+  });
   $('#coins-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const lines = bulkLines().map((l) => { const f = /[,،\t;]/.test(l) ? l.split(/[,،\t;]/) : l.split(/\s+/); f[0] = cleanCode(f[0]); if (f[1] && !/[\u0600-\u06FF]{2,}/.test(f[1])) f[1] = cleanCode(f[1]); return f.join(','); });
+    $('#bulk-submit').disabled = true;
     try {
-      const r = await api('/admin/coins', { body: { lines: toEn($('#coin-lines').value) } });
-      msg('coins-msg', `${fmt(r.added)} کد ثبت شد.${r.errors.length ? ' خطاها: ' + r.errors.join(' | ') : ''}`, r.errors.length ? 'error' : 'ok');
+      const r = await api('/admin/coins', { body: { lines: lines.join('\n'), defaults: batchDefaults() } });
+      msg('coins-msg', `${fmt(r.added)} سکه ثبت شد.${r.errors.length ? ' خطاها: ' + r.errors.join(' | ') : ''}`, r.errors.length ? 'error' : 'ok');
       if (r.added && !r.errors.length) $('#coin-lines').value = '';
-      load({ keepSettings: true });
-    } catch (err) { msg('coins-msg', err.message); }
+      refreshPreview(); load({ keepSettings: true });
+    } catch (err) { msg('coins-msg', err.message); refreshPreview(); }
   });
 
   // وضعیت کانال‌های خبررسانی (کلیدها فقط در متغیرهای محیطی سرور هستند)

@@ -1169,7 +1169,6 @@ body.drawer-open { overflow: hidden; }
 [data-pat]::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-repeat: repeat; background-position: center calc(var(--p, .5) * -220px); opacity: var(--pat-o, .45); }
 [data-pat="arch-teal"]::before { background-image: url('/img/brand/pattern-arch-teal.svg'); background-size: 54px auto; }
-[data-pat="arch-burgundy"]::before { background-image: url('/img/brand/pattern-arch-burgundy.svg'); background-size: 54px auto; --pat-o: .7; }
 [data-pat="arch-ivory"]::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); background-size: 54px auto; --pat-o: .55; }
 [data-pat="sign-light"]::before { background-image: url('/img/brand/pattern-sign-light.svg'); background-size: 120px auto; --pat-o: 1; }
 [data-pat="sign-dark"]::before { background-image: url('/img/brand/pattern-sign-dark.svg'); background-size: 120px auto; --pat-o: 1; }
@@ -1194,67 +1193,124 @@ html.fx .site-header .wrap { transition: min-height 250ms var(--ease-out); }
 html.fx.scrolled .site-header .wrap { min-height: 58px; }
 html.fx.scrolled .site-header { box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 
-/* هر عنوان: خط زیر عنوان با اسکرول کشیده می‌شود و نشان برند می‌چرخد */
-html.fx h2::after { scale: var(--e, 1) 1; transform-origin: right; }
-html.fx .section-head.center h2::after { transform-origin: center; }
+/* حرکت‌ها فقط جایی که به خواندن کمک می‌کنند: هیرو، صحنه نشان، فروشگاه، مشتریان، روند خرید، فوتر */
 html.fx .section-head.center h2::before { rotate: calc((1 - var(--e, 1)) * -180deg); scale: calc(.4 + .6 * var(--e, 1)); }
 
-/* هیرو: ساین می‌چرخد، نوشته‌ها از هم باز می‌شوند، ماشین‌حساب شناور می‌شود */
+/* هیرو: ساین می‌چرخد و نوشته‌ها هنگام خروج از هم باز می‌شوند */
 html.fx .hero-sign { rotate: calc(var(--o, 0) * 140deg); scale: calc(1 - var(--o, 0) * .35); }
 html.fx .hero-fa { translate: calc(var(--o, 0) * -90px) 0; }
-html.fx .hero .latin { translate: calc(var(--o, 0) * 120px) 0; letter-spacing: calc(var(--o, 0) * 6px); }
-html.fx .hero .calc, html.fx .hero-grid > :last-child { translate: 0 calc(var(--o, 0) * -70px); }
-
-/* اسلایدر بالای صفحه: هنگام خروج کمی عقب می‌رود */
-html.fx .slider .slides { scale: calc(1 - var(--o, 0) * .08); }
-
-/* اصالت‌سنجی: کارت از عمق جلو می‌آید */
-html.fx .verify-card { scale: calc(.9 + .1 * var(--e, 1)); rotate: calc((1 - var(--e, 1)) * -2.5deg); }
-html.fx .verify .trail-wrap { translate: calc((1 - var(--e, 1)) * -80px) 0; }
-
-/* چرا ملک ثابت: ستون‌ها از دو طرف، تصویر وسط می‌چرخد */
-html.fx #services .adv-col li { --l: clamp(0, calc(var(--e, 1) * 1.5 - var(--n, 0) * .18), 1); }
-html.fx #services .adv-col:first-of-type li { translate: calc((1 - var(--l)) * 90px) 0; }
-html.fx #services .adv-col:last-of-type li { translate: calc((1 - var(--l)) * -90px) 0; }
-html.fx #services .adv-art { rotate: calc((1 - var(--e, 1)) * 12deg); scale: calc(.8 + .2 * var(--e, 1)); }
-
-/* نرخ لحظه‌ای: جدول از راست باز می‌شود */
-html.fx #prices .price-table, html.fx #prices .coin-cards { clip-path: inset(0 0 0 calc((1 - var(--e, 1)) * 100%)); }
+html.fx .hero .latin { translate: calc(var(--o, 0) * 120px) 0; }
+html.fx .hero .calc { translate: 0 calc(var(--o, 0) * -70px); }
 
 /* فروشگاه: کارت‌ها پلکانی از کنار می‌آیند */
 html.fx .pcard { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .14), 1);
   translate: calc((1 - var(--l)) * -70px) calc((1 - var(--l)) * 40px); rotate: calc((1 - var(--l)) * -5deg); }
 
-/* بازار: نمودارها بزرگ می‌شوند */
-html.fx #market .mkt { scale: calc(.9 + .1 * var(--e, 1)); }
-
 /* مشتریان: دو کارت از دو طرف به هم می‌رسند */
 html.fx #customers .cust:nth-child(1) { translate: calc((1 - var(--e, 1)) * 140px) 0; rotate: calc((1 - var(--e, 1)) * 4deg); }
 html.fx #customers .cust:nth-child(2) { translate: calc((1 - var(--e, 1)) * -140px) 0; rotate: calc((1 - var(--e, 1)) * -4deg); }
-
-/* شعبه‌ها: ورق می‌خورند */
-html.fx .branch { --l: clamp(0, calc(var(--e, 1) * 1.5 - var(--n, 0) * .2), 1); rotate: x calc((1 - var(--l)) * 70deg); transform-origin: top; }
-
-/* بنر آب‌شده: از دور نزدیک می‌شود */
-html.fx .poster-app { scale: calc(.86 + .14 * var(--e, 1)); }
 
 /* روند خرید: قدم‌ها یکی‌یکی بالا می‌آیند و دایره‌ها پر می‌شوند */
 html.fx .steps li { --l: clamp(0, calc(var(--e, 1) * 1.7 - var(--n, 0) * .22), 1); translate: 0 calc((1 - var(--l)) * 70px); }
 html.fx .steps li::before { scale: var(--l); }
 
-/* پرسش‌ها: از چپ وارد می‌شوند */
-html.fx #faq details { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .12), 1); translate: calc((1 - var(--l)) * -60px) 0; }
-
 /* فوتر: ساین می‌چرخد و می‌نشیند */
 html.fx .foot-logo .logo-sign { rotate: calc((1 - var(--e, 1)) * -200deg); scale: calc(.5 + .5 * var(--e, 1)); }
 
-/* بلاگ و کارت‌های سکه */
-html.fx .post-card, html.fx .coin-card { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .15), 1); translate: 0 calc((1 - var(--l)) * 50px); }
+/* ---------- صحنه نشان (لوگوی بزرگ) ---------- */
+.brand-scene { background: var(--burgundy); color: var(--ivory); fill: currentColor; }
+.bs-stage { min-height: 78vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 72px 20px; text-align: center; }
+.bs-sign { position: relative; width: min(52vw, 400px); aspect-ratio: 303.87 / 239.74; }
+.bs-sign::before { content: ''; position: absolute; inset: -18%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(217,169,63,.28), transparent); scale: var(--glow, 1); }
+.bs-half { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; }
+.bs-r { clip-path: inset(0 0 0 50%); }
+.bs-l { clip-path: inset(0 50% 0 0); }
+.bs-fa { width: min(74vw, 560px); aspect-ratio: 496.71 / 98.01; fill: currentColor; }
+.bs-en { width: min(56vw, 380px); aspect-ratio: 435.68 / 87.08; fill: currentColor; opacity: .75; }
+.bs-line { margin: 6px 0 0; color: rgba(234,224,213,.8); font-size: clamp(1rem, 2.2vw, 1.25rem); }
+.bs-line::before, .bs-line::after { content: ''; display: inline-block; vertical-align: middle; width: 42px; height: 1px; margin-inline: 12px; background: var(--metal); }
+
+/* با حرکت: صحنه چسبیده می‌ماند و با اسکرول ساخته می‌شود */
+html.fx .brand-scene { height: 260vh; }
+html.fx .bs-stage { position: sticky; top: 0; height: 100vh; min-height: 0; padding-block: 40px; }
+html.fx .brand-scene { --k1: clamp(0, calc(var(--k, 1) * 2.4), 1); --k2: clamp(0, calc((var(--k, 1) - .42) * 4), 1);
+  --k3: clamp(0, calc((var(--k, 1) - .62) * 4), 1); --k4: clamp(0, calc((var(--k, 1) - .78) * 5), 1); }
+html.fx .bs-r { translate: calc((1 - var(--k1)) * 34vw) 0; rotate: calc((1 - var(--k1)) * 18deg); }
+html.fx .bs-l { translate: calc((1 - var(--k1)) * -34vw) 0; rotate: calc((1 - var(--k1)) * -18deg); }
+html.fx .bs-sign { scale: calc(1.25 - var(--k2) * .25); }
+html.fx .bs-sign::before { --glow: var(--k1); opacity: var(--k1); }
+/* نوشته فارسی از راست به چپ «نوشته» می‌شود */
+html.fx .bs-fa { clip-path: inset(0 0 0 calc((1 - var(--k2)) * 100%)); }
+html.fx .bs-en { opacity: calc(var(--k3) * .75); letter-spacing: 0; translate: 0 calc((1 - var(--k3)) * 24px); }
+html.fx .bs-line { opacity: var(--k4); translate: 0 calc((1 - var(--k4)) * 16px); }
 
 @media (max-width: 720px) {
-  html.fx #services .adv-col li, html.fx #customers .cust { translate: 0 calc((1 - var(--e, 1)) * 40px); rotate: none; }
+  html.fx #customers .cust { translate: 0 calc((1 - var(--e, 1)) * 40px); rotate: none; }
+  html.fx .brand-scene { height: 220vh; }
+  html.fx .bs-r { translate: calc((1 - var(--k1)) * 45vw) 0; }
+  html.fx .bs-l { translate: calc((1 - var(--k1)) * -45vw) 0; }
   html.fx .pcard { rotate: none; }
 }
 @media (prefers-reduced-motion: reduce) { .scroll-bar { display: none; } }
 /* اسلاید افقی بخش‌ها نباید اسکرول افقی بسازد (clip چسبندگی هدر را خراب نمی‌کند) */
 html, body { overflow-x: clip; }
+
+/* ---------- پنل ادمین: کلیدهای معاملات ---------- */
+.trade-panel { display: grid; grid-template-columns: minmax(200px, .8fr) 2fr; gap: 20px; align-items: center; margin-bottom: 18px; padding: 20px 22px;
+  border-radius: 18px; color: var(--ivory); background: url('/img/brand/pattern-sign-dark.svg') center / 110px auto repeat, var(--teal); }
+.trade-panel.closed { background-color: var(--burgundy); }
+.trade-panel h2 { margin: 0; font-family: var(--font); font-size: 1rem; font-weight: 700; color: var(--ivory); }
+.trade-panel h2::after { display: none; }
+.trade-state { margin: 6px 0 0; font-size: 1.25rem; font-weight: 800; }
+.trade-switches { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 12px; }
+.switch { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: rgba(234,224,213,.1); border: 1px solid rgba(234,224,213,.2); cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { flex: none; position: relative; width: 46px; height: 26px; border-radius: 99px; background: rgba(234,224,213,.3); transition: background .2s; margin-top: 2px; }
+.switch .track::after { content: ''; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ivory); transition: translate .2s var(--ease-out); }
+.switch input:checked + .track { background: #3aa46e; }
+.switch input:checked + .track::after { translate: -20px 0; }
+.switch input:focus-visible + .track { outline: 2px solid var(--ivory); outline-offset: 3px; }
+.switch input:disabled ~ * { opacity: .5; }
+.switch b { display: block; font-size: .98rem; }
+.switch small { display: block; margin-top: 3px; font-size: .8rem; line-height: 1.6; color: rgba(234,224,213,.75); }
+.switch.big { background: rgba(234,224,213,.16); }
+@media (max-width: 980px) { .trade-panel, .trade-switches { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .switch .track, .switch .track::after { transition: none; } }
+
+/* ---------- پنل ادمین: ثبت سکه ---------- */
+.coin-entry .seg { margin-bottom: 16px; }
+.coin-entry fieldset.batch { margin: 0 0 16px; padding: 14px; border: 1px solid var(--cream-line); border-radius: 14px; background: var(--cream); }
+.coin-entry legend { padding: 0 6px; font-weight: 700; font-size: .92rem; }
+.coin-entry legend small, .coin-entry label small { font-weight: 400; color: var(--ink-muted); font-size: .8rem; }
+.type-chips { margin-bottom: 12px; }
+.batch-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end; }
+.batch-row .field, .scan-row .field { margin: 0; }
+.scan-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.coin-entry .code-in { font-family: var(--mono); font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; }
+.coin-entry input.bad { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(107,26,77,.18); }
+.scan-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 14px 0 6px; }
+.log-title { margin: 16px 0 8px; font-size: .92rem; font-family: var(--font); }
+.log-title::after { display: none; }
+.scan-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.scan-log li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--cream); border: 1px solid var(--cream-line); font-size: .9rem; }
+.scan-log li:first-child { animation: logIn .35s var(--ease-out); }
+.scan-log .ok { width: 18px; height: 18px; color: #2f8a5b; }
+.scan-log .link-btn { margin-inline-start: auto; }
+.link-btn { background: none; border: 0; padding: 4px 6px; color: var(--crimson); font: inherit; font-size: .86rem; cursor: pointer; text-decoration: underline; }
+@keyframes logIn { from { opacity: 0; translate: 0 -6px; } }
+.range { margin: 0 0 12px; }
+.range summary { cursor: pointer; font-weight: 700; color: var(--crimson); margin-bottom: 10px; }
+.label-sp { display: block; }
+.bulk-preview { margin: 8px 0 12px; font-size: .9rem; }
+.bulk-preview p { margin: 0; }
+.bulk-preview ul { margin: 6px 0 0; padding-inline-start: 18px; color: var(--crimson); }
+.bulk-preview .good { color: #2f8a5b; font-weight: 700; }
+.bulk-preview .bad-t { color: var(--crimson); font-weight: 700; }
+.admin-body .btn-ghost { color: var(--ink); border-color: var(--cream-line); }
+@media (max-width: 700px) { .batch-row, .scan-row { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .scan-log li:first-child { animation: none; } }
+.coin-entry details.range { background: none; border: 0; border-radius: 0; padding: 0; margin: 0 0 12px; }
+.coin-entry details.range summary { color: var(--crimson); }
+.coin-entry details.range .batch-row { padding: 12px; border-radius: 12px; background: var(--cream); border: 1px solid var(--cream-line); }
+.batch-row .btn { white-space: nowrap; width: 100%; }

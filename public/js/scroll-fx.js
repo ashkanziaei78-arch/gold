@@ -8,7 +8,7 @@
   // پترن هر بخش (بدون حرکت هم نمایش داده می‌شود)
   const PATS = [
     ['.hero', 'arch-teal'], ['.verify', 'sign-light'], ['#services', 'sign-light'],
-    ['#prices', 'arch-teal'], ['#shop', 'arch-burgundy'], ['#market', 'sign-dark'],
+    ['#prices', 'arch-teal'], ['.brand-scene', 'sign-dark'], ['#market', 'sign-dark'],
     ['#customers', 'arch-ivory'], ['#branches', 'arch-teal'], ['.poster-band', 'sign-dark'],
     ['section.block.alt:not([id])', 'sign-dark'], ['#faq', 'arch-teal'],
     ['.site-footer', 'sign-dark'], ['.shop-hero', 'arch-teal'],
@@ -24,6 +24,8 @@
   }
   decorate();
 
+  // حرکت فقط در صفحه اصلی؛ بقیه صفحه‌ها فقط پترن دارند
+  if (!document.querySelector('.hero')) return;
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
   html.classList.add('fx');
 
@@ -52,6 +54,8 @@
       set(el, '--p', clamp((vh - r.top) / (vh + r.height)));
       set(el, '--e', clamp((vh - r.top) / (vh * 0.75)));
       set(el, '--o', clamp(-r.top / Math.max(r.height, 1)));
+      // پیشرفت در طول چسبیدن (برای صحنه نشان)
+      if (r.height > vh) set(el, '--k', clamp(-r.top / (r.height - vh)));
     }
   }
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };

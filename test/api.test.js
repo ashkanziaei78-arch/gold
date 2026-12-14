@@ -157,7 +157,7 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   assert.equal((await call('buyer', '/auth/otp', { mobile: '09129990000', nationalCode: '1000000028' })).status, 409);
   const o = await call('buyer', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028' });
   await call('buyer', '/auth/verify', { mobile: '09125556677', code: o.json.dev });
-  assert.equal((await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0499370899' })).status, 400);
+  assert.equal((await call('buyer', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0012345679' })).status, 400);
 
   // پرداخت: مشخصات و نشانی
   const bad = await call('buyer', '/checkout', { items: [{ id: first.id, qty: 1 }], fullName: 'مریم احمدی', nationalCode: '1000000028', delivery: 'post', province: 'یزد', city: 'یزد', address: 'خیابان امام، کوچه ۱۲، پلاک ۴', plaque: '4', postalCode: '123' });
@@ -364,4 +364,40 @@ test('order flow: review → admin confirm with final amount → pay → stages;
   const ov = (await call('admin', '/admin/overview')).json;
   assert.equal(ov.smsTexts.shipped.text, 'مرسوله {order} ارسال شد{tracking}');
   assert.ok(ov.smsTexts.confirmed.text.includes('{link}'));
+});
+
+test('dashboard trading switches close buy and sell separately; coin entry uses batch defaults', async () => {
+  await call('admin', '/admin/login', { password: 'secret-admin' });
+  const o = await call('tr', '/auth/otp', { mobile: '09127778899', nationalCode: '0012345679', acceptTerms: true });
+  await call('tr', '/auth/verify', { mobile: '09127778899', code: o.json.dev });
+  await call('tr', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0012345679' });
+
+  let s = await call('admin', '/admin/trading', { sellOpen: false });
+  assert.deepEqual(s.json, { tradingOpen: true, buyOpen: true, sellOpen: false });
+  assert.equal((await call('anon', '/site')).json.sellOpen, false);
+  const sell = await call('tr', '/orders', { side: 'sell', item: 'emami', qty: 1 });
+  assert.equal(sell.status, 423);
+  assert.match(sell.json.error, /فروش/);
+  const buy = await call('tr', '/orders', { side: 'buy', item: 'emami', qty: 1 });
+  assert.equal(buy.status, 200);
+
+  s = await call('admin', '/admin/trading', { tradingOpen: false });
+  assert.equal(s.json.tradingOpen, false);
+  assert.equal((await call('tr', '/orders', { side: 'buy', item: 'emami', qty: 1 })).status, 423);
+  // سایت و ورود همچنان باز است
+  assert.equal((await call('tr', '/me')).status, 200);
+  await call('admin', '/admin/trading', { tradingOpen: true, sellOpen: true });
+
+  // ثبت سکه: نوع فارسی، پیش‌فرض‌های سری، و حذف کد اشتباه
+  const r = await call('admin', '/admin/coins', { lines: 'TRX0000001\nTRX0000002\t6260000099991\nTRX0000003,,ربع', defaults: { type: 'nim', weight: '4.066', year: '۱۴۰۴', batch: 'B2' } });
+  assert.deepEqual(r.json.errors, []);
+  assert.equal(r.json.added, 3);
+  const v = await call('anon', '/coins/verify?code=6260000099991');
+  assert.equal(v.json.code, 'TRX0000002');
+  const ov = await call('admin', '/admin/overview');
+  const c3 = ov.json.coins.recent.find((c) => c.code === 'TRX0000003');
+  assert.equal(c3.type, 'rob');
+  assert.equal(ov.json.coins.recent.find((c) => c.code === 'TRX0000001').year, '1404');
+  const del = await fetch(base + '/admin/coins/TRX0000001', { method: 'DELETE', headers: { Cookie: jar.admin } });
+  assert.equal(del.status, 200);
 });
