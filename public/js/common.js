@@ -233,7 +233,7 @@ const MSC = (() => {
     const inner = isBar
       ? `<rect x="88" y="86" width="24" height="36" rx="3" fill="${gold}" stroke="#a8761c" stroke-width="1.2"/><path d="M91 92h18M91 116h18" stroke="#ffe7a3" stroke-width="1"/>`
       : `<circle cx="100" cy="104" r="25" fill="${gold}"/><circle cx="100" cy="104" r="20.5" fill="none" stroke="#a8761c" stroke-width="1" opacity=".7"/>`;
-    return `<svg class="bar-art coin-card ${tone}" viewBox="0 0 200 200" role="img" aria-label="${esc(p.title)}">
+    return `<svg class="bar-art pack-card ${tone}" viewBox="0 0 200 200" role="img" aria-label="${esc(p.title)}">
     <defs><radialGradient id="${uid}g" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f2bd3c"/><stop offset="1" stop-color="#c98a14"/></radialGradient>
     <pattern id="${uid}p" width="40" height="60" patternUnits="userSpaceOnUse"><image href="/img/brand/pattern-sign-${tone === 'ivory' ? 'light' : 'dark'}.svg" width="40" height="60"/></pattern></defs>
     <rect width="200" height="200" class="cc-bg"/><rect width="200" height="200" fill="url(#${uid}p)"/>

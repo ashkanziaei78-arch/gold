@@ -127,7 +127,7 @@ h1, h2, h3 { line-height: 1.35; }
 .hero { position: relative; padding: 64px 0 72px; background:
   linear-gradient(270deg, rgba(0,51,54,.88) 0%, rgba(0,51,54,.55) 45%, rgba(0,51,54,.2) 100%),
   radial-gradient(60% 80% at 15% 10%, rgba(76,16,54,.35), transparent 65%),
-  url('/img/brand/pattern-arch-teal.svg') center top / 54px auto repeat, var(--bg); }
+  var(--bg); }
 .hero-logo { display: flex; align-items: center; gap: clamp(12px, 2vw, 22px); color: var(--ivory); fill: currentColor; }
 .hero-logo svg { display: block; fill: currentColor; height: auto; }
 .hero-sign { width: clamp(82px, 11vw, 132px); aspect-ratio: 303.87 / 239.74; }
@@ -172,7 +172,7 @@ h1, h2, h3 { line-height: 1.35; }
 @media (max-width: 560px) { .apps { grid-template-columns: 1fr; } }
 
 /* ---------- verify (cream) ---------- */
-.verify { background: url('/img/brand/pattern-sign-light.svg') center / 120px auto repeat, var(--cream); color: var(--ink); padding: 88px 0 72px; }
+.verify { background: var(--cream); color: var(--ink); padding: 88px 0 72px; }
 .verify-grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 56px; align-items: start; }
 .verify h2::after { background: var(--crimson); }
 .verify .sub { color: var(--ink-muted); margin: 10px 0 22px; }
@@ -311,7 +311,7 @@ summary { cursor: pointer; font-weight: 700; }
 details p { margin: 8px 0 0; color: var(--muted); }
 
 /* ---------- footer ---------- */
-.site-footer { background: url('/img/brand/pattern-sign-dark.svg') center / 120px auto repeat, var(--crimson-deep); color: var(--cream-2); padding: 48px 0 24px; font-size: .93rem; border-top: 3px solid var(--cream-line); }
+.site-footer { background: var(--crimson-deep); color: var(--cream-2); padding: 48px 0 24px; font-size: .93rem; border-top: 3px solid var(--cream-line); }
 .site-footer .wrap { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; }
 .foot-logo { display: grid; justify-items: start; gap: 8px; color: var(--ivory); fill: currentColor; text-decoration: none; margin-bottom: 14px; }
 .foot-logo svg { display: block; fill: currentColor; }
@@ -755,21 +755,21 @@ section.shop-band { background: linear-gradient(160deg, var(--cream-3), var(--cr
 .pcard .btn-add:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
 
 /* تصویر پیش‌فرض: کارت بسته‌بندی کتاب برند (کارت سکه) */
-.coin-card .cc-bg { fill: var(--burgundy); }
-.coin-card.teal .cc-bg { fill: var(--teal); }
-.coin-card.ivory .cc-bg { fill: var(--ivory); }
-.coin-card .cc-ink { fill: var(--ivory); color: var(--ivory); }
-.coin-card.ivory .cc-ink { fill: var(--burgundy); color: var(--burgundy); }
-.coin-card .cc-frame { fill: var(--ivory); }
-.coin-card.ivory .cc-frame { fill: var(--teal); }
-.coin-card .cc-chip { fill: var(--ivory); }
-.coin-card.ivory .cc-chip { fill: var(--burgundy); }
-.coin-card .cc-w { fill: var(--burgundy); font: 800 11px Dana, sans-serif; text-anchor: middle; }
-.coin-card.ivory .cc-w { fill: var(--ivory); }
-.pcard-media:has(.coin-card) { background: none; }
+.pack-card .cc-bg { fill: var(--burgundy); }
+.pack-card.teal .cc-bg { fill: var(--teal); }
+.pack-card.ivory .cc-bg { fill: var(--ivory); }
+.pack-card .cc-ink { fill: var(--ivory); color: var(--ivory); }
+.pack-card.ivory .cc-ink { fill: var(--burgundy); color: var(--burgundy); }
+.pack-card .cc-frame { fill: var(--ivory); }
+.pack-card.ivory .cc-frame { fill: var(--teal); }
+.pack-card .cc-chip { fill: var(--ivory); }
+.pack-card.ivory .cc-chip { fill: var(--burgundy); }
+.pack-card .cc-w { fill: var(--burgundy); font: 800 11px Dana, sans-serif; text-anchor: middle; }
+.pack-card.ivory .cc-w { fill: var(--ivory); }
+.pcard-media:has(.pack-card) { background: none; }
 
 /* ---------- صفحه فروشگاه ---------- */
-.shop-hero { padding: 54px 0 34px; background: radial-gradient(1000px 360px at 80% -40%, rgba(76,16,54,.55), transparent), url('/img/brand/pattern-arch-teal.svg') center top / 54px auto repeat, var(--bg); border-bottom: 1px solid var(--line); }
+.shop-hero { padding: 54px 0 34px; background: radial-gradient(1000px 360px at 80% -40%, rgba(76,16,54,.55), transparent), var(--bg); border-bottom: 1px solid var(--line); }
 .shop-hero h1 { margin: 0 0 8px; font-size: clamp(2.2rem, 5vw, 3.4rem); color: var(--cream); line-height: 1.25; }
 .shop-hero .lead { color: var(--cream-2); max-width: 40em; margin: 0; }
 .shop-page { background: var(--cream); color: var(--ink); }
@@ -1159,3 +1159,102 @@ body.drawer-open { overflow: hidden; }
 .login-brand { justify-content: center; color: var(--ivory); margin-bottom: 14px; }
 .login-brand .logo-sign { width: 56px; height: 44px; }
 .login-brand .logo-fa { width: 130px; height: 26px; }
+
+/* =====================================================================
+   پترن‌های کتاب برند + حرکت اسکرول‌محور (scroll-fx.js)
+   --p عبور بخش از صفحه، --e ورود، --o خروج از بالا. بدون JS یا با کاهش حرکت،
+   همه چیز در حالت نهایی و ثابت می‌ماند.
+   ===================================================================== */
+[data-pat] { position: relative; isolation: isolate; }
+[data-pat]::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-repeat: repeat; background-position: center calc(var(--p, .5) * -220px); opacity: var(--pat-o, .45); }
+[data-pat="arch-teal"]::before { background-image: url('/img/brand/pattern-arch-teal.svg'); background-size: 54px auto; }
+[data-pat="arch-burgundy"]::before { background-image: url('/img/brand/pattern-arch-burgundy.svg'); background-size: 54px auto; --pat-o: .7; }
+[data-pat="arch-ivory"]::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); background-size: 54px auto; --pat-o: .55; }
+[data-pat="sign-light"]::before { background-image: url('/img/brand/pattern-sign-light.svg'); background-size: 120px auto; --pat-o: 1; }
+[data-pat="sign-dark"]::before { background-image: url('/img/brand/pattern-sign-dark.svg'); background-size: 120px auto; --pat-o: 1; }
+.hero[data-pat]::before { --pat-o: 1; background-position: center calc(var(--p, .5) * -320px); }
+/* لایه تیره روی پترن هیرو تا متن خوانا بماند */
+.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(270deg, rgba(0,51,54,.9) 0%, rgba(0,51,54,.55) 45%, rgba(0,51,54,.2) 100%),
+    radial-gradient(60% 80% at 15% 10%, rgba(76,16,54,.4), transparent 65%); }
+section.shop-band#shop { background: var(--burgundy); color: var(--ivory); }
+#shop .shop-head h2 { color: var(--ivory); }
+#shop .shop-head p { color: rgba(234,224,213,.75); }
+#shop :focus-visible { outline-color: var(--ivory); }
+/* نشان برند بالای عنوان‌های وسط‌چین */
+.section-head.center h2::before { content: ''; display: block; width: 44px; height: 35px; margin: 0 auto 10px;
+  background: var(--metal); -webkit-mask: url('/img/brand/sign-ivory.svg') center / contain no-repeat; mask: url('/img/brand/sign-ivory.svg') center / contain no-repeat; }
+.section-head.center h2::after { margin-inline: auto; }
+
+.scroll-bar { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none;
+  background: linear-gradient(270deg, var(--metal), var(--ivory)); transform-origin: right; scale: var(--sp, 0) 1; }
+
+html.fx .site-header .wrap { transition: min-height 250ms var(--ease-out); }
+html.fx.scrolled .site-header .wrap { min-height: 58px; }
+html.fx.scrolled .site-header { box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+
+/* هر عنوان: خط زیر عنوان با اسکرول کشیده می‌شود و نشان برند می‌چرخد */
+html.fx h2::after { scale: var(--e, 1) 1; transform-origin: right; }
+html.fx .section-head.center h2::after { transform-origin: center; }
+html.fx .section-head.center h2::before { rotate: calc((1 - var(--e, 1)) * -180deg); scale: calc(.4 + .6 * var(--e, 1)); }
+
+/* هیرو: ساین می‌چرخد، نوشته‌ها از هم باز می‌شوند، ماشین‌حساب شناور می‌شود */
+html.fx .hero-sign { rotate: calc(var(--o, 0) * 140deg); scale: calc(1 - var(--o, 0) * .35); }
+html.fx .hero-fa { translate: calc(var(--o, 0) * -90px) 0; }
+html.fx .hero .latin { translate: calc(var(--o, 0) * 120px) 0; letter-spacing: calc(var(--o, 0) * 6px); }
+html.fx .hero .calc, html.fx .hero-grid > :last-child { translate: 0 calc(var(--o, 0) * -70px); }
+
+/* اسلایدر بالای صفحه: هنگام خروج کمی عقب می‌رود */
+html.fx .slider .slides { scale: calc(1 - var(--o, 0) * .08); }
+
+/* اصالت‌سنجی: کارت از عمق جلو می‌آید */
+html.fx .verify-card { scale: calc(.9 + .1 * var(--e, 1)); rotate: calc((1 - var(--e, 1)) * -2.5deg); }
+html.fx .verify .trail-wrap { translate: calc((1 - var(--e, 1)) * -80px) 0; }
+
+/* چرا ملک ثابت: ستون‌ها از دو طرف، تصویر وسط می‌چرخد */
+html.fx #services .adv-col li { --l: clamp(0, calc(var(--e, 1) * 1.5 - var(--n, 0) * .18), 1); }
+html.fx #services .adv-col:first-of-type li { translate: calc((1 - var(--l)) * 90px) 0; }
+html.fx #services .adv-col:last-of-type li { translate: calc((1 - var(--l)) * -90px) 0; }
+html.fx #services .adv-art { rotate: calc((1 - var(--e, 1)) * 12deg); scale: calc(.8 + .2 * var(--e, 1)); }
+
+/* نرخ لحظه‌ای: جدول از راست باز می‌شود */
+html.fx #prices .price-table, html.fx #prices .coin-cards { clip-path: inset(0 0 0 calc((1 - var(--e, 1)) * 100%)); }
+
+/* فروشگاه: کارت‌ها پلکانی از کنار می‌آیند */
+html.fx .pcard { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .14), 1);
+  translate: calc((1 - var(--l)) * -70px) calc((1 - var(--l)) * 40px); rotate: calc((1 - var(--l)) * -5deg); }
+
+/* بازار: نمودارها بزرگ می‌شوند */
+html.fx #market .mkt { scale: calc(.9 + .1 * var(--e, 1)); }
+
+/* مشتریان: دو کارت از دو طرف به هم می‌رسند */
+html.fx #customers .cust:nth-child(1) { translate: calc((1 - var(--e, 1)) * 140px) 0; rotate: calc((1 - var(--e, 1)) * 4deg); }
+html.fx #customers .cust:nth-child(2) { translate: calc((1 - var(--e, 1)) * -140px) 0; rotate: calc((1 - var(--e, 1)) * -4deg); }
+
+/* شعبه‌ها: ورق می‌خورند */
+html.fx .branch { --l: clamp(0, calc(var(--e, 1) * 1.5 - var(--n, 0) * .2), 1); rotate: x calc((1 - var(--l)) * 70deg); transform-origin: top; }
+
+/* بنر آب‌شده: از دور نزدیک می‌شود */
+html.fx .poster-app { scale: calc(.86 + .14 * var(--e, 1)); }
+
+/* روند خرید: قدم‌ها یکی‌یکی بالا می‌آیند و دایره‌ها پر می‌شوند */
+html.fx .steps li { --l: clamp(0, calc(var(--e, 1) * 1.7 - var(--n, 0) * .22), 1); translate: 0 calc((1 - var(--l)) * 70px); }
+html.fx .steps li::before { scale: var(--l); }
+
+/* پرسش‌ها: از چپ وارد می‌شوند */
+html.fx #faq details { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .12), 1); translate: calc((1 - var(--l)) * -60px) 0; }
+
+/* فوتر: ساین می‌چرخد و می‌نشیند */
+html.fx .foot-logo .logo-sign { rotate: calc((1 - var(--e, 1)) * -200deg); scale: calc(.5 + .5 * var(--e, 1)); }
+
+/* بلاگ و کارت‌های سکه */
+html.fx .post-card, html.fx .coin-card { --l: clamp(0, calc(var(--e, 1) * 1.6 - var(--n, 0) * .15), 1); translate: 0 calc((1 - var(--l)) * 50px); }
+
+@media (max-width: 720px) {
+  html.fx #services .adv-col li, html.fx #customers .cust { translate: 0 calc((1 - var(--e, 1)) * 40px); rotate: none; }
+  html.fx .pcard { rotate: none; }
+}
+@media (prefers-reduced-motion: reduce) { .scroll-bar { display: none; } }
+/* اسلاید افقی بخش‌ها نباید اسکرول افقی بسازد (clip چسبندگی هدر را خراب نمی‌کند) */
+html, body { overflow-x: clip; }
