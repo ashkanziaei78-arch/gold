@@ -730,6 +730,7 @@ router.post('/admin/products', a(async (req, res) => {
   const slug = content.uniqueSlug(wantedSlug, new Set(others.map((x) => x.slug).filter(Boolean)));
   Object.assign(p, {
     slug, title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
+    features: cleanText(b.features, 800),
     weight: weight || null, priceMode, priceKey, price, premium, inStock: b.inStock !== false, active: b.active !== false,
     sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
   });
@@ -740,6 +741,24 @@ router.post('/admin/products', a(async (req, res) => {
       await st().put('pimg', p.id, { data: b.image });
       p.image = true;
     }
+  }
+  // تصاویر بیشتر (گالری): هر مورد یا کلید تصویر موجود است یا تصویر تازه به صورت data URL
+  if (Array.isArray(b.gallery)) {
+    const old = p.gallery || [];
+    const items = b.gallery.slice(0, 5);
+    for (const g of items) {
+      if (typeof g !== 'string' || (!old.includes(g) && !IMG_RE.test(g))) return res.status(400).json({ error: 'یکی از تصاویر گالری نامعتبر است.' });
+      if (g.length > 450_000) return res.status(400).json({ error: 'هر تصویر گالری باید کمتر از ۳۰۰ کیلوبایت باشد.' });
+    }
+    const next = [];
+    for (const g of items) {
+      if (old.includes(g)) { next.push(g); continue; }
+      const k = st().id('g');
+      await st().put('pimg', `${p.id}~${k}`, { data: g });
+      next.push(k);
+    }
+    for (const k of old) if (!next.includes(k)) await st().del('pimg', `${p.id}~${k}`);
+    p.gallery = next;
   }
   await st().put('product', p.id, p);
   res.json({ ok: true, id: p.id });
@@ -765,6 +784,8 @@ router.post('/admin/comments/:id', a(async (req, res) => {
 }));
 
 router.post('/admin/products/:id/delete', a(async (req, res) => {
+  const gp = await st().get('product', req.params.id);
+  for (const k of (gp && gp.gallery) || []) await st().del('pimg', `${req.params.id}~${k}`);
   await st().del('product', req.params.id);
   await st().del('pimg', req.params.id);
   res.json({ ok: true });

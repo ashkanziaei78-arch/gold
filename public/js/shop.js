@@ -4,7 +4,7 @@
   const qs = new URLSearchParams(location.search);
   let products = [];
   let cats = {};
-  let cat = 'all';
+  let cat = qs.get('cat') || 'all';
   let sort = ['w-asc', 'w-desc', 'p-asc', 'p-desc'].includes(qs.get('sort')) ? qs.get('sort') : '';
 
   const SORTS = {

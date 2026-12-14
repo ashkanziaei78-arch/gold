@@ -92,8 +92,10 @@ function publicProduct(p, unitPrice, withAdmin) {
     id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'fixed' ? null : (Number(p.premium) || 0), priceKey: p.priceMode === 'item' ? p.priceKey : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
     weight: p.weight, inStock: p.inStock !== false, price: unitPrice,
     image: p.image ? `/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt || p.createdAt || '')}` : null,
+    gallery: (p.gallery || []).map((k) => `/api/products/${p.id}~${k}/image`),
+    features: (p.features || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
   };
-  if (withAdmin) Object.assign(out, { active: p.active !== false, priceMode: p.priceMode, fixedPrice: p.price || 0, sort: p.sort || 0 });
+  if (withAdmin) Object.assign(out, { galleryKeys: p.gallery || [], featuresText: p.features || '', active: p.active !== false, priceMode: p.priceMode, fixedPrice: p.price || 0, sort: p.sort || 0 });
   return out;
 }
 

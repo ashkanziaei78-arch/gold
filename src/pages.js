@@ -67,13 +67,14 @@ router.get('/product/:slug', a(async (req, res) => {
   const specs = [];
   if (p.weight) specs.push(['وزن', weightLabel(p.weight)]);
   if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `${p.priceKey ? `نرخ لحظه‌ای ${shop.ITEM_KEYS[p.priceKey] || ''}` : 'نرخ روز طلای ۲۴ عیار'}${p.premium ? ` + ${fa(p.premium, 2)}٪ ${p.priceKey ? 'کارمزد' : 'اجرت'}` : ''}`]);
+  specs.push(['دسته', p.categoryTitle || 'محصول']);
   specs.push(['وضعیت', p.inStock ? 'موجود' : 'ناموجود']);
   const trail = [['/', 'خانه'], ['/shop', 'محصولات'], [p.url, p.title]];
   const product = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.title, sku: p.id,
     description: descLines.join(' ') || desc, brand: { '@type': 'Brand', name: config.brandFa }, url: abs(req, p.url),
   };
-  if (p.image) product.image = abs(req, p.image);
+  if (p.image) product.image = [p.image, ...(p.gallery || [])].map((u) => abs(req, u));
   if (p.weight) product.weight = { '@type': 'QuantitativeValue', value: p.weight, unitCode: 'GRM' };
   if (p.price) {
     product.offers = {
@@ -82,17 +83,48 @@ router.get('/product/:slug', a(async (req, res) => {
       itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: config.brandFa },
     };
   }
-  const media = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" width="600" height="600">` : '';
-  const main = `<main class="shop-page product-page" data-product="${esc(p.id)}">
+  const images = [p.image, ...(p.gallery || [])].filter(Boolean);
+  const media = images.length ? `<img id="pd-img" src="${esc(images[0])}" alt="${esc(p.title)}" width="600" height="600">` : '';
+  const thumbs = images.length > 1 ? images.map((src, i) => `<button type="button" class="pdx-thumb" data-img="${esc(src)}" aria-label="تصویر ${fa(i + 1, 0)}"${i ? '' : ' aria-current="true"'}><img src="${esc(src)}" alt="" width="96" height="96" loading="lazy"></button>`).join('') : '';
+  const DEFAULT_FEAT = {
+    coin: ['بسته‌بندی پلمب‌شده', 'اصالت‌سنجی با کد اختصاصی', 'قیمت بر اساس نرخ لحظه‌ای بازار', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
+    melted: ['قیمت بر اساس نرخ لحظه‌ای آب‌شده', 'هر عدد معادل یک مثقال', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
+    bar: ['قیمت بر اساس نرخ روز طلای ۲۴ عیار', 'مناسب پس‌انداز و هدیه', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
+  };
+  const features = p.features && p.features.length ? p.features : (DEFAULT_FEAT[p.category] || ['قیمت روز و شفاف', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران']);
+  const chartItem = p.priceKey || (p.premium !== null && p.premium !== undefined ? 'gold24' : '');
+  const check = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const lead = descLines[0] || '';
+  const tabs = [['pd', 'مشخصات محصول'], ...(chartItem ? [['sec-chart', 'نمودار قیمت']] : []), ...(descLines.length ? [['sec-desc', 'توضیحات تکمیلی']] : []), ['pd-comments', 'نظرات کاربران']];
+  const main = `<main class="shop-page product-page" data-product="${esc(p.id)}" data-chart="${esc(chartItem)}">
     <div class="wrap">
       ${crumbs(trail)}
-      <article class="pd" id="pd">
-        <div class="pd-media" id="pd-media">${media}${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}</div>
-        <div class="pd-info">
-          <p class="eyebrow" id="pd-cat">${esc(p.categoryTitle || 'محصولات')}</p>
+      <article class="pdx" id="pd">
+        <div class="pdx-gallery">
+          <div class="pdx-main" id="pd-media" data-shape="${['coin', 'medal'].includes(p.category) ? 'disc' : 'box'}" data-label="${esc(p.weight ? weightLabel(p.weight) : p.title)}">${media}
+            ${p.categoryTitle ? `<span class="pdx-badge">${esc(p.categoryTitle)}${p.weight ? ' · ' + esc(weightLabel(p.weight)) : ''}</span>` : ''}
+            <button type="button" class="pdx-share" id="pd-share" aria-label="اشتراک‌گذاری">${ic('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>')}</button>
+            ${p.inStock ? '' : '<span class="pcard-flag">ناموجود</span>'}
+          </div>
+          <div class="pdx-gal-foot">${thumbs ? `<div class="pdx-thumbs" id="pd-thumbs">${thumbs}</div>` : '<span></span>'}
+            <button type="button" class="pdx-3d-btn" id="pd-3d" aria-pressed="false">${ic('<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>')}<span>نمای سه‌بعدی</span></button></div>
+        </div>
+        <div class="pdx-info">
           <h1 class="kufi" id="pd-title">${esc(p.title)}</h1>
-          <p class="pd-sub" id="pd-sub"${p.subtitle ? '' : ' hidden'}>${esc(p.subtitle)}</p>
-          <dl class="pd-specs" id="pd-specs">${specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+          ${p.subtitle ? `<p class="pd-sub" id="pd-sub">${esc(p.subtitle)}</p>` : ''}
+          ${lead ? `<p class="pdx-lead">${esc(lead)}</p>` : ''}
+          <ul class="pdx-feat">${features.map((f) => `<li>${check}${esc(f)}</li>`).join('')}</ul>
+          <h2 class="pdx-h">مشخصات کلیدی</h2>
+          <dl class="pdx-specs" id="pd-specs">${specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        </div>
+        <aside class="pdx-buy" aria-label="خرید">
+          <p class="pdx-stock">موجودی: <span class="${p.inStock ? 'in' : 'out'}">${p.inStock ? 'موجود' : 'ناموجود'}</span></p>
+          <ul class="pdx-buy-list">
+            <li>${check}تحویل حضوری در یزد</li>
+            <li>${check}ارسال به سراسر ایران</li>
+            <li>${check}پرداخت آنلاین پس از تأیید کارشناس</li>
+          </ul>
           <div class="pd-price" id="pd-price" aria-live="polite">${p.price ? `<b class="num">${fa(p.price, 0)}</b> <small>تومان</small>` : '<span class="muted">قیمت در دسترس نیست؛ برای خرید تماس بگیرید.</span>'}</div>
           <p class="pd-updated muted" id="pd-updated"></p>
           <div class="pd-buy" id="pd-buy"${p.inStock && p.price ? '' : ' hidden'}>
@@ -101,37 +133,52 @@ router.get('/product/:slug', a(async (req, res) => {
               <span class="num" id="q-val">۱</span>
               <button type="button" id="q-minus" aria-label="کاهش">−</button>
             </div>
-            <button class="btn btn-crimson" type="button" id="pd-add">افزودن به سبد</button>
+            <button class="btn btn-crimson" type="button" id="pd-add">${ic('<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}افزودن به سبد خرید</button>
             <button class="btn btn-ink-outline" type="button" id="pd-now">خرید فوری</button>
           </div>
-          <ul class="pd-perks">
-            <li><b>تحویل حضوری در یزد</b><span>پس از تأیید سفارش توسط کارشناس</span></li>
-            <li><b>ارسال به سراسر ایران</b><span>هزینه ارسال را کارشناس اعلام می‌کند</span></li>
-            <li><b>قیمت روز</b><span>قیمت هنگام ثبت سفارش دوباره با نرخ لحظه‌ای محاسبه می‌شود</span></li>
-          </ul>
-        </div>
+          <div class="pdx-note">${ic('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>')}<div><b>قیمت لحظه‌ای</b><span>قیمت هنگام ثبت سفارش دوباره با نرخ لحظه‌ای محاسبه می‌شود.</span></div></div>
+        </aside>
       </article>
-      <section class="pd-desc" id="pd-desc"${descLines.length ? '' : ' hidden'} aria-labelledby="desc-title">
-        <h2 class="kufi" id="desc-title">توضیحات</h2>
-        <div id="pd-desc-body">${descLines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
-      </section>
-      <section class="pd-comments" id="pd-comments" aria-labelledby="cm-title">
-        <div class="pd-related-head"><h2 class="kufi" id="cm-title">نظرات مشتریان</h2><span class="muted" id="cm-count"></span></div>
+      <ul class="pdx-trust" aria-label="خدمات ما">
+        <li>${ic('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>')}اصالت‌سنجی با کد اختصاصی</li>
+        <li>${ic('<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12M3.3 7 12 12l8.7-5"/>')}بسته‌بندی پلمب‌شده</li>
+        <li>${ic('<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>')}قیمت لحظه‌ای و شفاف</li>
+        <li>${ic('<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>')}ارسال به سراسر ایران</li>
+        <li>${ic('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>')}پشتیبانی تلفنی</li>
+      </ul>
+      <nav class="pdx-tabs" id="pd-tabs" aria-label="بخش‌های صفحه محصول">${tabs.map(([id, t], i) => `<a href="#${id}"${i ? '' : ' aria-current="true"'}>${t}</a>`).join('')}</nav>
+      ${chartItem ? `<section class="pdx-card" id="sec-chart" aria-labelledby="ch-title">
+        <div class="pdx-card-head"><h2 class="pdx-h2" id="ch-title">نمودار قیمت</h2>
+          <div class="chips" role="group" aria-label="بازه زمانی"><button type="button" data-prange="week" aria-pressed="true">هفته</button><button type="button" data-prange="month" aria-pressed="false">ماه</button><button type="button" data-prange="year" aria-pressed="false">سال</button></div></div>
+        <p class="muted pdx-ch-sub" id="ch-sub"></p>
+        <div class="pdx-chart" id="pd-chart"><p class="muted">در حال بارگذاری نمودار…</p></div>
+        <p class="pdx-sample" id="ch-sample" hidden>داده نمایشی: تا اتصال منبع تاریخچه قیمت، روند نمودار نمونه است و فقط نقطه آخر نرخ واقعی امروز است.</p>
+      </section>` : ''}
+      ${descLines.length ? `<section class="pdx-card pdx-desc" id="sec-desc" aria-labelledby="desc-title">
+        <h2 class="pdx-h2" id="desc-title">توضیحات تکمیلی</h2>
+        <div class="pdx-desc-body" id="pd-desc-body">${descLines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
+        <button type="button" class="pdx-more" id="pd-more" hidden aria-expanded="false">نمایش بیشتر</button>
+      </section>` : ''}
+      <section class="pdx-card pd-comments" id="pd-comments" aria-labelledby="cm-title">
+        <h2 class="pdx-h2" id="cm-title">نظرات کاربران <span class="muted num" id="cm-count"></span></h2>
         <div class="cm-layout">
           <ul class="cm-list" id="cm-list"><li class="muted">در حال بارگذاری نظرات…</li></ul>
-          <form class="cm-form" id="cm-form" novalidate>
-            <h3>نظر شما درباره این محصول</h3>
-            <fieldset class="cm-stars"><legend>امتیاز (اختیاری)</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="cm-r${n}" value="${n}"><label for="cm-r${n}" title="${fa(n, 0)} از ۵"><span class="sr">${fa(n, 0)} از ۵</span>★</label>`).join('')}</fieldset>
-            <div class="field"><label for="cm-name">نام</label><input id="cm-name" name="name" maxlength="40" autocomplete="name" required></div>
-            <div class="field"><label for="cm-text">متن نظر</label><textarea id="cm-text" name="text" rows="4" maxlength="1000" required></textarea></div>
-            <button class="btn btn-crimson" type="submit">ثبت نظر</button>
-            <p class="muted cm-note">نظرها پس از بررسی و تأیید نمایش داده می‌شوند.</p>
-            <div id="cm-msg" aria-live="polite"></div>
-          </form>
+          <div class="cm-side">
+            <div class="cm-summary" id="cm-summary" hidden></div>
+            <form class="cm-form" id="cm-form" novalidate>
+              <h3>دیدگاه خود را با ما در میان بگذارید</h3>
+              <fieldset class="cm-stars"><legend>امتیاز (اختیاری)</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="cm-r${n}" value="${n}"><label for="cm-r${n}" title="${fa(n, 0)} از ۵"><span class="sr">${fa(n, 0)} از ۵</span>★</label>`).join('')}</fieldset>
+              <div class="field"><label for="cm-name">نام</label><input id="cm-name" name="name" maxlength="40" autocomplete="name" required></div>
+              <div class="field"><label for="cm-text">متن نظر</label><textarea id="cm-text" name="text" rows="4" maxlength="1000" required></textarea></div>
+              <button class="btn btn-crimson" type="submit">ثبت نظر</button>
+              <p class="muted cm-note">نظرها پس از بررسی و تأیید نمایش داده می‌شوند.</p>
+              <div id="cm-msg" aria-live="polite"></div>
+            </form>
+          </div>
         </div>
       </section>
       <section class="pd-related" id="pd-related" hidden aria-labelledby="rel-title">
-        <div class="pd-related-head"><h2 class="kufi" id="rel-title">محصولات دیگر</h2><a class="btn btn-ink btn-sm" href="/shop">همه محصولات</a></div>
+        <div class="pd-related-head"><h2 class="kufi" id="rel-title">محصولات مشابه</h2><a class="btn btn-ink btn-sm" href="/shop">همه محصولات</a></div>
         <div class="prow" id="pd-related-row"></div>
       </section>
     </div>

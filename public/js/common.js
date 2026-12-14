@@ -96,14 +96,41 @@ const MSC = (() => {
     const ftr = $('#site-footer');
     if (ftr) {
       ftr.className = 'site-footer';
-      ftr.innerHTML = `<div class="wrap">
-        <div><a class="foot-logo" href="/" aria-label="${esc(s.brandFa)}">${svgUse('sign', 'logo-sign', VB.sign)}${svgUse('wordmark-fa', 'logo-fa', VB.fa)}${svgUse('wordmark-en', 'logo-en', VB.en)}</a><p>خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل در یزد و ارسال به سراسر ایران.</p>
-        <ul class="foot-phones">${(s.phones && s.phones.length ? s.phones : [{ label: 'تلفن', number: s.contactPhone || '' }]).map((p) => `<li><span>${esc(p.label || 'تلفن')}${p.name ? ` <small>(${esc(p.name)})</small>` : ''}</span><a class="num" dir="ltr" href="tel:${esc(String(p.number).replace(/[^\d+]/g, ''))}">${esc(p.number)}</a></li>`).join('')}</ul>
-        <p>نشانی: ${esc(s.contactAddress || '')}${s.hours ? `<br>${esc(s.hours)}` : ''}</p>
-        ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
-        <div><h4>خدمات</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/shop">محصولات (سکه، شمش، آب‌شده)</a><a href="/#market">نمودار قیمت</a><a href="/#verify">اصالت‌سنجی سکه</a><a href="/about">درباره ما</a></div>
-        <div><h4>همکاران</h4><a href="/account?type=licensed">ثبت‌نام همکاران دارای پروانه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/#faq">پرسش‌های پرتکرار</a><a href="/terms">قوانین و مقررات</a></div>
-      </div>${trustBand(s)}<div class="copy wrap"><span>© ${new Date().getFullYear()} ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>`;
+      const ico = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      const I = {
+        tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+        pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        tg: '<path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/>',
+        ig: '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
+        shield: '<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',
+      };
+      const phones = s.phones && s.phones.length ? s.phones : [{ label: 'تلفن', number: s.contactPhone || '' }];
+      const telHref = (n) => 'tel:' + esc(String(n).replace(/[^\d+]/g, ''));
+      const social = [
+        s.telegram ? `<a class="soc" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener" aria-label="کانال تلگرام">${ico(I.tg)}</a>` : '',
+        s.instagram ? `<a class="soc" href="https://instagram.com/${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="اینستاگرام">${ico(I.ig)}</a>` : '',
+        phones[0] && phones[0].number ? `<a class="soc" href="${telHref(phones[0].number)}" aria-label="تماس تلفنی">${ico(I.tel)}</a>` : '',
+        `<a class="soc" href="/#verify" aria-label="اصالت‌سنجی سکه">${ico(I.shield)}</a>`,
+      ].join('');
+      ftr.innerHTML = `<div class="wrap foot-grid">
+        <div class="foot-brand"><a class="foot-logo" href="/" aria-label="${esc(s.brandFa)}">${svgUse('sign', 'logo-sign', VB.sign)}${svgUse('wordmark-fa', 'logo-fa', VB.fa)}${svgUse('wordmark-en', 'logo-en', VB.en)}</a>
+          <p class="foot-tag">خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای؛ بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه.</p>
+          <ul class="foot-contact">
+            ${phones.map((p) => `<li>${ico(I.tel)}<span>${esc(p.label || 'تلفن')}${p.name ? ` <small>(${esc(p.name)})</small>` : ''}</span><a class="num" dir="ltr" href="${telHref(p.number)}">${esc(p.number)}</a></li>`).join('')}
+            ${s.contactAddress ? `<li class="wide">${ico(I.pin)}<span>${esc(s.contactAddress)}</span></li>` : ''}
+            ${s.hours ? `<li class="wide">${ico(I.clock)}<span>${esc(s.hours)}</span></li>` : ''}
+          </ul></div>
+        <nav class="foot-col" aria-label="${esc(s.brandFa)}"><h4>${esc(s.brandFa)}</h4><a href="/about">درباره ما</a><a href="/about#licenses">مجوزها</a><a href="/terms">قوانین و مقررات</a><a href="/#faq">پرسش‌های پرتکرار</a><a href="/blog">بلاگ</a></nav>
+        <nav class="foot-col" aria-label="لینک‌های مهم"><h4>لینک‌های مهم</h4><a href="/#verify">اصالت‌سنجی سکه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a><a href="/account?type=licensed">ثبت‌نام همکاران</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/cart">سبد خرید</a></nav>
+        <nav class="foot-col" aria-label="قیمت طلا و سکه"><h4>قیمت طلا و سکه</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/#market">نمودار قیمت</a><a href="/product/sekke-emami">قیمت سکه امامی</a><a href="/product/tala-abshodeh">قیمت طلای آب‌شده</a></nav>
+        <nav class="foot-col" aria-label="محصولات"><h4>محصولات</h4><a href="/shop?cat=coin">سکه</a><a href="/shop?cat=bar">شمش طلا</a><a href="/shop?cat=melted">طلای آب‌شده</a><a href="/shop">همه محصولات</a></nav>
+      </div>
+      <div class="wrap foot-bottom">
+        <div class="foot-copy"><span>© <span class="num">${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(new Date())}</span> ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>
+        ${trustBand(s)}
+        <div class="foot-social">${social}</div>
+      </div>`;
     }
     mobileBar(s);
     cart.paint();
@@ -120,7 +147,7 @@ const MSC = (() => {
       return s.licenseImage ? `<a class="lic-card" href="${esc(s.licenseImage)}" target="_blank" rel="noopener" title="مشاهده تصویر پروانه">${inner}<img class="lic-thumb" src="${esc(s.licenseImage)}" alt="تصویر پروانه کسب" width="96" height="68" loading="lazy"></a>` : `<a class="lic-card" href="/about#licenses">${inner}</a>`;
     };
     const en = s.enamad ? `<a class="enamad" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="96" height="104" referrerpolicy="origin" loading="lazy"></a>` : '';
-    return `<section class="trust-band wrap" aria-label="مجوزها و نماد اعتماد"><h4>مجوزها و نماد اعتماد</h4><div class="trust-items">${lic.map(card).join('')}${en}</div></section>`;
+    return `<div class="trust-items" aria-label="مجوزها و نماد اعتماد">${lic.map(card).join('')}${en}</div>`;
   }
 
   // نوار ثابت پایین در موبایل: تماس، سبد خرید، ثبت سفارش
@@ -316,5 +343,6 @@ const MSC = (() => {
     }).join('')}</ol>`;
   }
 
-  return { tradeClosed, flowOf, stepper, stageTitle, LOGO, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  const SIGN = svgUse('sign', 'logo-sign', VB.sign);
+  return { tradeClosed, flowOf, stepper, stageTitle, LOGO, SIGN, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();
