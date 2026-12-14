@@ -18,7 +18,7 @@ module.exports = {
   port: Number(env('PORT', 3000)),
   isProd: env('NODE_ENV', 'development') === 'production' || env('VERCEL_ENV', '') === 'production',
   brandFa: env('BRAND_FA', 'ملک ثابت کوین'),
-  brandEn: env('BRAND_EN', 'Malek Sabet Coin'),
+  brandEn: env('BRAND_EN', 'Malek Sabet Gold & Coin'),
   // روی Vercel فقط /tmp قابل نوشتن است؛ برای ذخیره دائمی DATABASE_URL لازم است
   dataDir: env('DATA_DIR', process.env.VERCEL ? '/tmp/msc-data' : path.join(__dirname, '..', 'data')),
   databaseUrl: env('DATABASE_URL', env('POSTGRES_URL', '')),

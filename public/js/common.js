@@ -45,14 +45,20 @@ const MSC = (() => {
   let sitePromise;
   const site = () => (sitePromise ||= api('/site'));
 
+  // لوگو از کتاب برند: نشانه + تایپوگرافی فارسی و انگلیسی (SVG، رنگ از currentColor)
+  const BRAND_SPRITE = '/img/brand/sprite.svg';
+  const svgUse = (id, cls, vb) => `<svg class="${cls}" viewBox="${vb}" aria-hidden="true"><use href="${BRAND_SPRITE}#${id}"/></svg>`;
+  const VB = { sign: '0 0 303.87 239.74', fa: '0 0 496.71 98.01', en: '0 0 435.68 87.08' };
+  const LOGO = `${svgUse('sign', 'logo-sign', VB.sign)}<span class="logo-words">${svgUse('wordmark-fa', 'logo-fa', VB.fa)}${svgUse('wordmark-en', 'logo-en', VB.en)}</span>`;
+
   async function renderChrome() {
-    const s = await site().catch(() => ({ brandFa: 'ملک ثابت کوین', brandEn: 'Malek Sabet Coin' }));
+    const s = await site().catch(() => ({ brandFa: 'ملک ثابت کوین', brandEn: 'Malek Sabet Gold & Coin' }));
     const hdr = $('#site-header');
     if (hdr) {
       const acc = s.user ? (s.user.fullName ? esc(s.user.fullName.split(' ')[0]) : 'حساب من') : 'ورود / ثبت‌نام';
       hdr.className = 'site-header';
       hdr.innerHTML = `<div class="wrap">
-        <a class="brand" href="/"><span class="mark" aria-hidden="true">م</span><span>${esc(s.brandFa)}<small dir="ltr">${esc(s.brandEn).toUpperCase()}</small></span></a>
+        <a class="brand" href="/" aria-label="${esc(s.brandFa)} — صفحه اصلی">${LOGO}</a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav">منو</button>
         <nav class="nav" id="nav" aria-label="منوی اصلی">
           <a href="/#prices">نرخ لحظه‌ای</a>
@@ -81,7 +87,7 @@ const MSC = (() => {
     if (ftr) {
       ftr.className = 'site-footer';
       ftr.innerHTML = `<div class="wrap">
-        <div><h4>${esc(s.brandFa)}</h4><p>خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل در یزد و ارسال به سراسر ایران.</p>
+        <div><a class="foot-logo" href="/" aria-label="${esc(s.brandFa)}">${svgUse('sign', 'logo-sign', VB.sign)}${svgUse('wordmark-fa', 'logo-fa', VB.fa)}${svgUse('wordmark-en', 'logo-en', VB.en)}</a><p>خرید و فروش سکه، شمش و طلا با قیمت لحظه‌ای، بسته‌بندی پلمب‌شده و کد اختصاصی برای هر سکه. تحویل در یزد و ارسال به سراسر ایران.</p>
         <ul class="foot-phones">${(s.phones && s.phones.length ? s.phones : [{ label: 'تلفن', number: s.contactPhone || '' }]).map((p) => `<li><span>${esc(p.label || 'تلفن')}${p.name ? ` <small>(${esc(p.name)})</small>` : ''}</span><a class="num" dir="ltr" href="tel:${esc(String(p.number).replace(/[^\d+]/g, ''))}">${esc(p.number)}</a></li>`).join('')}</ul>
         <p>نشانی: ${esc(s.contactAddress || '')}${s.hours ? `<br>${esc(s.hours)}` : ''}</p>
         ${s.telegram ? `<a class="tg-btn" href="https://t.me/${esc(s.telegram)}" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 3-20 8 7 2.5M22 3l-4 18-9-7.5M22 3 9 13.5V20l3.5-3.5"/></svg><span>عضویت در کانال تلگرام<small dir="ltr">@${esc(s.telegram)}</small></span></a>` : ''}</div>
@@ -217,16 +223,28 @@ const MSC = (() => {
   };
 
   // تصویر پیش‌فرض محصول: بسته شمش با وزن روی آن
-  const barArt = (p) => `<svg class="bar-art" viewBox="0 0 200 200" role="img" aria-label="${esc(p.title)}">
-    <rect x="44" y="18" width="112" height="164" rx="12" class="pk"/>
-    <rect x="52" y="26" width="96" height="148" rx="8" class="pk-in"/>
-    <text x="100" y="50" class="pk-t">MALEK SABET</text>
-    <rect x="76" y="66" width="48" height="66" rx="5" class="win"/>
-    <rect x="83" y="73" width="34" height="52" rx="3" class="bar"/>
-    <path d="M86 80h28M86 118h28" class="bar-l"/>
-    <text x="100" y="104" class="bar-t">${esc(p.weight ? String(p.weight) : '')}</text>
-    <text x="100" y="154" class="pk-w">${esc(weightLabel(p.weight))}</text>
+  // تصویر پیش‌فرض محصول: کارت بسته‌بندی از کتاب برند (کارت سکه) — زرشکی / سبزآبی / عاجی
+  const CARD_TONES = ['burgundy', 'teal', 'ivory'];
+  const toneOf = (p) => CARD_TONES[[...String(p.id || p.title || '')].reduce((t, c) => t + c.charCodeAt(0), 0) % 3];
+  const barArt = (p) => {
+    const tone = toneOf(p); const uid = 'cc' + Math.random().toString(36).slice(2, 8);
+    const isBar = !p.category || p.category === 'bar';
+    const gold = `url(#${uid}g)`;
+    const inner = isBar
+      ? `<rect x="88" y="86" width="24" height="36" rx="3" fill="${gold}" stroke="#a8761c" stroke-width="1.2"/><path d="M91 92h18M91 116h18" stroke="#ffe7a3" stroke-width="1"/>`
+      : `<circle cx="100" cy="104" r="25" fill="${gold}"/><circle cx="100" cy="104" r="20.5" fill="none" stroke="#a8761c" stroke-width="1" opacity=".7"/>`;
+    return `<svg class="bar-art coin-card ${tone}" viewBox="0 0 200 200" role="img" aria-label="${esc(p.title)}">
+    <defs><radialGradient id="${uid}g" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f2bd3c"/><stop offset="1" stop-color="#c98a14"/></radialGradient>
+    <pattern id="${uid}p" width="40" height="60" patternUnits="userSpaceOnUse"><image href="/img/brand/pattern-sign-${tone === 'ivory' ? 'light' : 'dark'}.svg" width="40" height="60"/></pattern></defs>
+    <rect width="200" height="200" class="cc-bg"/><rect width="200" height="200" fill="url(#${uid}p)"/>
+    <svg x="84" y="14" width="32" height="25" viewBox="${VB.sign}" class="cc-ink"><use href="${BRAND_SPRITE}#sign"/></svg>
+    <svg x="68" y="41" width="64" height="13" viewBox="${VB.fa}" class="cc-ink"><use href="${BRAND_SPRITE}#wordmark-fa"/></svg>
+    <path class="cc-frame" d="M48 104c8-4 12-9 16-15a36 36 0 0 1 72 0c4 6 8 11 16 15-8 4-12 9-16 15a36 36 0 0 1-72 0c-4-6-8-11-16-15z"/>
+    ${inner}
+    <path class="cc-chip" d="M76 186v-16a6 6 0 0 1 6-6h12l6-7 6 7h12a6 6 0 0 1 6 6v16z"/>
+    <text x="100" y="180" class="cc-w">${esc(weightLabel(p.weight))}</text>
   </svg>`;
+  };
 
   const productUrl = (p) => p.url || '/product?id=' + encodeURIComponent(p.id);
 
@@ -274,5 +292,5 @@ const MSC = (() => {
     }).join('')}</ol>`;
   }
 
-  return { flowOf, stepper, stageTitle, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
+  return { flowOf, stepper, stageTitle, LOGO, ago, changeMark, steps, openCart, closeCart, cart, productCard, productUrl, barArt, weightLabel, toast, api, site, fmt, fmtUsd, toEn, time, esc, $, renderChrome };
 })();
