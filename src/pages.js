@@ -115,6 +115,21 @@ router.get('/product/:slug', a(async (req, res) => {
         <h2 class="kufi" id="desc-title">توضیحات</h2>
         <div id="pd-desc-body">${descLines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
       </section>
+      <section class="pd-comments" id="pd-comments" aria-labelledby="cm-title">
+        <div class="pd-related-head"><h2 class="kufi" id="cm-title">نظرات مشتریان</h2><span class="muted" id="cm-count"></span></div>
+        <div class="cm-layout">
+          <ul class="cm-list" id="cm-list"><li class="muted">در حال بارگذاری نظرات…</li></ul>
+          <form class="cm-form" id="cm-form" novalidate>
+            <h3>نظر شما درباره این محصول</h3>
+            <fieldset class="cm-stars"><legend>امتیاز (اختیاری)</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="cm-r${n}" value="${n}"><label for="cm-r${n}" title="${fa(n, 0)} از ۵"><span class="sr">${fa(n, 0)} از ۵</span>★</label>`).join('')}</fieldset>
+            <div class="field"><label for="cm-name">نام</label><input id="cm-name" name="name" maxlength="40" autocomplete="name" required></div>
+            <div class="field"><label for="cm-text">متن نظر</label><textarea id="cm-text" name="text" rows="4" maxlength="1000" required></textarea></div>
+            <button class="btn btn-crimson" type="submit">ثبت نظر</button>
+            <p class="muted cm-note">نظرها پس از بررسی و تأیید نمایش داده می‌شوند.</p>
+            <div id="cm-msg" aria-live="polite"></div>
+          </form>
+        </div>
+      </section>
       <section class="pd-related" id="pd-related" hidden aria-labelledby="rel-title">
         <div class="pd-related-head"><h2 class="kufi" id="rel-title">محصولات دیگر</h2><a class="btn btn-ink btn-sm" href="/shop">همه محصولات</a></div>
         <div class="prow" id="pd-related-row"></div>

@@ -3,7 +3,7 @@
   const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'فروشگاه', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
+  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
   const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
@@ -386,10 +386,48 @@
     } catch (err) { msg('post-msg', err.message); }
   });
 
+  // ---------- نظرات ----------
+  let comments = []; let cmFilter = 'pending';
+  const CM_ST = { pending: 'در انتظار تأیید', approved: 'تأییدشده', rejected: 'ردشده' };
+  async function loadComments() {
+    comments = (await api('/admin/comments')).comments;
+    const n = comments.filter((c) => c.status === 'pending').length;
+    $('#n-comments').hidden = !n; $('#n-comments').textContent = n.toLocaleString('fa-IR');
+    renderComments();
+  }
+  function renderComments() {
+    document.querySelectorAll('[data-cmf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cmf === cmFilter)));
+    const list = comments.filter((c) => !cmFilter || c.status === cmFilter);
+    $('#cm-admin-list').innerHTML = list.length ? list.map((c) => `<article class="cm-adm" data-cm="${esc(c.id)}">
+      <div class="cm-adm-head"><div><b>${esc(c.name)}</b> ${c.rating ? `<span class="cm-rate">${'★'.repeat(c.rating)}</span>` : ''}<span class="sub">${new Date(c.createdAt).toLocaleString('fa-IR')} · <a href="${esc(c.productUrl || '#')}" target="_blank" rel="noopener">${esc(c.productTitle || '')}</a></span></div>
+        <span class="badge ${c.status === 'approved' ? 'approved' : c.status === 'rejected' ? 'rejected' : 'pending'}">${CM_ST[c.status]}</span></div>
+      <p class="cm-adm-text">${esc(c.text)}</p>
+      <div class="field"><label>پاسخ شما (اختیاری؛ زیر نظر نمایش داده می‌شود)</label><textarea rows="2" maxlength="600" data-cm-reply>${esc(c.reply || '')}</textarea></div>
+      <div class="acts">
+        ${c.status !== 'approved' ? '<button type="button" class="btn btn-crimson btn-xs" data-cm-act="approved">تأیید و نمایش</button>' : ''}
+        ${c.status !== 'rejected' ? '<button type="button" class="btn btn-ink-outline btn-xs" data-cm-act="rejected">رد</button>' : ''}
+        <button type="button" class="btn btn-ink-outline btn-xs" data-cm-act="reply">ذخیره پاسخ</button>
+        <button type="button" class="btn btn-ink-outline btn-xs" data-cm-act="delete">حذف</button>
+      </div></article>`).join('')
+      : `<p class="empty">${cmFilter === 'pending' ? 'نظر تازه‌ای در انتظار تأیید نیست.' : 'نظری در این بخش نیست.'}</p>`;
+  }
+  document.addEventListener('click', async (e) => {
+    const f = e.target.closest('[data-cmf]'); if (f) { cmFilter = f.dataset.cmf; renderComments(); return; }
+    const b = e.target.closest('[data-cm-act]'); if (!b) return;
+    const card = b.closest('[data-cm]'); const act = b.dataset.cmAct;
+    if (act === 'delete' && !confirm('این نظر برای همیشه حذف شود؟')) return;
+    const body = act === 'delete' ? { delete: true } : { reply: card.querySelector('[data-cm-reply]').value };
+    if (act === 'approved' || act === 'rejected') body.status = act;
+    b.disabled = true;
+    try { await api(`/admin/comments/${card.dataset.cm}`, { body }); msg('cm-admin-msg', act === 'delete' ? 'نظر حذف شد.' : 'ذخیره شد.', 'ok'); await loadComments(); }
+    catch (err) { msg('cm-admin-msg', err.message); b.disabled = false; }
+  });
+
   async function load({ keepSettings } = {}) {
     data = await api('/admin/overview');
     renderDashboard(); renderOrders(); renderUsers(); renderCoins();
     loadProducts().catch((err) => msg('product-msg', err.message));
+    loadComments().catch((err) => msg('cm-admin-msg', err.message));
     if (!keepSettings) {
       renderSettings(); renderContent(); loadIntegrations();
       loadMedia().catch((err) => msg('media-msg', err.message));

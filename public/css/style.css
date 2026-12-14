@@ -1564,3 +1564,56 @@ html[data-theme="light"] .chips button { background: #fff; color: #004346; borde
 html[data-theme="light"] .chips button span { color: #5b6e6f; }
 html[data-theme="light"] .chips button[aria-pressed="true"] { background: #004346; color: #eae0d5; border-color: #004346; }
 html[data-theme="light"] .chips button[aria-pressed="true"] span { color: #cfe1df; }
+
+/* ---------- منوی همبرگری در نوار پایین موبایل ---------- */
+@media (max-width: 900px) {
+  .mbar .mbar-menu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border-radius: 12px; border: 0; background: none; color: var(--cream-2); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+  .mbar .mbar-menu[aria-expanded="true"] { background: var(--surface); color: var(--cream); }
+  body.has-mbar .menu-btn { display: none; }
+  body.has-mbar .nav { position: fixed; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); inset-inline: 0; max-height: calc(100dvh - 140px); overflow: auto; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -16px 40px rgba(0,0,0,.28); padding: 10px 16px 16px; }
+  body.has-mbar .nav.open { animation: sheet-up .22s ease-out; }
+  body.has-mbar .nav::before { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; background: var(--line); margin: 2px auto 8px; }
+  body.has-mbar .nav a { padding: 12px 10px; font-size: 1rem; }
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body.has-mbar .nav.open { animation: none; } }
+
+/* ---------- نظرات محصول ---------- */
+.pd-comments { margin-top: 36px; }
+.cm-layout { display: grid; grid-template-columns: 1fr minmax(280px, 380px); gap: 20px; align-items: start; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cm-item { background: #fff; border: 1px solid #e4d8cb; border-radius: 14px; padding: 14px 16px; color: #1d2b2c; }
+.cm-item p { margin: 8px 0 0; line-height: 1.9; }
+.cm-head { display: flex; align-items: center; gap: 10px; }
+.cm-head > div { flex: 1; min-width: 0; }
+.cm-head small { display: block; color: #6b7778; font-size: .8rem; }
+.cm-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #004346; color: #eae0d5; font-weight: 700; flex: none; }
+.cm-rate { color: #c98a14; letter-spacing: 1px; font-size: .95rem; }
+.cm-rate .off { color: #d9cbbb; }
+.cm-reply { margin-top: 10px; background: #f3ece4; border-inline-start: 3px solid #6b1a4d; border-radius: 8px; padding: 8px 12px; }
+.cm-reply b { font-size: .85rem; color: #6b1a4d; }
+.cm-reply p { margin: 4px 0 0; }
+.cm-empty { color: #5b6e6f; background: #fff; border: 1px dashed #d9cbbb; border-radius: 14px; padding: 18px; }
+.cm-form { background: #fff; border: 1px solid #e4d8cb; border-radius: 14px; padding: 16px 18px; color: #1d2b2c; position: sticky; top: 90px; }
+.cm-form h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.cm-form .field label { color: #1d2b2c; }
+.cm-form input:not([type=radio]), .cm-form textarea { background: #faf6f1; color: #1d2b2c; border-color: #d9cbbb; }
+.cm-note { font-size: .82rem; margin: 10px 0 0; color: #5b6e6f; }
+.cm-stars { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 2px; }
+.cm-stars legend { width: 100%; font-size: .9rem; margin-bottom: 4px; float: right; }
+.cm-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cm-stars label { font-size: 1.6rem; line-height: 1; color: #d9cbbb; cursor: pointer; padding: 2px; }
+.cm-stars input:checked ~ label, .cm-stars label:hover, .cm-stars label:hover ~ label { color: #c98a14; }
+.cm-stars input:focus-visible + label { outline: 2px solid #6b1a4d; border-radius: 4px; }
+@media (max-width: 800px) { .cm-layout { grid-template-columns: 1fr; } .cm-form { position: static; } }
+.cm-admin-list { display: grid; gap: 12px; }
+.cm-adm { border: 1px solid var(--cream-line); border-radius: 12px; padding: 14px; }
+.cm-adm-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.cm-adm-head .sub { display: block; }
+.cm-adm-text { white-space: pre-wrap; margin: 8px 0 10px; }
+.cm-adm .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 900px) {
+  body.has-mbar .nav .cart-link { display: none; }
+  body.has-mbar .nav a { padding: 10px; }
+}
+.cm-adm-head .sub a { color: var(--crimson); text-decoration: underline; }

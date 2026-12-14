@@ -432,6 +432,36 @@ router.get('/products/:id', rateLimiter({ windowMs: 60_000, max: 120 }), a(async
   res.set('Cache-Control', 'no-store').json({ product: p, related });
 }));
 
+// ---------- نظرات محصولات: پس از تأیید مدیر نمایش داده می‌شوند ----------
+const publicComment = (c) => ({ id: c.id, name: c.name, text: c.text, rating: c.rating || null, reply: c.reply || '', createdAt: c.createdAt });
+async function productComments(productId) {
+  return (await st().list('comment', { limit: 2000 }))
+    .filter((c) => c.productId === productId && c.status === 'approved')
+    .sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+}
+async function findProduct(key) {
+  return (await shop.pricedProducts(st())).find((x) => x.id === key || x.slug === key);
+}
+router.get('/products/:id/comments', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
+  const p = await findProduct(String(req.params.id));
+  if (!p) return res.status(404).json({ error: 'این محصول پیدا نشد.' });
+  res.set('Cache-Control', 'no-store').json({ comments: (await productComments(p.id)).map(publicComment) });
+}));
+router.post('/products/:id/comments', rateLimiter({ windowMs: 10 * 60_000, max: 5 }), a(async (req, res) => {
+  const p = await findProduct(String(req.params.id));
+  if (!p) return res.status(404).json({ error: 'این محصول پیدا نشد.' });
+  const b = req.body || {};
+  const name = cleanText(b.name || (req.user && req.user.fullName) || '', 40);
+  const text = cleanText(b.text, 1000);
+  const rating = Number(toEnDigits(b.rating || 0));
+  if (name.length < 2) return res.status(400).json({ error: 'نام خود را وارد کنید.' });
+  if (text.length < 3) return res.status(400).json({ error: 'متن نظر را بنویسید.' });
+  if (rating && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'امتیاز باید بین ۱ تا ۵ باشد.' });
+  const c = { id: st().id('cm'), productId: p.id, productTitle: p.title, productUrl: p.url, name, text, rating: rating || null, status: 'pending', userId: req.user ? req.user.id : null, createdAt: new Date().toISOString() };
+  await st().put('comment', c.id, c);
+  res.json({ ok: true });
+}));
+
 const IMG_RE = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/;
 router.get('/products/:id/image', a(async (req, res) => {
   const img = await st().get('pimg', String(req.params.id));
@@ -713,6 +743,25 @@ router.post('/admin/products', a(async (req, res) => {
   }
   await st().put('product', p.id, p);
   res.json({ ok: true, id: p.id });
+}));
+
+router.get('/admin/comments', a(async (req, res) => {
+  const list = (await st().list('comment', { limit: 2000 })).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+  res.json({ comments: list });
+}));
+router.post('/admin/comments/:id', a(async (req, res) => {
+  const c = await st().get('comment', req.params.id);
+  if (!c) return res.status(404).json({ error: 'نظر پیدا نشد.' });
+  const b = req.body || {};
+  if (b.delete) { await st().del('comment', c.id); return res.json({ ok: true }); }
+  if (b.status !== undefined) {
+    if (!['pending', 'approved', 'rejected'].includes(b.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
+    c.status = b.status;
+  }
+  if (b.reply !== undefined) c.reply = cleanText(b.reply, 600);
+  c.updatedAt = new Date().toISOString();
+  await st().put('comment', c.id, c);
+  res.json({ ok: true, comment: c });
 }));
 
 router.post('/admin/products/:id/delete', a(async (req, res) => {

@@ -56,6 +56,7 @@
         <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders" hidden></b></a>
         <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان و همکاران</span><b class="count num" id="n-users" hidden></b></a>
         <a href="#products" data-tab="products"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>محصولات</span></a>
+        <a href="#comments" data-tab="comments"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>نظرات</span><b class="count num" id="n-comments" hidden></b></a>
         <a href="#banners" data-tab="banners"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>بنرها</span></a>
         <a href="#content" data-tab="content"><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg><span>محتوای سایت</span></a>
         <a href="#blog" data-tab="blog"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>وبلاگ</span></a>
@@ -252,6 +253,15 @@
 
         <!-- تنظیمات -->
 
+        <section data-pane="comments" hidden>
+          <article class="card">
+            <div class="card-head"><h2>نظرات محصولات</h2>
+              <div class="chips" id="cm-filter" role="group" aria-label="فیلتر وضعیت"><button type="button" data-cmf="pending" aria-pressed="true">در انتظار تأیید</button><button type="button" data-cmf="approved" aria-pressed="false">تأییدشده</button><button type="button" data-cmf="rejected" aria-pressed="false">ردشده</button><button type="button" data-cmf="" aria-pressed="false">همه</button></div></div>
+            <p class="help">نظری که مشتری در صفحه محصول می‌نویسد تا وقتی تأیید نکنید در سایت نمایش داده نمی‌شود. می‌توانید زیر هر نظر پاسخ بنویسید.</p>
+            <div id="cm-admin-msg"></div>
+            <div id="cm-admin-list" class="cm-admin-list"></div>
+          </article>
+        </section>
         <section data-pane="banners" hidden>
           <article class="card">
             <div class="card-head"><h2>بنرهای صفحه اصلی</h2><a class="btn btn-ink-outline btn-sm" href="/" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>مشاهده سایت</a></div>

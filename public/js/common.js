@@ -51,6 +51,7 @@ const MSC = (() => {
   const VB = { sign: '0 0 303.87 239.74', fa: '0 0 496.71 98.01', en: '0 0 435.68 87.08' };
   const LOGO = `${svgUse('sign', 'logo-sign', VB.sign)}<span class="logo-words">${svgUse('wordmark-fa', 'logo-fa', VB.fa)}${svgUse('wordmark-en', 'logo-en', VB.en)}</span>`;
 
+  let menuToggle = null;
   async function renderChrome() {
     const s = await site().catch(() => ({ brandFa: 'ملک ثابت کوین', brandEn: 'Malek Sabet Gold & Coin' }));
     const hdr = $('#site-header');
@@ -77,12 +78,13 @@ const MSC = (() => {
       tb.addEventListener('click', () => { if (window.MSCTheme) MSCTheme.toggle(); });
       const btn = $('.menu-btn', hdr);
       const nav = $('#nav');
-      const setMenu = (open) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+      const setMenu = (open) => { nav.classList.toggle('open', open); document.querySelectorAll('[aria-controls="nav"]').forEach((b) => b.setAttribute('aria-expanded', open)); };
+      menuToggle = () => setMenu(!nav.classList.contains('open'));
       btn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(!nav.classList.contains('open')); });
       // منو با زدن یک لینک، ضربه بیرون از منو، Esc، اسکرول یا بزرگ شدن صفحه بسته می‌شود
       nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
       document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !e.target.closest('#nav')) setMenu(false); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); btn.focus(); } });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); (document.querySelector('.mbar-menu') && getComputedStyle(btn).display === 'none' ? document.querySelector('.mbar-menu') : btn).focus(); } });
       let y0 = 0;
       addEventListener('scroll', () => { if (!nav.classList.contains('open')) { y0 = scrollY; return; } if (Math.abs(scrollY - y0) > 40) setMenu(false); }, { passive: true });
       matchMedia('(min-width: 901px)').addEventListener('change', (m) => { if (m.matches) setMenu(false); });
@@ -127,11 +129,12 @@ const MSC = (() => {
     const tel = String(s.contactPhone || '').replace(/[^\d+]/g, '');
     const bar = document.createElement('nav');
     bar.className = 'mbar'; bar.setAttribute('aria-label', 'دسترسی سریع');
-    bar.innerHTML = `${tel ? `<a href="tel:${esc(tel)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg><span>تماس</span></a>` : ''}
+    bar.innerHTML = `<button class="mbar-menu" type="button" aria-controls="nav" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>منو</span></button>${tel ? `<a href="tel:${esc(tel)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg><span>تماس</span></a>` : ''}
       <a href="/cart" data-open-cart><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>سبد خرید</span><b class="cart-count num" data-cart-count hidden>0</b></a>
       <a class="go" href="/account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>ثبت سفارش</span></a>`;
     document.body.append(bar);
     document.body.classList.add('has-mbar');
+    $('.mbar-menu', bar).addEventListener('click', (e) => { e.stopPropagation(); if (menuToggle) menuToggle(); });
   }
 
   // ---------- سبد کشویی ----------
