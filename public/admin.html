@@ -166,8 +166,9 @@
                 <div class="field"><label for="p-sub">توضیح کوتاه (اختیاری)</label><input id="p-sub" name="subtitle" placeholder="بسته‌بندی پلمب"></div>
                 <div class="field"><label for="p-cat">دسته</label><select id="p-cat" name="category"></select></div>
                 <div class="field"><label for="p-w">وزن (گرم)</label><input id="p-w" name="weight" class="ltr num" inputmode="decimal" placeholder="0.1"></div>
-                <div class="field"><label for="p-mode">روش قیمت</label><select id="p-mode" name="priceMode"><option value="gold">نرخ روز طلای ۲۴ عیار × وزن + اجرت</option><option value="fixed">قیمت ثابت</option></select></div>
-                <div class="field" data-mode="gold"><label for="p-prem">اجرت و سود (٪)</label><input id="p-prem" name="premium" class="ltr num" inputmode="decimal" value="0"></div>
+                <div class="field"><label for="p-mode">روش قیمت</label><select id="p-mode" name="priceMode"><option value="gold">نرخ روز طلای ۲۴ عیار × وزن + اجرت</option><option value="item">نرخ لحظه‌ای سکه + کارمزد</option><option value="fixed">قیمت ثابت</option></select></div>
+                <div class="field" data-mode="item"><label for="p-key">کدام سکه</label><select id="p-key" name="priceKey"><option value="emami">سکه امامی</option><option value="bahar">سکه بهار آزادی</option><option value="nim">نیم سکه</option><option value="rob">ربع سکه</option><option value="gerami">سکه گرمی</option></select></div>
+                <div class="field" data-mode="gold item"><label for="p-prem">اجرت / کارمزد (٪)</label><input id="p-prem" name="premium" class="ltr num" inputmode="decimal" value="0"></div>
                 <div class="field" data-mode="fixed" hidden><label for="p-price">قیمت ثابت (تومان)</label><input id="p-price" name="price" class="ltr num" inputmode="numeric"></div>
                 <div class="field"><label for="p-slug">نشانی صفحه (انگلیسی)</label><input id="p-slug" name="pslug" class="ltr" placeholder="shemsh-100-soot"><small class="hint">خالی بماند تا از نام ساخته شود.</small></div>
                 <div class="field"><label for="p-sort">ترتیب نمایش</label><input id="p-sort" name="sort" class="ltr num" inputmode="numeric" value="0"></div>

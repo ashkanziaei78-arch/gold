@@ -54,6 +54,8 @@
     pf.querySelector(`input[name=type][value=${t === 'licensed' ? 'licensed' : 'retail'}]`).checked = true;
     for (const k of ['fullName', 'nationalCode', 'city', 'shopName', 'licenseNumber', 'guild', 'economicCode', 'address']) if (pf[k] && user[k]) pf[k].value = user[k];
     if (user.nationalCode) { pf.nationalCode.readOnly = true; $('#nc-hint').hidden = false; }
+    // نوع حساب پس از انتخاب ثابت است و دیگر به مشتری نشان داده نمی‌شود
+    $('#type-choice').hidden = !!user.type;
     syncType();
     let line = '';
     if (user.type === 'licensed') {
@@ -73,11 +75,38 @@
       if (nextUrl) { location.href = nextUrl; return; }
       msg('profile-msg', 'مشخصات ذخیره شد.', 'ok');
       fillProfile();
-      await loadPrices();
-      show('order', !!user.type); show('my-orders', !!user.type);
+      if (user.type && !dash) { enterDash(); await Promise.all([loadPrices(), loadOrders()]); }
+      else if (dash) { fillHead(); setTimeout(() => { if (dlg.open) dlg.close(); msg('profile-msg', ''); }, 900); }
     } catch (err) { msg('profile-msg', err.message); }
   });
-  $('#logout').addEventListener('click', async () => { await api('/auth/logout', { body: {} }); location.href = '/'; });
+  const logout = async () => { await api('/auth/logout', { body: {} }); location.href = '/'; };
+  $('#logout').addEventListener('click', logout);
+  $('#dash-logout').addEventListener('click', logout);
+
+  // ---------- داشبورد ----------
+  let dash = false;
+  const dlg = $('#profile-dlg');
+  function fillHead() {
+    const name = user.fullName || 'حساب من';
+    $('#dh-name').textContent = name;
+    $('#dh-av').textContent = [...name.trim()][0] || '؟';
+    const t = $('#dh-type');
+    t.textContent = TYPE_TITLE[user.type] + (user.type === 'licensed' ? ' · ' + (STATUS[user.status] || '') : '');
+    t.className = 'badge ' + (user.type === 'licensed' ? (user.status || 'pending') : 'approved');
+    $('#dh-mobile').textContent = (user.mobile || '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  }
+  function enterDash() {
+    dash = true;
+    $('#acct-wrap').classList.remove('narrow');
+    document.body.classList.add('is-dash');
+    dlg.append($('#profile'));
+    $('#profile-close').hidden = false;
+    fillHead();
+    show('dash-head'); show('dash-grid'); show('order'); show('my-orders');
+  }
+  $('#edit-profile').addEventListener('click', () => { show('profile'); dlg.showModal(); });
+  $('#profile-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- سفارش ----------
   const of = $('#order-form');
@@ -179,25 +208,38 @@
     orders = r.orders; loadedAt = Date.now();
     renderOrders();
   }
-  function renderOrders() {
-    clearInterval(ticker);
-    $('#orders-body').innerHTML = orders.length ? orders.map((o) => `<li class="ocard" id="order-${esc(o.id)}">
-      <div class="ocard-head">
+  const FINISHED = ['done', 'cancelled', 'rejected'];
+  const isDone = (o) => FINISHED.includes(o.status);
+  const headOf = (o) => `<div class="ocard-head">
         <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
         <small>${time(o.createdAt)} · شماره <span class="num" dir="ltr">${esc(o.id.replace(/^o_/, '').toUpperCase())}</span></small></div>
         <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span>
-      </div>
-      <p class="ocard-items">${o.kind === 'shop' ? esc(o.itemTitle) : `<span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}`} · <b class="num">${fmt(amountOf(o))}</b> تومان${o.kind === 'shop' ? ` · ${o.delivery === 'post' ? 'ارسال به درب منزل' : 'تحویل حضوری'}` : ''}</p>
+      </div>`;
+  function renderOrders() {
+    clearInterval(ticker);
+    const active = orders.filter((o) => !isDone(o));
+    const finished = orders.filter(isDone);
+    const sum = finished.filter((o) => o.status === 'done' && o.side !== 'sell').reduce((t, o) => t + (amountOf(o) || 0), 0);
+    $('#st-active').textContent = fmt(active.length);
+    $('#st-done').textContent = fmt(finished.filter((o) => o.status === 'done').length);
+    $('#st-sum').textContent = fmt(sum);
+    $('#orders-count').textContent = orders.length ? `${fmt(orders.length)} سفارش` : '';
+    $('#orders-body').innerHTML = active.length ? active.map((o) => `<li class="ocard" id="order-${esc(o.id)}">${headOf(o)}${bodyOf(o)}</li>`).join('')
+      : `<li class="o-empty">${orders.length ? 'سفارش در جریانی ندارید.' : 'هنوز سفارشی ثبت نکرده‌اید.'} <a href="/shop">رفتن به فروشگاه</a></li>`;
+    $('#orders-archive').hidden = !finished.length;
+    $('#archive-count').textContent = `(${fmt(finished.length)})`;
+    $('#orders-done').innerHTML = finished.map((o) => `<li class="ocard ocard-min" id="order-${esc(o.id)}"><details><summary>${headOf(o)}</summary>${bodyOf(o)}</details></li>`).join('');
+    if (document.querySelector('[data-left]')) ticker = setInterval(tick, 1000);
+  }
+  function bodyOf(o) {
+    return `<p class="ocard-items">${o.kind === 'shop' ? esc(o.itemTitle) : `<span class="num">${fmt(o.qty)}</span> ${esc(o.unit)}`} · <b class="num">${fmt(amountOf(o))}</b> تومان${o.kind === 'shop' ? ` · ${o.delivery === 'post' ? 'ارسال به درب منزل' : 'تحویل حضوری'}` : ''}</p>
       ${timeline(o)}
       ${hint(o) ? `<p class="o-note">${hint(o)}</p>` : ''}
       ${o.trackingCode ? `<p class="ocard-track">کد رهگیری مرسوله: <b class="num" dir="ltr">${esc(o.trackingCode)}</b></p>` : ''}
-      ${actions(o)}
-    </li>`).join('')
-      : '<li class="muted">هنوز سفارشی ثبت نکرده‌اید. <a href="/shop">رفتن به فروشگاه</a></li>';
-    if (document.querySelector('[data-left]')) ticker = setInterval(tick, 1000);
+      ${actions(o)}`;
   }
 
-  $('#orders-body').addEventListener('click', async (e) => {
+  $('#my-orders').addEventListener('click', async (e) => {
     const pay = e.target.closest('[data-pay]'); const cancel = e.target.closest('[data-cancel]'); const quote = e.target.closest('[data-quote]');
     if (!pay && !cancel && !quote) return;
     const btn = pay || cancel || quote; btn.disabled = true;
@@ -243,14 +285,17 @@
     if (nextUrl === '/checkout' || (nextUrl && user.type && user.nationalCode)) { location.replace(nextUrl); return; }
     show('profile'); fillProfile();
     if (user.type) {
-      show('order'); show('my-orders');
+      enterDash();
       await Promise.all([loadPrices(), loadOrders()]);
       // بازگشت از درگاه پرداخت
       const pay = qs.get('pay');
       if (pay) msg('orders-msg', pay === 'ok' ? 'پرداخت با موفقیت انجام شد. سپاس از خرید شما.' : 'پرداخت انجام نشد یا لغو شد. اگر مبلغی از حساب شما کم شده، تا ۷۲ ساعت برمی‌گردد؛ می‌توانید دوباره پرداخت کنید.', pay === 'ok' ? 'ok' : 'error');
       const oid = qs.get('order');
       const card = oid && document.getElementById('order-' + oid);
-      if (card) { card.classList.add('focus'); card.scrollIntoView({ block: 'center' }); } else if (location.hash === '#my-orders') $('#my-orders').focus();
+      if (card) {
+        const d = card.querySelector('details'); if (d) { d.open = true; $('#orders-archive').open = true; }
+        card.classList.add('focus'); card.scrollIntoView({ block: 'center' });
+      } else if (location.hash === '#my-orders') $('#my-orders').focus();
       setInterval(() => { if (!document.hidden) loadPrices(); }, 60_000);
     }
   })();

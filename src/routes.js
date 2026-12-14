@@ -685,7 +685,9 @@ router.post('/admin/products', a(async (req, res) => {
   const title = cleanText(b.title, 80);
   if (title.length < 3) return res.status(400).json({ error: 'نام محصول را وارد کنید.' });
   const weight = parseNumber(b.weight);
-  const priceMode = b.priceMode === 'fixed' ? 'fixed' : 'gold';
+  const priceMode = ['fixed', 'item'].includes(b.priceMode) ? b.priceMode : 'gold';
+  const priceKey = priceMode === 'item' ? String(b.priceKey || '') : null;
+  if (priceMode === 'item' && !shop.COIN_KEYS[priceKey]) return res.status(400).json({ error: 'نوع سکه را برای قیمت‌گذاری با نرخ سکه انتخاب کنید.' });
   const price = parseNumber(b.price) || 0;
   const premium = Number(toEnDigits(b.premium ?? 0));
   if (priceMode === 'gold' && !(weight > 0 && weight <= 1000)) return res.status(400).json({ error: 'برای قیمت‌گذاری با نرخ طلا، وزن (گرم) را وارد کنید.' });
@@ -698,7 +700,7 @@ router.post('/admin/products', a(async (req, res) => {
   const slug = content.uniqueSlug(wantedSlug, new Set(others.map((x) => x.slug).filter(Boolean)));
   Object.assign(p, {
     slug, title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
-    weight: weight || null, priceMode, price, premium, inStock: b.inStock !== false, active: b.active !== false,
+    weight: weight || null, priceMode, priceKey, price, premium, inStock: b.inStock !== false, active: b.active !== false,
     sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
   });
   if (typeof b.image === 'string') {

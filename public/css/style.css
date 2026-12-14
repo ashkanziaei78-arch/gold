@@ -1478,3 +1478,85 @@ html[data-theme="light"] :is(.pcard, .pick-card.licensed, .drawer-panel) {
   --bg: #003336; --cream: #eae0d5; --cream-2: #ded1c2; --ink: #3a0c29; --ink-muted: #6e5563; --muted: #b4c3bf; --line: #1d5f62;
 }
 html[data-theme="light"] .pick-card.licensed { color: var(--cream); }
+
+/* ---------- پنل مشتری: داشبورد تک‌صفحه‌ای ---------- */
+.acct .wrap:not(.narrow) { max-width: 1240px; }
+body.is-dash .acct { padding-top: 22px; padding-bottom: 22px; }
+.dash-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px; }
+.dh-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.dh-av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--crimson); color: #eae0d5; font: 700 1.4rem/1 inherit; }
+.dh-id h1 { font-size: 1.35rem; margin: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dh-meta { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
+.dh-stats { display: flex; gap: 10px; margin: 0; justify-content: center; }
+.dh-stats > div { border: 1px solid var(--line); border-radius: 12px; padding: 8px 16px; min-width: 104px; background: var(--bg); }
+.dh-stats dt { font-size: .78rem; color: var(--muted); }
+.dh-stats dd { margin: 2px 0 0; font-size: 1.25rem; font-weight: 700; }
+.dh-stats dd small { font-size: .75rem; font-weight: 400; color: var(--muted); }
+.dh-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+body.is-dash #status-line .msg { margin: 0 0 14px; }
+.dash-grid { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 14px; align-items: start; }
+.dash-grid .panel { margin: 0; padding: 18px 20px; }
+.dash-card h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.dash-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dash-card .choice { margin-bottom: 12px; gap: 8px; }
+.dash-card .choice label { padding: 10px 12px; }
+.dash-card .summary-box { margin: 6px 0 10px; padding: 10px 12px; }
+.dash-card .field { margin-bottom: 10px; }
+#my-orders { display: flex; flex-direction: column; }
+#my-orders[hidden] { display: none; }
+.orders-scroll { overflow: auto; overscroll-behavior: contain; padding-inline-end: 4px; margin-inline-end: -4px; scrollbar-width: thin; }
+@media (min-width: 900px) and (min-height: 620px) {
+  /* در دسکتاپ کل پنل در یک صفحه جا می‌شود؛ فقط فهرست سفارش‌ها داخل خودش اسکرول می‌خورد */
+  #my-orders { height: calc(100dvh - 64px - 180px); min-height: 380px; }
+  .orders-scroll { flex: 1; min-height: 0; }
+}
+.o-empty { color: var(--muted); padding: 16px 0; }
+.o-archive { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.o-archive > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 6px 0; list-style-position: inside; }
+.o-archive > .olist { margin-top: 8px; }
+.ocard.ocard-min { padding: 0; }
+.ocard.ocard-min > details > summary { list-style: none; cursor: pointer; padding: 10px 14px; }
+.ocard.ocard-min > details > summary::-webkit-details-marker { display: none; }
+.ocard.ocard-min > details > summary .ocard-head > div::before { content: '‹'; display: inline-block; margin-inline-end: 8px; transition: transform .2s; color: var(--muted); }
+.ocard.ocard-min > details[open] > summary .ocard-head > div::before { transform: rotate(-90deg); }
+.ocard.ocard-min > details > :not(summary) { margin-inline: 14px; }
+.ocard.ocard-min > details[open] { padding-bottom: 12px; }
+.ocard.ocard-min { opacity: .85; }
+.profile-top { display: flex; justify-content: space-between; align-items: center; }
+.dlg { border: 0; padding: 0; background: transparent; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); color: inherit; }
+.dlg::backdrop { background: rgba(0, 20, 22, .6); backdrop-filter: blur(3px); }
+.dlg > .panel { margin: 0; max-height: calc(100dvh - 24px); overflow: auto; }
+.dlg-x { background: none; border: 1px solid var(--line); color: inherit; width: 34px; height: 34px; border-radius: 50%; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.dlg-x:hover { border-color: var(--gold); }
+@media (max-width: 1080px) {
+  .dash-head { grid-template-columns: 1fr auto; }
+  .dh-stats { grid-column: 1 / -1; grid-row: 2; justify-content: stretch; }
+  .dh-stats > div { flex: 1; min-width: 0; }
+}
+@media (max-width: 899px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  #my-orders { order: -1; }
+}
+@media (max-width: 560px) {
+  .dash-head { grid-template-columns: 1fr; padding: 14px; }
+  .dh-acts { justify-content: flex-start; }
+  .dh-stats > div { padding: 6px 10px; }
+  .dh-stats dd { font-size: 1.05rem; }
+}
+.cart-orders { margin-top: 20px; }
+.cart-orders h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.o-archive, .ocard.ocard-min > details { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; }
+.o-archive { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.o-archive > summary { display: list-item; }
+.ocard.ocard-min > details > summary { display: block; }
+.ocard.ocard-min > details[open] { padding-bottom: 12px; }
+.ocard.ocard-min .ocard-head > div { min-width: 0; flex: 1; }
+html[data-theme="light"] .badge.pending { background: #f6e7bf; color: #6d4b00; }
+html[data-theme="light"] .badge.approved, html[data-theme="light"] .badge.done, html[data-theme="light"] .badge.valid, html[data-theme="light"] .badge.active, html[data-theme="light"] .badge.confirmed { background: #d5eee2; color: #13583a; }
+html[data-theme="light"] .badge.rejected, html[data-theme="light"] .badge.cancelled, html[data-theme="light"] .badge.blocked { background: #f6dbd6; color: #8a2a1c; }
+html[data-theme="light"] .badge.ready, html[data-theme="light"] .badge.shipped { background: #dbe7f8; color: #1d4b8a; }
+html[data-theme="light"] .badge.paid { background: #d2efdf; color: #12613a; }
+.ocard.ocard-min { background: transparent; }
+.ocard.ocard-min .ocard-head b { font-size: .95rem; }
+.ocard-head .badge { white-space: nowrap; flex: none; }
+@media (max-width: 560px) { .dash-card .choice { grid-template-columns: 1fr 1fr; } .dash-card .choice small { font-size: .75rem; } }

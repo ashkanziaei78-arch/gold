@@ -66,7 +66,7 @@ router.get('/product/:slug', a(async (req, res) => {
   const descLines = (p.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const specs = [];
   if (p.weight) specs.push(['وزن', weightLabel(p.weight)]);
-  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `نرخ روز طلای ۲۴ عیار${p.premium ? ` + ${fa(p.premium, 2)}٪ اجرت` : ''}`]);
+  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `${p.priceKey ? `نرخ لحظه‌ای ${shop.COIN_KEYS[p.priceKey] || 'سکه'}` : 'نرخ روز طلای ۲۴ عیار'}${p.premium ? ` + ${fa(p.premium, 2)}٪ ${p.priceKey ? 'کارمزد' : 'اجرت'}` : ''}`]);
   specs.push(['وضعیت', p.inStock ? 'موجود' : 'ناموجود']);
   const trail = [['/', 'خانه'], ['/shop', 'فروشگاه'], [p.url, p.title]];
   const product = {

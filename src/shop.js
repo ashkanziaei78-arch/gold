@@ -4,7 +4,15 @@
 const prices = require('./prices');
 const content = require('./content');
 
-const CATEGORIES = { bar: 'شمش', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
+const CATEGORIES = { coin: 'سکه', bar: 'شمش', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
+
+// سکه‌هایی که قیمتشان مستقیم از نرخ لحظه‌ای همان سکه می‌آید (priceMode: 'item')
+const COIN_KEYS = { emami: 'سکه امامی', bahar: 'سکه بهار آزادی', nim: 'نیم سکه', rob: 'ربع سکه', gerami: 'سکه گرمی' };
+const COIN_WEIGHT = { emami: 8.133, bahar: 8.133, nim: 4.066, rob: 2.033, gerami: null };
+const COIN_SEED = ['emami', 'nim', 'rob', 'gerami'].map((key, i) => ({
+  title: COIN_KEYS[key], weight: COIN_WEIGHT[key], category: 'coin', priceMode: 'item', priceKey: key,
+  premium: 0, price: 0, inStock: true, active: true, sort: -10 + i,
+}));
 
 // نمونه‌های اولیه (یک بار ساخته می‌شوند تا مدیر قیمت و تصویرشان را تنظیم کند)
 const SEED = [
@@ -23,8 +31,13 @@ function gold24Rate(items) {
   return g18 && g18.sell ? g18.sell * 1000 / 750 : null;
 }
 
-function priceOf(p, rate) {
+function priceOf(p, rate, items = []) {
   if (p.priceMode === 'fixed') return p.price > 0 ? Math.round(p.price) : null;
+  if (p.priceMode === 'item') {
+    const it = items.find((i) => i.key === p.priceKey);
+    if (!it || !it.sell) return null;
+    return Math.round(it.sell * (1 + (Number(p.premium) || 0) / 100) / 1000) * 1000;
+  }
   if (!rate || !(p.weight > 0)) return null;
   const raw = p.weight * rate * (1 + (Number(p.premium) || 0) / 100);
   return Math.round(raw / 1000) * 1000; // گرد به هزار تومان
@@ -43,6 +56,18 @@ async function pricedProducts(st, { all = false } = {}) {
     await st.saveSettings(settings);
     list = await st.list('product', { limit: 500 });
   }
+  // سکه‌ها یک بار به فروشگاه اضافه می‌شوند (برای سایت‌هایی که قبلاً محصول داشتند هم)
+  if (!settings.coinsSeeded) {
+    const now = Date.now();
+    for (const [i, p] of COIN_SEED.entries()) {
+      if (list.some((x) => x.priceMode === 'item' && x.priceKey === p.priceKey)) continue;
+      const rec = { id: st.id('p'), ...p, createdAt: new Date(now - i * 1000).toISOString() };
+      await st.put('product', rec.id, rec);
+    }
+    settings.coinsSeeded = true;
+    await st.saveSettings(settings);
+    list = await st.list('product', { limit: 500 });
+  }
   // محصولات قدیمی بدون نشانی خوانا: یک بار ساخته و ذخیره می‌شود
   const taken = new Set(list.map((p) => p.slug).filter(Boolean));
   for (const p of list.filter((x) => !x.slug).sort((x, y) => (x.sort || 0) - (y.sort || 0))) {
@@ -51,16 +76,17 @@ async function pricedProducts(st, { all = false } = {}) {
     await st.put('product', p.id, p);
   }
   const r = await prices.getBasePrices();
-  const rate = r.source === 'none' ? null : gold24Rate(prices.applyMargins(r.base, 'retail', r.settings));
+  const items = r.source === 'none' ? [] : prices.applyMargins(r.base, 'retail', r.settings);
+  const rate = items.length ? gold24Rate(items) : null;
   return list
     .filter((p) => all || p.active)
     .sort((x, y) => (x.sort || 0) - (y.sort || 0) || String(x.createdAt).localeCompare(String(y.createdAt)))
-    .map((p) => publicProduct(p, priceOf(p, rate), all));
+    .map((p) => publicProduct(p, priceOf(p, rate, items), all));
 }
 
 function publicProduct(p, unitPrice, withAdmin) {
   const out = {
-    id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'gold' ? (Number(p.premium) || 0) : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
+    id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'fixed' ? null : (Number(p.premium) || 0), priceKey: p.priceMode === 'item' ? p.priceKey : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
     weight: p.weight, inStock: p.inStock !== false, price: unitPrice,
     image: p.image ? `/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt || p.createdAt || '')}` : null,
   };
@@ -68,4 +94,4 @@ function publicProduct(p, unitPrice, withAdmin) {
   return out;
 }
 
-module.exports = { CATEGORIES, pricedProducts, priceOf, gold24Rate };
+module.exports = { CATEGORIES, COIN_KEYS, pricedProducts, priceOf, gold24Rate };

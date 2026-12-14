@@ -13,9 +13,31 @@
 <body>
   <header id="site-header" class="site-header"></header>
   <div class="notice" id="notice" hidden><div class="wrap"></div></div>
-  <main class="page">
-    <div class="wrap narrow">
+  <main class="page acct">
+    <div class="wrap narrow" id="acct-wrap">
       <div id="steps"></div>
+
+      <!-- داشبورد مشتری (پس از تکمیل حساب) -->
+      <section class="dash-head" id="dash-head" hidden>
+        <div class="dh-id">
+          <span class="dh-av" id="dh-av" aria-hidden="true"></span>
+          <div>
+            <h1 class="kufi" id="dh-name">حساب من</h1>
+            <p class="dh-meta"><span class="badge" id="dh-type"></span><span class="num" dir="ltr" id="dh-mobile"></span></p>
+          </div>
+        </div>
+        <dl class="dh-stats">
+          <div><dt>در جریان</dt><dd class="num" id="st-active">—</dd></div>
+          <div><dt>انجام‌شده</dt><dd class="num" id="st-done">—</dd></div>
+          <div><dt>جمع خریدهای انجام‌شده</dt><dd><b class="num" id="st-sum">—</b> <small>تومان</small></dd></div>
+        </dl>
+        <div class="dh-acts">
+          <a class="btn btn-ghost btn-sm" href="/shop">فروشگاه</a>
+          <button class="btn btn-ghost btn-sm" type="button" id="edit-profile">مشخصات حساب</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="dash-logout">خروج</button>
+        </div>
+      </section>
+      <div id="status-line"></div>
 
       <!-- انتخاب نوع مشتری (قبل از ورود) -->
       <section class="panel pick" id="pick" hidden>
@@ -58,10 +80,9 @@
 
       <!-- پروفایل -->
       <section class="panel" id="profile" hidden>
-        <h2>مشخصات حساب</h2>
-        <div id="status-line"></div>
+        <div class="profile-top"><h2>مشخصات حساب</h2><button class="dlg-x" type="button" id="profile-close" aria-label="بستن" hidden>×</button></div>
         <form id="profile-form" novalidate>
-          <fieldset class="choice bare">
+          <fieldset class="choice bare" id="type-choice">
             <legend class="sr">نوع حساب</legend>
             <label><input type="radio" name="type" value="retail" checked> <b>مشتری بدون مجوز</b><small>خرید شخصی؛ نرخ مصرف‌کننده</small></label>
             <label><input type="radio" name="type" value="licensed"> <b>همکار دارای پروانه کسب</b><small>واحد صنفی؛ نرخ همکاری پس از تأیید</small></label>
@@ -86,13 +107,9 @@
         <div id="profile-msg"></div>
       </section>
 
-      <section class="panel" id="my-orders" hidden tabindex="-1">
-        <h2>سفارش‌های من</h2>
-        <div id="orders-msg" aria-live="polite"></div>
-        <ul class="olist" id="orders-body"></ul>
-      </section>
+      <div class="dash-grid" id="dash-grid" hidden>
       <!-- سفارش -->
-      <section class="panel" id="order" hidden>
+      <section class="panel dash-card" id="order" hidden>
         <h2>ثبت سفارش سکه و طلا</h2>
         <form id="order-form" novalidate>
           <fieldset class="choice bare">
@@ -110,6 +127,19 @@
         </form>
         <div id="order-msg"></div>
       </section>
+      <section class="panel dash-card" id="my-orders" hidden tabindex="-1">
+        <div class="dash-card-head"><h2>سفارش‌های من</h2><span class="muted" id="orders-count"></span></div>
+        <div id="orders-msg" aria-live="polite"></div>
+        <div class="orders-scroll">
+          <ul class="olist" id="orders-body"></ul>
+          <details class="o-archive" id="orders-archive" hidden>
+            <summary>سفارش‌های تکمیل‌شده و لغوشده <span class="num" id="archive-count"></span></summary>
+            <ul class="olist" id="orders-done"></ul>
+          </details>
+        </div>
+      </section>
+      </div>
+      <dialog class="dlg" id="profile-dlg" aria-labelledby="profile-dlg-title"><h2 class="sr" id="profile-dlg-title">مشخصات حساب</h2></dialog>
 
     </div>
   </main>

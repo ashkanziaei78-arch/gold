@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { api, fmt, esc, $, cart, steps, weightLabel, productUrl, renderChrome } = MSC;
+  const { api, fmt, esc, $, cart, steps, weightLabel, productUrl, renderChrome, time, stepper } = MSC;
   let products = [];
   let user = null;
 
@@ -46,10 +46,34 @@
   $('#go-next').addEventListener('click', (e) => { if (e.currentTarget.classList.contains('disabled')) e.preventDefault(); });
   document.addEventListener('cart:change', render);
 
+  // سفارش‌های من: در جریان باز، تکمیل‌شده‌ها جمع‌شده
+  const STATUS = { pending: 'در حال بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو شده', rejected: 'رد شده' };
+  const FINISHED = ['done', 'cancelled', 'rejected'];
+  async function loadMyOrders() {
+    let list;
+    try { list = (await api('/orders')).orders || []; } catch { return; }
+    if (!list.length) return;
+    const row = (o) => `<div class="ocard-head">
+        <div><b>${o.kind === 'shop' ? 'خرید از فروشگاه' : (o.side === 'buy' ? 'خرید ' : 'فروش ') + esc(o.itemTitle)}</b>
+        <small>${time(o.createdAt)} · <b class="num">${fmt(o.payable || o.total)}</b> تومان</small></div>
+        <span class="badge ${o.status}">${STATUS[o.status] || o.status}</span></div>`;
+    const link = (o) => `<a class="btn btn-ghost btn-sm" href="/account?order=${encodeURIComponent(o.id)}#my-orders">جزئیات${o.status === 'confirmed' && o.side !== 'sell' ? ' و پرداخت' : ''}</a>`;
+    const active = list.filter((o) => !FINISHED.includes(o.status));
+    const done = list.filter((o) => FINISHED.includes(o.status));
+    $('#co-active').innerHTML = active.length
+      ? active.map((o) => `<li class="ocard">${row(o)}${o.status === 'cancelled' ? '' : stepper(o)}<div class="ocard-acts">${link(o)}</div></li>`).join('')
+      : '<li class="o-empty">سفارش در جریانی ندارید.</li>';
+    $('#co-done').innerHTML = done.map((o) => `<li class="ocard ocard-min"><details><summary>${row(o)}</summary><div class="ocard-acts">${link(o)}</div></details></li>`).join('');
+    $('#co-archive').hidden = !done.length;
+    $('#co-archive-count').textContent = `(${fmt(done.length)})`;
+    $('#cart-orders').hidden = false;
+  }
+
   (async () => {
     $('#steps').innerHTML = steps(0);
     const s = await renderChrome();
     user = s.user;
+    if (user) loadMyOrders();
     try { products = (await api('/products')).products; } catch (err) { $('#cart-lines').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     render();
   })();

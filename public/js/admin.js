@@ -116,7 +116,7 @@
     $('#products-body').innerHTML = products.products.map((p) => `<tr>
       <td><div class="p-cell">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44">` : '<span class="p-noimg" aria-hidden="true"></span>'}<div><b>${esc(p.title)}</b><span class="sub">${esc(p.categoryTitle)}${p.subtitle ? ' · ' + esc(p.subtitle) : ''}</span><a class="sub ltr slug-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></div></div></td>
       <td class="num">${p.weight ? fmt3(p.weight) + ' گرم' : '—'}</td>
-      <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
+      <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : p.priceMode === 'item' ? `نرخ ${esc(f.priceKey.querySelector(`option[value="${p.priceKey}"]`)?.textContent || 'سکه')} + ${fmt3(p.premium)}٪` : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
       <td>${p.active ? (p.inStock ? '<span class="badge approved">در سایت</span>' : '<span class="badge pending">ناموجود</span>') : '<span class="badge rejected">پنهان</span>'}</td>
       <td><div class="acts"><button class="btn btn-ink-outline btn-xs" data-p-edit="${esc(p.id)}">ویرایش</button><button class="btn btn-ink-outline btn-xs" data-p-del="${esc(p.id)}">حذف</button></div></td></tr>`).join('')
       || empty(5, 'هنوز محصولی ثبت نشده است. از «افزودن محصول» شروع کنید.');
@@ -126,7 +126,7 @@
   let pImage; // undefined: بدون تغییر · '': حذف · data URL: تصویر جدید
   function syncMode() {
     const mode = $('#product-form').priceMode.value;
-    document.querySelectorAll('#product-form [data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
+    document.querySelectorAll('#product-form [data-mode]').forEach((el) => { el.hidden = !el.dataset.mode.split(' ').includes(mode); });
   }
   function resetProductForm() {
     const f = $('#product-form'); f.reset(); f.pid.value = ''; pImage = undefined;
@@ -137,7 +137,7 @@
     const p = products.products.find((x) => x.id === id); if (!p) return;
     const f = $('#product-form');
     f.pid.value = p.id; f.pslug.value = p.slug || ''; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.description.value = p.description || ''; f.category.value = p.category;
-    f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
+    f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; if (p.priceKey) f.priceKey.value = p.priceKey; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
     f.sort.value = p.sort || 0; f.inStock.checked = p.inStock; f.active.checked = p.active; f.image.value = ''; pImage = undefined;
     $('#p-preview').hidden = !p.image; if (p.image) $('#p-preview-img').src = p.image;
     $('#p-submit').textContent = 'ذخیره تغییرات'; $('#product-form-title').textContent = 'ویرایش: ' + p.title; $('#p-cancel').hidden = false;
@@ -504,7 +504,7 @@
     const f = e.target;
     const body = {
       id: f.pid.value || undefined, slug: f.pslug.value.trim(), title: f.ptitle.value, subtitle: f.subtitle.value, description: f.description.value, category: f.category.value,
-      weight: toEn(f.weight.value), priceMode: f.priceMode.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
+      weight: toEn(f.weight.value), priceMode: f.priceMode.value, priceKey: f.priceKey.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
       sort: toEn(f.sort.value || '0'), inStock: f.inStock.checked, active: f.active.checked,
     };
     if (pImage !== undefined) body.image = pImage;

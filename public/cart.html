@@ -28,6 +28,14 @@
           <a class="btn btn-ghost btn-block" href="/shop">افزودن محصول دیگر</a>
         </aside>
       </div>
+      <section class="panel cart-orders" id="cart-orders" hidden aria-labelledby="co-title">
+        <div class="dash-card-head"><h2 id="co-title">سفارش‌های من</h2><a class="btn btn-ghost btn-sm" href="/account#my-orders">همه در پنل من</a></div>
+        <ul class="olist" id="co-active"></ul>
+        <details class="o-archive" id="co-archive" hidden>
+          <summary>سفارش‌های تکمیل‌شده و لغوشده <span class="num" id="co-archive-count"></span></summary>
+          <ul class="olist" id="co-done"></ul>
+        </details>
+      </section>
     </div>
   </main>
   <footer id="site-footer" class="site-footer"></footer>

@@ -250,7 +250,7 @@ const MSC = (() => {
     <path class="cc-frame" d="M48 104c8-4 12-9 16-15a36 36 0 0 1 72 0c4 6 8 11 16 15-8 4-12 9-16 15a36 36 0 0 1-72 0c-4-6-8-11-16-15z"/>
     ${inner}
     <path class="cc-chip" d="M76 186v-16a6 6 0 0 1 6-6h12l6-7 6 7h12a6 6 0 0 1 6 6v16z"/>
-    <text x="100" y="180" class="cc-w">${esc(weightLabel(p.weight))}</text>
+    <text x="100" y="180" class="cc-w"${weightLabel(p.weight).length > 6 ? ' textLength="44" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(weightLabel(p.weight))}</text>
   </svg>`;
   };
 
