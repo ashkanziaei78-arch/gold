@@ -1167,12 +1167,12 @@ body.drawer-open { overflow: hidden; }
    ===================================================================== */
 [data-pat] { position: relative; isolation: isolate; }
 [data-pat]::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-repeat: repeat; background-position: center calc(var(--p, .5) * -220px); opacity: var(--pat-o, .45); }
+  background-repeat: repeat; background-position: center top; opacity: var(--pat-o, .45); }
 [data-pat="arch-teal"]::before { background-image: url('/img/brand/pattern-arch-teal.svg'); background-size: 54px auto; }
 [data-pat="arch-ivory"]::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); background-size: 54px auto; --pat-o: .55; }
 [data-pat="sign-light"]::before { background-image: url('/img/brand/pattern-sign-light.svg'); background-size: 120px auto; --pat-o: 1; }
 [data-pat="sign-dark"]::before { background-image: url('/img/brand/pattern-sign-dark.svg'); background-size: 120px auto; --pat-o: 1; }
-.hero[data-pat]::before { --pat-o: 1; background-position: center calc(var(--p, .5) * -320px); }
+.hero[data-pat]::before { --pat-o: 1; }
 /* لایه تیره روی پترن هیرو تا متن خوانا بماند */
 .hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(270deg, rgba(0,51,54,.9) 0%, rgba(0,51,54,.55) 45%, rgba(0,51,54,.2) 100%),
@@ -1232,12 +1232,13 @@ html.fx .foot-logo .logo-sign { rotate: calc((1 - var(--e, 1)) * -200deg); scale
 .bs-line::before, .bs-line::after { content: ''; display: inline-block; vertical-align: middle; width: 42px; height: 1px; margin-inline: 12px; background: var(--metal); }
 
 /* با حرکت: صحنه چسبیده می‌ماند و با اسکرول ساخته می‌شود */
-html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 2.6); }
+html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 2.1); }
 /* زیر منو می‌چسبد تا لوگو هیچ‌وقت پشت منو نرود */
 html.fx .bs-stage { position: sticky; top: var(--hdr-h, 64px); height: calc(var(--vh-stable, 100vh) - var(--hdr-h, 64px)); min-height: 0; padding-block: 24px; gap: clamp(8px, 2vh, 18px); }
 html.fx .bs-half, html.fx .bs-sign, html.fx .bs-en, html.fx .bs-line { will-change: transform; }
-html.fx .brand-scene { --k1: clamp(0, calc(var(--k, 1) * 2.4), 1); --k2: clamp(0, calc((var(--k, 1) - .42) * 4), 1);
-  --k3: clamp(0, calc((var(--k, 1) - .62) * 4), 1); --k4: clamp(0, calc((var(--k, 1) - .78) * 5), 1); }
+/* x ابتدا سریع جلو می‌رود و آرام می‌نشیند: k1 = x(2 - x) */
+html.fx .brand-scene { --x1: clamp(0, calc(var(--k, 1) * 3.2), 1); --k1: calc(var(--x1) * (2 - var(--x1)));
+  --k2: clamp(0, calc((var(--k, 1) - .3) * 4), 1); --k3: clamp(0, calc((var(--k, 1) - .5) * 5), 1); --k4: clamp(0, calc((var(--k, 1) - .62) * 6), 1); }
 html.fx .bs-r { translate: calc((1 - var(--k1)) * 34vw) 0; rotate: calc((1 - var(--k1)) * 18deg); }
 html.fx .bs-l { translate: calc((1 - var(--k1)) * -34vw) 0; rotate: calc((1 - var(--k1)) * -18deg); }
 html.fx .bs-sign { scale: calc(1.08 - var(--k2) * .08); }
@@ -1249,7 +1250,7 @@ html.fx .bs-line { opacity: var(--k4); translate: 0 calc((1 - var(--k4)) * 16px)
 
 @media (max-width: 720px) {
   html.fx #customers .cust { translate: 0 calc((1 - var(--e, 1)) * 40px); rotate: none; }
-  html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 2.2); }
+  html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 1.9); }
   html.fx .bs-r { translate: calc((1 - var(--k1)) * 45vw) 0; }
   html.fx .bs-l { translate: calc((1 - var(--k1)) * -45vw) 0; }
   html.fx .pcard { rotate: none; }
@@ -1316,8 +1317,3 @@ html, body { overflow-x: clip; }
 .coin-entry details.range summary { color: var(--crimson); }
 .coin-entry details.range .batch-row { padding: 12px; border-radius: 12px; background: var(--cream); border: 1px solid var(--cream-line); }
 .batch-row .btn { white-space: nowrap; width: 100%; }
-
-/* موبایل و صفحه لمسی: پترن‌ها ثابت می‌مانند (بدون جابه‌جایی با اسکرول) */
-@media (max-width: 900px), (hover: none) {
-  [data-pat]::before, .hero[data-pat]::before { background-position: center top; }
-}

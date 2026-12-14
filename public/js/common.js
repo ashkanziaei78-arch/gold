@@ -74,10 +74,16 @@ const MSC = (() => {
           <a class="cta" href="/account">${acc}</a>
         </nav></div>`;
       const btn = $('.menu-btn', hdr);
-      btn.addEventListener('click', () => {
-        const open = $('#nav').classList.toggle('open');
-        btn.setAttribute('aria-expanded', open);
-      });
+      const nav = $('#nav');
+      const setMenu = (open) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+      btn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(!nav.classList.contains('open')); });
+      // منو با زدن یک لینک، ضربه بیرون از منو، Esc، اسکرول یا بزرگ شدن صفحه بسته می‌شود
+      nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+      document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !e.target.closest('#nav')) setMenu(false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); btn.focus(); } });
+      let y0 = 0;
+      addEventListener('scroll', () => { if (!nav.classList.contains('open')) { y0 = scrollY; return; } if (Math.abs(scrollY - y0) > 40) setMenu(false); }, { passive: true });
+      matchMedia('(min-width: 901px)').addEventListener('change', (m) => { if (m.matches) setMenu(false); });
     }
     if (s.notice) {
       const n = $('#notice');
