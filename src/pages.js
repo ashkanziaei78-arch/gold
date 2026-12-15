@@ -302,7 +302,7 @@ router.get('/about', a(async (req, res) => {
 router.get('/board', a(async (req, res) => {
   const s = await st().settings();
   const c = content.siteContent(s);
-  const v = String(c.boardVideo || '');
+  const v = String(c.boardVideo || '/media/board.mp4'); // پیش‌فرض: ویدئوی معرفی برند
   const ap = v && content.aparatId(v);
   let video = `<div class="bd-ph" aria-hidden="true"><svg viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg><svg class="bd-ph-fa" viewBox="0 0 496.71 98.01"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg><span>خرید و فروش سکه و طلا · یزد</span></div>`;
   if (ap) video = `<iframe src="https://www.aparat.com/video/video/embed/videohash/${esc(ap)}/vt/frame?muted=true&autoplay=true" title="ویدئوی ${esc(config.brandFa)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
