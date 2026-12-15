@@ -116,22 +116,10 @@
       </div>
     </section>
 
-    <!-- صحنه نشان: با اسکرول دو نیمه ساین به هم می‌رسند و نام نوشته می‌شود -->
-    <section class="brand-scene" aria-label="نشان ملک ثابت">
-      <div class="bs-stage">
-        <div class="bs-sign" aria-hidden="true">
-          <svg class="bs-half bs-r" viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg>
-          <svg class="bs-half bs-l" viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg>
-        </div>
-        <svg class="bs-fa" viewBox="0 0 496.71 98.01" role="img" aria-label="ملک ثابت"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg>
-        <svg class="bs-en" viewBox="0 0 435.68 87.08" role="img" aria-label="Malek Sabet Gold &amp; Coin"><use href="/img/brand/sprite.svg#wordmark-en"/></svg>
-        <p class="bs-line">خرید و فروش سکه و طلا · یزد</p>
-      </div>
-    </section>
 
     <section class="block cream services" id="services">
       <div class="wrap">
-        <div class="section-head center" data-reveal><div><h2 class="kufi">چرا ملک ثابت کوین؟</h2><p>از دیدن نرخ تا تحویل در یزد یا ارسال به سراسر ایران، همه یک‌جا</p></div></div>
+        <div class="section-head center" data-reveal><div><svg class="why-sign" viewBox="0 0 303.87 239.74" aria-hidden="true"><use href="/img/brand/sprite.svg#sign"/></svg><h2 class="kufi">چرا ملک ثابت کوین؟</h2><p>از دیدن نرخ تا تحویل در یزد یا ارسال به سراسر ایران، همه یک‌جا</p></div></div>
         <div class="adv">
           <ul class="adv-col">
           <li data-reveal><span class="adv-ic"><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg></span><div><b>نرخ لحظه‌ای</b><span>قیمت خرید و فروش هر قلم، همان لحظه‌ای که سفارش می‌دهید.</span></div></li>
@@ -188,45 +176,6 @@
       </div>
     </section>
 
-    <section class="block alt market" id="market" aria-labelledby="market-title">
-      <div class="wrap">
-        <div class="section-head center" data-reveal><div><h2 class="kufi" id="market-title">روند قیمت و احساسات بازار</h2><p>نوسان‌های اخیر و شاخص تمایل بازار</p></div></div>
-        <p class="sample-flag" id="market-sample" hidden><svg class="ic" aria-hidden="true"><use href="#i-badge"/></svg>داده نمایشی: نمودار و شاخص هنوز به منبع واقعی وصل نشده‌اند و فقط برای نمایش طراحی هستند.</p>
-        <div class="mkt" data-reveal>
-          <article class="mkt-gauge">
-            <h3>شاخص تمایل بازار (امروز)</h3>
-            <svg class="gauge" viewBox="0 0 220 130" role="img" aria-labelledby="g-label">
-              <defs><linearGradient id="g-grad" x1="0" x2="1"><stop offset="0" stop-color="#b3394c"/><stop offset=".5" stop-color="#c9a45c"/><stop offset="1" stop-color="#3fae7a"/></linearGradient></defs>
-              <path class="g-track" d="M20 115 A90 90 0 0 1 200 115"/>
-              <path class="g-fill" id="g-fill" d="M20 115 A90 90 0 0 1 200 115" pathLength="100"/>
-              <g id="g-needle" class="g-needle"><line x1="110" y1="115" x2="110" y2="42"/><circle cx="110" cy="115" r="8"/></g>
-            </svg>
-            <div class="g-read"><span class="g-side sell">عرضه</span><b class="num" id="g-value">—</b><span class="g-side buy">تقاضا</span></div>
-            <p class="g-label" id="g-label">—</p>
-            <p class="g-help">هرچه عدد بزرگ‌تر باشد، تمایل بازار به خرید بیشتر است. تغییر نسبت به قیمت قبلی: <b class="num" id="g-change">—</b></p>
-          </article>
-          <article class="mkt-chart">
-            <div class="mc-head">
-              <div><h3 id="mc-title">روند قیمت</h3><p class="mc-sub">نوسانات اخیر بازار</p></div>
-              <div class="mc-ctrl">
-                <label class="sr" for="mc-item">قلم</label><select id="mc-item"></select>
-                <div class="tabs-mini" role="group" aria-label="بازه زمانی">
-                  <button type="button" data-range="week" aria-pressed="true">هفتگی</button>
-                  <button type="button" data-range="month" aria-pressed="false">ماهانه</button>
-                  <button type="button" data-range="year" aria-pressed="false">سالانه</button>
-                </div>
-              </div>
-            </div>
-            <div class="mc-quotes">
-              <div class="q buy"><span>فروش به شما</span><b class="num" id="mc-sell">—</b></div>
-              <div class="q"><span>خرید از شما</span><b class="num" id="mc-buy">—</b></div>
-              <div class="q delta"><span>تغییر در بازه</span><b class="num" id="mc-delta">—</b></div>
-            </div>
-            <div class="mc-plot" id="mc-plot"><p class="muted">در حال بارگذاری نمودار…</p></div>
-          </article>
-        </div>
-      </div>
-    </section>
 
     <section class="block cream" id="customers">
       <div class="wrap">
@@ -268,15 +217,17 @@
 
 
 
-    <section class="block alt">
-      <div class="wrap">
-        <div class="section-head center" data-reveal><div><h2 class="kufi">روند خرید آنلاین</h2><p>از ثبت سفارش تا تحویل در یزد یا سراسر ایران</p></div></div>
-        <ol class="steps">
-          <li data-reveal><h3>ورود با موبایل</h3><p>کد تأیید پیامک می‌شود؛ رمز عبور لازم نیست.</p></li>
-          <li data-reveal><h3>تکمیل مشخصات</h3><p>کد ملی، و برای همکاران شماره پروانه کسب.</p></li>
-          <li data-reveal><h3>ثبت سفارش</h3><p>سکه، طلا یا شمش را با قیمت لحظه‌ای انتخاب و سفارش را ثبت کنید.</p></li>
-          <li data-reveal><h3>تأیید و تحویل</h3><p>کارشناس تماس می‌گیرد؛ تحویل در یزد یا ارسال به سراسر ایران.</p></li>
-        </ol>
+
+    <!-- صحنه نشان: با اسکرول دو نیمه ساین به هم می‌رسند و نام نوشته می‌شود -->
+    <section class="brand-scene" aria-label="نشان ملک ثابت">
+      <div class="bs-stage">
+        <div class="bs-sign" aria-hidden="true">
+          <svg class="bs-half bs-r" viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg>
+          <svg class="bs-half bs-l" viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg>
+        </div>
+        <svg class="bs-fa" viewBox="0 0 496.71 98.01" role="img" aria-label="ملک ثابت"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg>
+        <svg class="bs-en" viewBox="0 0 435.68 87.08" role="img" aria-label="Malek Sabet Gold &amp; Coin"><use href="/img/brand/sprite.svg#wordmark-en"/></svg>
+        <p class="bs-line">خرید و فروش سکه و طلا · یزد</p>
       </div>
     </section>
 

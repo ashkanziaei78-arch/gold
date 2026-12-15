@@ -904,6 +904,7 @@ router.post('/admin/settings', a(async (req, res) => {
       licenseImage: typeof c.licenseImage === 'string' ? c.licenseImage.replace(/[^\w]/g, '').slice(0, 40) : cur.licenseImage,
       managerPhoto: typeof c.managerPhoto === 'string' ? c.managerPhoto.replace(/[^\w]/g, '').slice(0, 40) : cur.managerPhoto,
       aparat: typeof c.aparat === 'string' ? content.aparatId(c.aparat) : cur.aparat,
+      boardVideo: typeof c.boardVideo === 'string' ? c.boardVideo.trim().slice(0, 500) : (cur.boardVideo || ''),
       gallery: Array.isArray(c.gallery) ? c.gallery.slice(0, 24).map((g) => ({ id: String(g.id || '').replace(/[^\w]/g, '').slice(0, 40), caption: cleanText(g.caption, 120) })).filter((g) => g.id) : cur.gallery,
       testimonials: typeof c.testimonials === 'string'
         ? c.testimonials.split(/\r?\n/).map((l) => l.split('|').map((x) => cleanText(x, 400))).filter(([n, , t]) => n && t).slice(0, 30).map(([name, city = '', text]) => ({ name, city, text }))
@@ -913,6 +914,7 @@ router.post('/admin/settings', a(async (req, res) => {
     if (next.enamadId && !/^\d{3,12}$/.test(next.enamadId)) return res.status(400).json({ error: 'شناسه اینماد باید عدد باشد.' });
     if (next.enamadCode && !/^[A-Za-z0-9]{4,60}$/.test(next.enamadCode)) return res.status(400).json({ error: 'کد اینماد فقط حروف انگلیسی و عدد است.' });
     if (typeof c.aparat === 'string' && c.aparat.trim() && !next.aparat) return res.status(400).json({ error: 'لینک ویدئوی آپارات معتبر نیست (مثال: https://www.aparat.com/v/abc123).' });
+    if (next.boardVideo && !content.aparatId(next.boardVideo) && !/^(https:\/\/[^\s"'<>]+|\/media\/[\w.-]+)$/.test(next.boardVideo)) return res.status(400).json({ error: 'ویدئوی داشبورد: لینک آپارات، لینک مستقیم https فایل ویدئو یا مسیر /media/نام‌فایل.mp4 وارد کنید.' });
     s.content = next;
   }
   // متن پیامک‌های مراحل سفارش

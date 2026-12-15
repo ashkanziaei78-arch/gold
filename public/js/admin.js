@@ -300,6 +300,7 @@
     const c = data.settings.content || {}; const f = $('#content-form');
     for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle']) f[k].value = c[k] || (k === 'hours' ? 'پشتیبانی ۹ تا ۲۱' : '');
     f.aparat.value = c.aparat ? 'https://www.aparat.com/v/' + c.aparat : '';
+    f.boardVideo.value = c.boardVideo || '';
     f.licenses.value = c.licenses || data.defaultLicenses || '';
     f.phones.value = c.phones || data.defaultPhones || '';
     f.terms.value = c.terms || (data.defaultTerms || []).join('\n');
@@ -341,7 +342,7 @@
   $('#content-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target; const body = {};
-    for (const k of ['phone', 'phones', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'licenseImage', 'aparat', 'testimonials', 'terms']) body[k] = f[k].value;
+    for (const k of ['phone', 'phones', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'licenseImage', 'aparat', 'boardVideo', 'testimonials', 'terms']) body[k] = f[k].value;
     body.phone = toEn(body.phone); body.enamadId = toEn(body.enamadId);
     body.gallery = [...document.querySelectorAll('[data-gal]:checked')].map((x) => ({ id: x.dataset.gal, caption: $(`[data-cap="${x.dataset.gal}"]`).value }));
     try { await api('/admin/settings', { body: { content: body } }); msg('content-msg', 'محتوا ذخیره شد.', 'ok'); data = await api('/admin/overview'); }

@@ -20,6 +20,7 @@ const DEFAULT_CONTENT = {
   managerPhoto: '',   // شناسه رسانه
   gallery: [],        // [{ id, caption }]
   aparat: '',         // شناسه ویدئوی آپارات
+  boardVideo: '',     // ویدئوی وسط داشبورد قیمت: لینک آپارات، لینک مستقیم https یا مسیر /media/...
   testimonials: [],   // [{ name, city, text }] فقط نظرات واقعی
   terms: '',          // قوانین و مقررات؛ هر خط یک بند. خالی = DEFAULT_TERMS
 };

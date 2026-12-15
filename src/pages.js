@@ -298,6 +298,49 @@ router.get('/about', a(async (req, res) => {
 }));
 
 // ---------------- قوانین و مقررات ----------------
+// داشبورد قیمت: نرخ طلا و سکه، شمش‌ها و ویدئوی وسط (مناسب نمایش روی تلویزیون مغازه)
+router.get('/board', a(async (req, res) => {
+  const s = await st().settings();
+  const c = content.siteContent(s);
+  const v = String(c.boardVideo || '');
+  const ap = v && content.aparatId(v);
+  let video = `<div class="bd-ph" aria-hidden="true"><svg viewBox="0 0 303.87 239.74"><use href="/img/brand/sprite.svg#sign"/></svg><svg class="bd-ph-fa" viewBox="0 0 496.71 98.01"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg><span>خرید و فروش سکه و طلا · یزد</span></div>`;
+  if (ap) video = `<iframe src="https://www.aparat.com/video/video/embed/videohash/${esc(ap)}/vt/frame?muted=true&autoplay=true" title="ویدئوی ${esc(config.brandFa)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  else if (/^(https:\/\/|\/media\/)/.test(v)) video = `<video src="${esc(v)}" autoplay muted loop playsinline preload="metadata"></video>`;
+  const trail = [['/', 'خانه'], ['/board', 'داشبورد قیمت']];
+  const main = `<main class="board-page"><div class="wrap">
+    ${crumbs(trail)}
+    <section class="board" id="board" aria-labelledby="bd-title">
+      <h1 class="sr" id="bd-title">داشبورد قیمت طلا و سکه</h1>
+      <div class="bd-top">
+        <p class="bd-pill">آخرین به‌روزرسانی <b class="num" id="bd-upd">—</b></p>
+        <button type="button" class="bd-full" id="bd-full" aria-label="نمایش تمام‌صفحه"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>تمام‌صفحه</span></button>
+        <p class="bd-pill"><span id="bd-date">—</span> <b class="num" id="bd-clock">—</b></p>
+      </div>
+      <div class="bd-grid">
+        <div class="bd-col" aria-labelledby="bd-h1">
+          <h2 class="bd-h" id="bd-h1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>قیمت طلا و سکه</h2>
+          <ul class="bd-list" id="bd-items"><li class="bd-empty">در حال بارگذاری…</li></ul>
+        </div>
+        <div class="bd-center">
+          <a class="bd-logo" href="/" aria-label="${esc(config.brandFa)}"><svg class="bd-sign" viewBox="0 0 303.87 239.74" aria-hidden="true"><use href="/img/brand/sprite.svg#sign"/></svg><svg class="bd-fa" viewBox="0 0 496.71 98.01" aria-hidden="true"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg><svg class="bd-en" viewBox="0 0 435.68 87.08" aria-hidden="true"><use href="/img/brand/sprite.svg#wordmark-en"/></svg></a>
+          <div class="bd-video">${video}</div>
+        </div>
+        <div class="bd-col" aria-labelledby="bd-h2">
+          <h2 class="bd-h" id="bd-h2"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-3-8H6z"/><path d="M7 10l2-5h6l2 5"/></svg>شمش طلا</h2>
+          <ul class="bd-list" id="bd-bars"><li class="bd-empty">در حال بارگذاری…</li></ul>
+        </div>
+      </div>
+      <p class="bd-foot">قیمت‌ها به تومان و «فروش به شما» است؛ هر دقیقه به‌روز می‌شود. قیمت نهایی هنگام ثبت سفارش با نرخ لحظه‌ای محاسبه می‌شود.</p>
+    </section>
+  </div></main>`;
+  page(req, res, {
+    title: `داشبورد قیمت طلا و سکه | ${config.brandFa}`,
+    desc: 'قیمت لحظه‌ای سکه امامی، بهار آزادی، نیم و ربع سکه، طلای ۱۸ و ۲۴ عیار، مثقال و شمش طلا در ملک ثابت کوین یزد.',
+    canonical: '/board', jsonld: [breadcrumbLd(req, trail)], main, scripts: ['/js/board.js'], maxAge: 30,
+  });
+}));
+
 router.get('/terms', a(async (req, res) => {
   const c = content.siteContent(await st().settings());
   const items = content.termsList(c);
@@ -321,7 +364,7 @@ router.get('/sitemap.xml', a(async (req, res) => {
   const [products, posts] = await Promise.all([shop.pricedProducts(st()), content.listPosts(st())]);
   const day = (iso) => (iso ? String(iso).slice(0, 10) : null);
   const urls = [
-    ['/', 'hourly', '1.0'], ['/shop', 'hourly', '0.9'], ['/blog', 'weekly', '0.6'], ['/about', 'monthly', '0.5'], ['/terms', 'yearly', '0.3'],
+    ['/', 'hourly', '1.0'], ['/shop', 'hourly', '0.9'], ['/board', 'hourly', '0.8'], ['/blog', 'weekly', '0.6'], ['/about', 'monthly', '0.5'], ['/terms', 'yearly', '0.3'],
     ...products.map((p) => [p.url, 'hourly', '0.8']),
     ...posts.map((p) => ['/blog/' + p.slug, 'monthly', '0.6', day(p.updatedAt || p.createdAt)]),
   ];
