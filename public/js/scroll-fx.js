@@ -7,8 +7,8 @@
 
   // پترن هر بخش (بدون حرکت هم نمایش داده می‌شود)
   const PATS = [
-    // حداکثر ۲ تا ۳ پترن در هر صفحه: بالای صفحه، صحنه نشان و پاورقی
-    ['.hero', 'arch-teal'], ['.brand-scene', 'sign-dark'],
+    // پترن فقط در چند بخش: بالای صفحه، «چرا ملک ثابت»، صحنه نشان و پاورقی
+    ['.hero', 'arch-teal'], ['#services', 'sign-light'], ['.brand-scene', 'sign-dark'],
     ['.site-footer', 'sign-dark'], ['.shop-hero', 'arch-teal'],
   ];
   const STAGGER = '.adv-col li, .steps li, #faq details, .pcard, .cust, .branch, .coin-card, .post-card';

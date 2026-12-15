@@ -1787,10 +1787,8 @@ html[data-theme="light"] .chips button[aria-pressed="true"] span { color: #cfe1d
 .pdx-buy #pd-add { white-space: nowrap; font-size: .92rem; }
 
 /* نشان در سرتیتر «چرا ملک ثابت کوین؟» */
-.why-sign { display: block; width: 116px; height: auto; aspect-ratio: 303.87 / 239.74; margin: 0 auto 14px; fill: currentColor; color: inherit; }
 #services .section-head.center h2::before { display: none; }
-html.fx .why-sign { rotate: calc((1 - var(--e, 1)) * -12deg); scale: calc(.6 + .4 * var(--e, 1)); }
-
+html.fx 
 /* ---------- داشبورد قیمت ---------- */
 .board-page { background: var(--bg); padding: 8px 0 48px; }
 html[data-theme="light"] .board-page { background: var(--bg); }
@@ -1842,3 +1840,4 @@ html[data-theme="light"] .board-page { background: var(--bg); }
 .bd-pill:first-child { justify-self: start; }
 .bd-h::after { display: none; }
 .board-page .crumbs, .board-page .crumbs a { color: var(--cream-2); }
+#services[data-pat]::before { --pat-o: .55; }
