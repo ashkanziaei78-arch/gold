@@ -225,7 +225,24 @@
   // ---------- بنرهای صفحه اصلی ----------
   let banners = [];
   const TONES = { teal: 'سبز', burgundy: 'زرشکی', ivory: 'کرم' };
-  async function loadBanners() { const r = await api('/admin/banners'); banners = r.banners; $('#bn-show').checked = r.show !== false; renderBanners(); }
+  async function loadBanners() { if (!(products.products || []).length) await api('/admin/products').then((r) => { products = r; }).catch(() => {}); const r = await api('/admin/banners'); banners = r.banners; $('#bn-show').checked = r.show !== false; renderBanners(); }
+  // مقصد لینک بنر: انتخاب از فهرست (صفحه‌ها، دسته‌ها، محصولات) یا لینک دلخواه
+  const LINK_PAGES = [['/account', 'ثبت‌نام و خرید'], ['/shop', 'همه محصولات'], ['/board', 'داشبورد قیمت'], ['/#prices', 'نرخ لحظه‌ای'], ['/#verify', 'اصالت‌سنجی سکه'], ['/#customers', 'همکاران و مشتریان'], ['/about', 'درباره ما'], ['/blog', 'وبلاگ'], ['/cart', 'سبد خرید'], ['/terms', 'قوانین و مقررات']];
+  const LINK_CATS = [['/shop?cat=coin', 'دسته: سکه'], ['/shop?cat=bar', 'دسته: شمش طلا'], ['/shop?cat=melted', 'دسته: طلای آب‌شده']];
+  function linkField(b) {
+    const prods = (products.products || []).filter((p) => p.slug).map((p) => ['/product/' + p.slug, p.title]);
+    const all = [...LINK_PAGES, ...LINK_CATS, ...prods];
+    const href = b.href || '';
+    const custom = b._custom || (href && !all.some(([v]) => v === href));
+    const opt = ([v, t]) => `<option value="${esc(v)}" ${!custom && v === href ? 'selected' : ''}>${esc(t)}</option>`;
+    return `<div class="field"><label>لینک با زدن بنر</label><select data-blink>
+      <option value="" ${!custom && !href ? 'selected' : ''}>بدون لینک</option>
+      <optgroup label="صفحه‌ها">${LINK_PAGES.map(opt).join('')}</optgroup>
+      <optgroup label="دسته‌های محصولات">${LINK_CATS.map(opt).join('')}</optgroup>
+      ${prods.length ? `<optgroup label="محصولات">${prods.map(opt).join('')}</optgroup>` : ''}
+      <option value="__custom" ${custom ? 'selected' : ''}>لینک دلخواه…</option></select>
+      ${custom ? `<input data-bf="href" maxlength="300" value="${esc(href)}" placeholder="/shop یا https://..." aria-label="لینک دلخواه" class="ltr bn-custom">` : ''}</div>`;
+  }
   function renderBanners() {
     const n = banners.length;
     $('#bn-list').innerHTML = banners.map((b, i) => {
@@ -248,7 +265,7 @@
             </div>` : `
             <div class="field"><label>متن جایگزین تصویر (برای نابینایان و گوگل)</label><input data-bf="alt" maxlength="200" value="${esc(b.alt || '')}" placeholder="آنچه روی بنر نوشته شده"></div>
             ${b.image === 'default' ? '' : `<div class="field"><label>تصویر نسخه موبایل (اختیاری)</label><select data-bf="imageMobile">${imgOpts(b.imageMobile, 'همان تصویر اصلی')}</select></div>`}`}
-          <div class="field"><label>لینک با زدن بنر</label><input data-bf="href" class="ltr" maxlength="300" value="${esc(b.href || '')}" placeholder="/shop یا https://..."></div>
+          ${linkField(b)}
           <div class="acts">
             <button type="button" class="btn btn-ink-outline btn-xs" data-bmove="-1" ${i ? '' : 'disabled'}>بالاتر</button>
             <button type="button" class="btn btn-ink-outline btn-xs" data-bmove="1" ${i < n - 1 ? '' : 'disabled'}>پایین‌تر</button>
@@ -257,6 +274,13 @@
         </div></article>`;
     }).join('') || '<p class="help">هیچ بنری نیست؛ اسلایدر در سایت نمایش داده نمی‌شود.</p>';
   }
+  $('#bn-list').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-blink]')) return;
+    const it = e.target.closest('[data-i]'); const b = banners[+it.dataset.i]; const v = e.target.value;
+    if (v === '__custom') { b._custom = true; } else { b._custom = false; b.href = v; }
+    renderBanners();
+    if (v === '__custom') { const el = $(`#bn-list [data-i="${it.dataset.i}"] [data-bf="href"]`); if (el) el.focus(); }
+  });
   $('#bn-list').addEventListener('input', (e) => {
     const f = e.target.dataset.bf; const it = e.target.closest('[data-i]'); if (!f || !it) return;
     const b = banners[+it.dataset.i];

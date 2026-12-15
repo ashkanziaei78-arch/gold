@@ -1848,3 +1848,4 @@ html.no-banners .slider { display: none; }
 .switch-row input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--crimson); flex: none; }
 .switch-row span { display: grid; gap: 4px; }
 .switch-row small { color: var(--muted); font-size: .86rem; line-height: 1.8; }
+.bn-custom { margin-top: 8px; }
