@@ -174,7 +174,7 @@
   const shortNum = (v) => (v >= 1e6 ? fa(Math.round(v / 1e5) / 10) + 'م' : fa(Math.round(v / 1e3)) + 'ه');
   function drawChart() {
     const d = chart; if (!d || !plot) return;
-    const W = Math.max(280, plot.clientWidth); const H = W < 520 ? 200 : 260;
+    const W = Math.max(220, plot.clientWidth); const H = W < 520 ? 200 : 260;
     const pad = { l: 52, r: 12, t: 12, b: 28 };
     const vs = d.points.map((p) => p.v);
     let lo = Math.min(...vs); let hi = Math.max(...vs); const span = hi - lo || hi * 0.01; lo -= span * 0.15; hi += span * 0.15;
@@ -184,7 +184,10 @@
     const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
     const area = `${line} L${x(vs.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`;
     const grid = [0, 1, 2, 3].map((k) => { const v = lo + ((hi - lo) * k) / 3; const yy = y(v).toFixed(1); return `<line class="gl" x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}"/><text class="yl" x="${pad.l - 6}" y="${yy}" dy="4">${shortNum(v)}</text>`; }).join('');
-    const every = d.range === 'month' ? 6 : d.range === 'year' && W < 520 ? 2 : 1;
+    // فاصله‌ی برچسب‌های محور افقی را با پهنای واقعی نمودار تنظیم کن تا روی گوشی روی هم نیفتند
+    const base = d.range === 'month' ? 6 : 1;
+    const fit = Math.ceil((d.range === 'week' ? 50 : 44) * (vs.length - 1) / (W - pad.l - pad.r));
+    const every = Math.max(base, fit);
     const xl = d.points.map((p, i) => {
       const last = i === vs.length - 1; if (!last && (vs.length - 1 - i) % every) return '';
       const t = new Date(p.t);
