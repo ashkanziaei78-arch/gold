@@ -816,11 +816,11 @@ const mediaUrl = (id) => (id === 'default' ? '/img/banner-malek-1536.webp' : id 
 router.get('/banners', a(async (req, res) => {
   const s = await st().settings();
   const banners = bannerList(s).filter((b) => b.active).map((b) => ({ ...b, src: mediaUrl(b.image), srcMobile: mediaUrl(b.imageMobile), isDefault: b.image === 'default' }));
-  res.set('Cache-Control', 'no-store').json({ banners });
+  res.set('Cache-Control', 'no-store').json({ banners, show: s.showBanners !== false });
 }));
 router.get('/admin/banners', a(async (req, res) => {
   const s = await st().settings();
-  res.json({ banners: bannerList(s).map((b) => ({ ...b, src: mediaUrl(b.image), srcMobile: mediaUrl(b.imageMobile) })) });
+  res.json({ show: s.showBanners !== false, banners: bannerList(s).map((b) => ({ ...b, src: mediaUrl(b.image), srcMobile: mediaUrl(b.imageMobile) })) });
 }));
 router.post('/admin/banners', a(async (req, res) => {
   const list = Array.isArray(req.body && req.body.banners) ? req.body.banners.slice(0, 12) : null;
@@ -829,8 +829,9 @@ router.post('/admin/banners', a(async (req, res) => {
   try { banners = list.map(cleanBanner); } catch (e) { return res.status(400).json({ error: e.message }); }
   const s = await st().settings();
   s.banners = banners;
+  if (typeof req.body.show === 'boolean') s.showBanners = req.body.show;
   await st().saveSettings(s);
-  res.json({ ok: true, banners });
+  res.json({ ok: true, banners, show: s.showBanners !== false });
 }));
 
 // کلیدهای سریع داشبورد: باز و بسته کردن معاملات

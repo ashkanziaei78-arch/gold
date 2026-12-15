@@ -225,7 +225,7 @@
   // ---------- بنرهای صفحه اصلی ----------
   let banners = [];
   const TONES = { teal: 'سبز', burgundy: 'زرشکی', ivory: 'کرم' };
-  async function loadBanners() { banners = (await api('/admin/banners')).banners; renderBanners(); }
+  async function loadBanners() { const r = await api('/admin/banners'); banners = r.banners; $('#bn-show').checked = r.show !== false; renderBanners(); }
   function renderBanners() {
     const n = banners.length;
     $('#bn-list').innerHTML = banners.map((b, i) => {
@@ -290,8 +290,13 @@
     renderBanners(); $('#bn-list [data-bf="title"]').focus();
   });
   $('#bn-save').addEventListener('click', async () => {
-    try { banners = (await api('/admin/banners', { body: { banners } })).banners.map((b) => ({ ...b, src: b.image === 'default' ? '/img/banner-malek-1536.webp' : b.image ? '/api/media/' + b.image : '' })); renderBanners(); msg('bn-msg', 'بنرها ذخیره شد و در سایت نمایش داده می‌شود.', 'ok'); }
+    try { banners = (await api('/admin/banners', { body: { banners, show: $('#bn-show').checked } })).banners.map((b) => ({ ...b, src: b.image === 'default' ? '/img/banner-malek-1536.webp' : b.image ? '/api/media/' + b.image : '' })); renderBanners(); msg('bn-msg', 'بنرها ذخیره شد و در سایت نمایش داده می‌شود.', 'ok'); }
     catch (err) { msg('bn-msg', err.message); }
+  });
+
+  $('#bn-show').addEventListener('change', async (e) => {
+    try { await api('/admin/banners', { body: { banners, show: e.target.checked } }); msg('bn-msg', e.target.checked ? 'بخش بنر در صفحه اصلی نمایش داده می‌شود.' : 'بخش بنر از صفحه اصلی حذف شد.', 'ok'); }
+    catch (err) { e.target.checked = !e.target.checked; msg('bn-msg', err.message); }
   });
 
   // ---------- محتوای سایت و تصاویر ----------

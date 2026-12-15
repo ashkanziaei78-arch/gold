@@ -11,6 +11,8 @@
     document.dispatchEvent(new CustomEvent('themechange', { detail: t }));
   }
   apply(saved || (mq && mq.matches ? 'light' : 'dark'));
+  // بخش بنر صفحه اصلی: آخرین وضعیت (روشن/خاموش از پنل) تا صفحه نپرد
+  try { if (localStorage.getItem('msc-banners') === 'off') document.documentElement.classList.add('no-banners'); } catch (e) { /* */ }
   if (mq && mq.addEventListener) mq.addEventListener('change', function (e) { if (!saved) apply(e.matches ? 'light' : 'dark'); });
   window.MSCTheme = {
     get: function () { return document.documentElement.dataset.theme; },

@@ -200,8 +200,11 @@
     const track = $('#slides'); if (!track) return;
     const sl = $('.slider');
     try {
-      const { banners } = await api('/banners');
-      if (!banners.length) { sl.hidden = true; return; }
+      const { banners, show } = await api('/banners');
+      try { localStorage.setItem('msc-banners', show === false ? 'off' : 'on'); } catch { /* */ }
+      document.documentElement.classList.toggle('no-banners', show === false);
+      if (show === false || !banners.length) { sl.hidden = true; return; }
+      sl.hidden = false;
       track.innerHTML = banners.map((b, i) => bannerHtml(b, i, banners.length)).join('');
     } catch { /* بنر پیش‌فرض داخل صفحه می‌ماند */ }
     const slides = [...track.children]; const dots = $('#dots');
