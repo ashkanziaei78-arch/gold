@@ -367,8 +367,6 @@ fieldset.bare { border: 0; padding: 0; margin: 0 0 16px; }
 .code-in { font-family: var(--mono); direction: ltr; text-align: left; }
 
 /* ---------- motion: one gentle entrance, nothing scroll-jacked ---------- */
-html.motion [data-reveal]:not(.in) { opacity: 0; transform: translateY(16px); }
-html.motion [data-reveal] { transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); transition-delay: calc(var(--i, 0) * 60ms); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .ticker { overflow-x: auto; scrollbar-width: none; }
@@ -1136,7 +1134,7 @@ body.drawer-open { overflow: hidden; }
 .step-act { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin-top: 8px; }
 .step-act .step-field { display: grid; gap: 2px; font-size: .72rem; color: #6e5563; }
 .step-act .step-field input { width: 130px; padding: 5px 8px; border: 1px solid #d3c6b7; border-radius: 8px; font: inherit; font-size: .85rem; }
-.sms-texts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.sms-texts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .sms-text { border: 1px solid #dbcfc1; border-radius: 12px; padding: 10px 12px; margin: 0; }
 .sms-text legend { padding: 0 4px; font-weight: 700; }
 .sms-text legend .check { margin: 0; }
@@ -1259,7 +1257,11 @@ html.fx .bs-line { opacity: var(--k4); translate: 0 calc((1 - var(--k4)) * 16px)
 }
 @media (prefers-reduced-motion: reduce) { .scroll-bar { display: none; } }
 /* اسلاید افقی بخش‌ها نباید اسکرول افقی بسازد (clip چسبندگی هدر را خراب نمی‌کند) */
-html, body { overflow-x: clip; }
+/* هیچ چیز نباید صفحه را در گوشی به چپ و راست بکشد (آیفون بدون این، کل صفحه را پهن‌تر می‌کند) */
+html { overflow-x: hidden; }
+body { overflow-x: hidden; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+html, body { max-width: 100%; }
 
 /* ---------- پنل ادمین: کلیدهای معاملات ---------- */
 .trade-panel { display: grid; grid-template-columns: minmax(200px, .8fr) 2fr; gap: 20px; align-items: center; margin-bottom: 18px; padding: 20px 22px;
@@ -1605,7 +1607,7 @@ html[data-theme="light"] .chips button[aria-pressed="true"] span { color: #cfe1d
 .cm-stars label { font-size: 1.6rem; line-height: 1; color: #d9cbbb; cursor: pointer; padding: 2px; }
 .cm-stars input:checked ~ label, .cm-stars label:hover, .cm-stars label:hover ~ label { color: #c98a14; }
 .cm-stars input:focus-visible + label { outline: 2px solid #6b1a4d; border-radius: 4px; }
-@media (max-width: 800px) { .cm-layout { grid-template-columns: 1fr; } .cm-form { position: static; } }
+@media (max-width: 800px) { .cm-layout { grid-template-columns: minmax(0, 1fr); } .cm-layout > * { min-width: 0; } .cm-form { position: static; } }
 .cm-admin-list { display: grid; gap: 12px; }
 .cm-adm { border: 1px solid var(--cream-line); border-radius: 12px; padding: 14px; }
 .cm-adm-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -1691,7 +1693,7 @@ html[data-theme="light"] .chips button[aria-pressed="true"] span { color: #cfe1d
 .product-page .pd-comments { margin-top: 0; }
 .product-page .cm-item { background: #eae0d5; }
 .product-page .cm-form { position: static; background: #eae0d5; }
-.cm-side { display: grid; gap: 14px; position: sticky; top: 130px; }
+.cm-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; position: sticky; top: 130px; }
 .cm-summary { background: #eae0d5; border: 1px solid #e4d8cb; border-radius: 14px; padding: 16px 18px; text-align: center; }
 .cm-summary[hidden] { display: none; }
 .cm-avg { margin: 0; }
@@ -1899,9 +1901,6 @@ html.standalone .crumbs { display: none; }
   .price-table td.p { font-size: .86rem; }
   .price-table td.p small { display: block; margin: 0; }
 }
-@media (max-width: 300px) {
-  .price-table th:last-child, .price-table td:last-child { display: none; }
-}
 @media (max-width: 400px) {
   .cust li { flex-direction: column; gap: 2px; }
   .cust li span:first-child { font-size: .82rem; }
@@ -1930,3 +1929,30 @@ html.standalone .crumbs { display: none; }
 @media (max-width: 400px) { .pdx-buy .qty-lg { justify-content: space-between; } }
 /* گوشی‌ها: لمس دکمه‌های تعداد در سبد کشویی/سبد خرید راحت‌تر */
 @media (pointer: coarse) { .qty button { width: 40px; height: 40px; } }
+/* جدول نرخ روی گوشی: هر ردیف یک کارت دوستونه، بدون بیرون‌زدن از صفحه */
+@media (max-width: 640px) {
+  .price-table, .price-table tbody { display: block; }
+  .price-table thead { display: none; }
+  .price-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "t o" "b s"; gap: 6px 12px; padding: 12px 14px; align-items: center; }
+  .price-table tbody tr + tr { border-top: 1px solid var(--cream-line); }
+  .price-table tbody tr + tr > * { border-top: 0; }
+  .price-table tbody tr > * { padding: 0; min-width: 0; text-align: start; }
+  .price-table tbody tr > :nth-child(1) { grid-area: t; font-weight: 700; }
+  .price-table tbody tr > :nth-child(2) { grid-area: b; }
+  .price-table tbody tr > :nth-child(3) { grid-area: s; }
+  .price-table tbody tr > :nth-child(4) { grid-area: o; justify-self: end; }
+  .price-table tbody td[colspan] { grid-column: 1 / -1; grid-row: auto; }
+  .price-table td.p { font-size: 1rem; overflow-wrap: anywhere; }
+  .price-table td.p::before { display: block; font-size: .76rem; font-weight: 500; color: var(--ink-muted); margin-bottom: 2px; }
+  .price-table td.p:not(.sell)::before { content: "خرید از شما"; }
+  .price-table td.p.sell::before { content: "فروش به شما"; }
+  html[data-theme="light"] .price-table td.p.sell::before { color: inherit; opacity: .8; }
+}
+/* همه‌ی صفحه‌ها (پنل مدیریت هم) روی گوشی: فیلدها ۱۶ پیکسل تا آیفون هنگام تایپ صفحه را بزرگ نکند */
+@media (pointer: coarse) {
+  html body :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: max(16px, 1em); }
+  .admin-body .btn, main .btn { min-height: 44px; }
+  input:not([type=checkbox]):not([type=radio]):not(.sr), select { min-height: 44px; }
+  input[type=checkbox]:not([role=switch]):not(.sr), input[type=radio]:not(.sr) { width: 22px; height: 22px; }
+}
+.cm-form input, .cm-form textarea { max-width: 100%; box-sizing: border-box; }

@@ -170,7 +170,9 @@ const MSC = (() => {
   let deferredInstall = null;
   const html = document.documentElement;
   const INSTALL_KEY = 'msc-install-dismissed';
-  const dismissedRecently = () => { try { return Date.now() - Number(localStorage.getItem(INSTALL_KEY) || 0) < 14 * 864e5; } catch { return false; } };
+  // کارت نصب فقط یک بار در کل نمایش داده می‌شود؛ بعد از دیدن یا بستن دیگر هرگز برنمی‌گردد
+  const dismissedRecently = () => { try { return !!localStorage.getItem(INSTALL_KEY); } catch { return true; } };
+  const markSeen = () => { try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* */ } };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; showInstall('android'); });
   window.addEventListener('appinstalled', () => { deferredInstall = null; $('#pwa-card')?.remove(); toast('اپلیکیشن ملک ثابت روی گوشی نصب شد.'); });
   function showInstall(kind) {
@@ -182,8 +184,9 @@ const MSC = (() => {
       ? '<span>در سافاری دکمه اشتراک‌گذاری <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> و بعد «Add to Home Screen» را بزنید.</span>'
       : '<span>نرخ لحظه‌ای و خرید سریع، مثل یک اپ روی صفحه اصلی گوشی.</span>'}</div>
       ${ios ? '' : '<button type="button" class="btn btn-crimson btn-sm" data-pwa-install>نصب</button>'}
-      <button type="button" class="pwa-x" data-pwa-close aria-label="بستن">×</button>`;
+      <button type="button" class="pwa-x" data-pwa-close aria-label="بستن و دیگر نشان نده">×</button>`;
     document.body.append(card);
+    markSeen();
     card.addEventListener('click', async (e) => {
       if (e.target.closest('[data-pwa-close]')) { try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* */ } card.remove(); }
       if (e.target.closest('[data-pwa-install]') && deferredInstall) {

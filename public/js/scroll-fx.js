@@ -24,8 +24,9 @@
 
   // حرکت فقط در صفحه اصلی؛ بقیه صفحه‌ها فقط پترن دارند
   if (!document.querySelector('.hero')) return;
-  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-  html.classList.add('fx');
+  // انیمیشن‌های اسکرول به درخواست کارفرما حذف شدند؛ فقط حالت جمع‌شدن هدر باقی است
+  const MOTION = false;
+  if (MOTION && matchMedia('(prefers-reduced-motion: no-preference)').matches) html.classList.add('fx');
 
   const bar = document.createElement('div');
   bar.className = 'scroll-bar';

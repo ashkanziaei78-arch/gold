@@ -1,6 +1,6 @@
 /* سرویس‌ورکر ملک ثابت کوین: بارگذاری سریع در بازدیدهای بعدی و صفحه آفلاین.
    قیمت‌ها و API هرگز از کش خوانده نمی‌شوند تا نرخ قدیمی نمایش داده نشود. */
-const VERSION = 'msc-v2';
+const VERSION = 'msc-v3';
 const STATIC = VERSION + '-static';
 const PAGES = VERSION + '-pages';
 const PRECACHE = ['/offline.html', '/css/style.css', '/js/theme.js', '/js/common.js', '/img/brand/sprite.svg', '/fonts/dana-Regular.woff2', '/fonts/dana-Bold.woff2', '/icons/icon-192.png'];

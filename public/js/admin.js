@@ -477,7 +477,7 @@
   function show(tab) {
     if (!TITLES[tab]) tab = 'dashboard';
     document.querySelectorAll('.side-nav [data-tab]').forEach((a) => {
-      if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current');
+      if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'center' }); } else a.removeAttribute('aria-current');
     });
     document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     $('#page-title').textContent = TITLES[tab];
