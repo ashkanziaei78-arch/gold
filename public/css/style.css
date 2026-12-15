@@ -1169,12 +1169,12 @@ body.drawer-open { overflow: hidden; }
    ===================================================================== */
 [data-pat] { position: relative; isolation: isolate; }
 [data-pat]::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-repeat: repeat; background-position: center top; opacity: var(--pat-o, .45); }
+  background-repeat: repeat; background-position: center top; opacity: var(--pat-o, .18); }
 [data-pat="arch-teal"]::before { background-image: url('/img/brand/pattern-arch-teal.svg'); background-size: 54px auto; }
-[data-pat="arch-ivory"]::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); background-size: 54px auto; --pat-o: .55; }
-[data-pat="sign-light"]::before { background-image: url('/img/brand/pattern-sign-light.svg'); background-size: 120px auto; --pat-o: 1; }
-[data-pat="sign-dark"]::before { background-image: url('/img/brand/pattern-sign-dark.svg'); background-size: 120px auto; --pat-o: 1; }
-.hero[data-pat]::before { --pat-o: 1; }
+[data-pat="arch-ivory"]::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); background-size: 54px auto; --pat-o: .2; }
+[data-pat="sign-light"]::before { background-image: url('/img/brand/pattern-sign-light.svg'); background-size: 120px auto; --pat-o: .35; }
+[data-pat="sign-dark"]::before { background-image: url('/img/brand/pattern-sign-dark.svg'); background-size: 120px auto; --pat-o: .35; }
+.hero[data-pat]::before { --pat-o: .4; }
 /* لایه تیره روی پترن هیرو تا متن خوانا بماند */
 .hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(270deg, rgba(0,51,54,.9) 0%, rgba(0,51,54,.55) 45%, rgba(0,51,54,.2) 100%),
@@ -1326,7 +1326,7 @@ html, body { overflow-x: clip; }
 @media (max-width: 700px) { .slide { aspect-ratio: 3 / 2; } }
 .slider.single .sl-btn, .slider.single .sl-foot { display: none; }
 .slide-text { position: relative; display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; gap: 4%; padding: 6% 7%; text-decoration: none; isolation: isolate; color: var(--ivory); background: var(--teal); }
-.slide-text::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(/img/brand/pattern-sign-dark.svg) center top / 120px repeat; opacity: .35; }
+.slide-text::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(/img/brand/pattern-sign-dark.svg) center top / 120px repeat; opacity: .15; }
 .slide-text.tone-burgundy { background: var(--burgundy); }
 .slide-text.tone-ivory { background: var(--ivory); color: var(--teal); }
 .slide-text.tone-ivory::before { background-image: url(/img/brand/pattern-sign-light.svg); }
@@ -1463,8 +1463,8 @@ html[data-theme="light"] :is(.hero, .ticker, .brand-scene, .site-footer, .shop-h
 /* پترن‌ها: روی زمینه روشن نسخه روشن، روی زمینه سبزآبی نسخه تیره */
 html[data-theme="light"] [data-pat="sign-dark"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-sign-light.svg'); }
 html[data-theme="light"] [data-pat="sign-light"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-sign-dark.svg'); }
-html[data-theme="light"] [data-pat="arch-teal"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); --pat-o: .5; }
-html[data-theme="light"] [data-pat="arch-ivory"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-teal.svg'); --pat-o: .35; }
+html[data-theme="light"] [data-pat="arch-teal"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-ivory.svg'); --pat-o: .2; }
+html[data-theme="light"] [data-pat="arch-ivory"]:not(:is(.hero, .brand-scene, .site-footer, .shop-hero))::before { background-image: url('/img/brand/pattern-arch-teal.svg'); --pat-o: .15; }
 html[data-theme="light"] .brand { color: var(--teal); }
 html[data-theme="light"] .site-header { box-shadow: 0 6px 20px -16px rgba(0,40,40,.4); }
 html[data-theme="light"] { --ok: #1d8a5a; --bad: #b8443a; --warn: #9a6d0c; }

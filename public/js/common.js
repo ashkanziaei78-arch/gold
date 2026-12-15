@@ -275,7 +275,7 @@ const MSC = (() => {
     return `<svg class="bar-art pack-card ${tone}" viewBox="0 0 200 200" role="img" aria-label="${esc(p.title)}">
     <defs><radialGradient id="${uid}g" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f2bd3c"/><stop offset="1" stop-color="#c98a14"/></radialGradient>
     <pattern id="${uid}p" width="40" height="60" patternUnits="userSpaceOnUse"><image href="/img/brand/pattern-sign-${tone === 'ivory' ? 'light' : 'dark'}.svg" width="40" height="60"/></pattern></defs>
-    <rect width="200" height="200" class="cc-bg"/><rect width="200" height="200" fill="url(#${uid}p)"/>
+    <rect width="200" height="200" class="cc-bg"/><rect width="200" height="200" fill="url(#${uid}p)" opacity=".3"/>
     <svg x="84" y="14" width="32" height="25" viewBox="${VB.sign}" class="cc-ink"><use href="${BRAND_SPRITE}#sign"/></svg>
     <svg x="68" y="41" width="64" height="13" viewBox="${VB.fa}" class="cc-ink"><use href="${BRAND_SPRITE}#wordmark-fa"/></svg>
     <path class="cc-frame" d="M48 104c8-4 12-9 16-15a36 36 0 0 1 72 0c4 6 8 11 16 15-8 4-12 9-16 15a36 36 0 0 1-72 0c-4-6-8-11-16-15z"/>

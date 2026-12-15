@@ -7,10 +7,8 @@
 
   // پترن هر بخش (بدون حرکت هم نمایش داده می‌شود)
   const PATS = [
-    ['.hero', 'arch-teal'], ['.verify', 'sign-light'], ['#services', 'sign-light'],
-    ['#prices', 'arch-teal'], ['.brand-scene', 'sign-dark'], ['#market', 'sign-dark'],
-    ['#customers', 'arch-ivory'], ['.poster-band', 'sign-dark'],
-    ['section.block.alt:not([id])', 'sign-dark'], ['#faq', 'arch-teal'],
+    // حداکثر ۲ تا ۳ پترن در هر صفحه: بالای صفحه، صحنه نشان و پاورقی
+    ['.hero', 'arch-teal'], ['.brand-scene', 'sign-dark'],
     ['.site-footer', 'sign-dark'], ['.shop-hero', 'arch-teal'],
   ];
   const STAGGER = '.adv-col li, .steps li, #faq details, .pcard, .cust, .branch, .coin-card, .post-card';
