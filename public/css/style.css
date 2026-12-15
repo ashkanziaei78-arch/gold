@@ -1849,3 +1849,30 @@ html.no-banners .slider { display: none; }
 .switch-row span { display: grid; gap: 4px; }
 .switch-row small { color: var(--muted); font-size: .86rem; line-height: 1.8; }
 .bn-custom { margin-top: 8px; }
+
+/* ---------- گوشی و وب‌اپ ---------- */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.touch button, html.touch a, html.touch [role="button"] { touch-action: manipulation; }
+/* آیفون: فیلدهای زیر ۱۶ پیکسل هنگام لمس صفحه را بزرگ می‌کنند */
+@media (max-width: 900px) { html.ios :is(input, select, textarea) { font-size: max(16px, 1rem); } }
+/* لبه‌های گوشی‌های بدون حاشیه (ناچ و گوشه‌های گرد) */
+.site-header { padding-top: env(safe-area-inset-top); }
+.wrap { padding-inline: env(safe-area-inset-right, 0px) env(safe-area-inset-left, 0px); }
+html.standalone body { overscroll-behavior-y: none; }
+html.standalone .crumbs { display: none; }
+/* کارت نصب اپ */
+.pwa-card { position: fixed; inset-inline: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #eae0d5; color: #1d2b2c; border: 1px solid #cdbfae; box-shadow: 0 18px 40px -16px rgba(0,0,0,.55); animation: pwa-in .35s var(--ease-out, ease-out) both; }
+.pwa-card img { border-radius: 12px; flex: none; }
+.pwa-card > div { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: .86rem; line-height: 1.7; }
+.pwa-card b { font-size: .95rem; }
+.pwa-card .ic { width: 16px; height: 16px; vertical-align: -3px; color: #004346; }
+.pwa-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: #1d2b2c; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.pwa-x:focus-visible, .pwa-card .btn:focus-visible { outline: 2px solid #6b1a4d; outline-offset: 2px; }
+@keyframes pwa-in { from { opacity: 0; transform: translateY(20px); } }
+@media (prefers-reduced-motion: reduce) { .pwa-card { animation: none; } }
+/* صفحه آفلاین */
+.offline-page { min-height: 100dvh; display: grid; place-items: center; background: #003336; color: #eae0d5; }
+.offline { max-width: 420px; padding: 32px 24px; text-align: center; display: grid; justify-items: center; gap: 14px; }
+.offline-sign { width: 110px; height: auto; aspect-ratio: 303.87 / 239.74; fill: #eae0d5; }
+.offline h1 { margin: 0; font-size: 1.5rem; }
+.offline p { margin: 0; line-height: 1.9; color: #cfe1df; }

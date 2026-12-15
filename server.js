@@ -33,7 +33,15 @@ app.get('/abshodeh', (req, res) => res.redirect(302, '/api/go/melted'));
 app.use('/api', routes);
 // صفحه‌های ساخته‌شده در سرور (محصول، وبلاگ، درباره ما، نقشه سایت)
 app.use(pages);
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  maxAge: config.isProd ? '1h' : 0,
+  setHeaders(res, file) {
+    // سرویس‌ورکر باید همیشه تازه بررسی شود تا نسخه‌ی جدید سایت به گوشی‌ها برسد
+    if (file.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+    if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+  },
+}));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'یافت نشد' }));
 app.use((err, req, res, _next) => {

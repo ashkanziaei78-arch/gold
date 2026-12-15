@@ -11,6 +11,14 @@
     document.dispatchEvent(new CustomEvent('themechange', { detail: t }));
   }
   apply(saved || (mq && mq.matches ? 'light' : 'dark'));
+  // نوع دستگاه برای تنظیمات مخصوص هر گوشی: ios / android / standalone (اجرا از صفحه اصلی گوشی)
+  try {
+    var ua = navigator.userAgent || ''; var cl = document.documentElement.classList;
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) cl.add('ios'); else if (/Android/i.test(ua)) cl.add('android');
+    if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) cl.add('standalone');
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches) cl.add('touch');
+  } catch (e) { /* */ }
   // بخش بنر صفحه اصلی: آخرین وضعیت (روشن/خاموش از پنل) تا صفحه نپرد
   try { if (localStorage.getItem('msc-banners') === 'off') document.documentElement.classList.add('no-banners'); } catch (e) { /* */ }
   if (mq && mq.addEventListener) mq.addEventListener('change', function (e) { if (!saved) apply(e.matches ? 'light' : 'dark'); });

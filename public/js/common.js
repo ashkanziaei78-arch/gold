@@ -165,6 +165,44 @@ const MSC = (() => {
     $('.mbar-menu', bar).addEventListener('click', (e) => { e.stopPropagation(); if (menuToggle) menuToggle(); });
   }
 
+  // ---------- نصب وب‌اپ روی گوشی ----------
+  // اندروید: دکمه نصب با رویداد beforeinstallprompt؛ آیفون: راهنمای «Add to Home Screen» در سافاری
+  let deferredInstall = null;
+  const html = document.documentElement;
+  const INSTALL_KEY = 'msc-install-dismissed';
+  const dismissedRecently = () => { try { return Date.now() - Number(localStorage.getItem(INSTALL_KEY) || 0) < 14 * 864e5; } catch { return false; } };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; showInstall('android'); });
+  window.addEventListener('appinstalled', () => { deferredInstall = null; $('#pwa-card')?.remove(); toast('اپلیکیشن ملک ثابت روی گوشی نصب شد.'); });
+  function showInstall(kind) {
+    if (html.classList.contains('standalone') || dismissedRecently() || $('#pwa-card') || !document.body.classList.contains('has-mbar')) return;
+    const ios = kind === 'ios';
+    const card = document.createElement('aside');
+    card.id = 'pwa-card'; card.className = 'pwa-card'; card.setAttribute('aria-label', 'نصب اپلیکیشن');
+    card.innerHTML = `<img src="/icons/icon-192.png" alt="" width="44" height="44"><div><b>اپلیکیشن ملک ثابت</b>${ios
+      ? '<span>در سافاری دکمه اشتراک‌گذاری <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> و بعد «Add to Home Screen» را بزنید.</span>'
+      : '<span>نرخ لحظه‌ای و خرید سریع، مثل یک اپ روی صفحه اصلی گوشی.</span>'}</div>
+      ${ios ? '' : '<button type="button" class="btn btn-crimson btn-sm" data-pwa-install>نصب</button>'}
+      <button type="button" class="pwa-x" data-pwa-close aria-label="بستن">×</button>`;
+    document.body.append(card);
+    card.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-pwa-close]')) { try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* */ } card.remove(); }
+      if (e.target.closest('[data-pwa-install]') && deferredInstall) {
+        deferredInstall.prompt(); const r = await deferredInstall.userChoice.catch(() => null); deferredInstall = null;
+        if (!r || r.outcome !== 'accepted') { try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch { /* */ } }
+        card.remove();
+      }
+    });
+  }
+  function initPwa() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    }
+    // آیفون در سافاری: بعد از چند ثانیه راهنمای نصب (فقط صفحه اصلی و محصولات)
+    const safari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    if (html.classList.contains('ios') && safari && /^\/($|shop|board|product)/.test(location.pathname)) setTimeout(() => showInstall('ios'), 6000);
+  }
+  initPwa();
+
   // ---------- سبد کشویی ----------
   let drawerProducts = null;
   async function productsForCart() {
