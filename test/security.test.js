@@ -61,7 +61,10 @@ test('ledger entries, report totals and CSV export (formula-safe)', async () => 
   // قفل IP آزمون قبلی را دور بزنیم: ورود از کاربر دیگر با همان IP قفل است، پس قفل را پاک می‌کنیم
   await require('../src/store').get().del('lock', 'admin:::ffff:127.0.0.1');
   await require('../src/store').get().del('lock', 'admin:127.0.0.1');
-  assert.equal((await call('adm', '/admin/login', { password: 'secret-admin' })).status, 200);
+  const lg = await call('adm', '/admin/login', { password: 'secret-admin' });
+  assert.equal(lg.status, 200);
+  const ck = lg.res.headers.getSetCookie().join(';');
+  assert.match(ck, /HttpOnly/); assert.match(ck, /SameSite=Strict/);
   const today = new Date(Date.now() + 3.5 * 3600e3).toISOString().slice(0, 10);
   assert.equal((await call('adm', '/admin/ledger', { type: 'expense', amount: '0', date: today, title: 'x' })).status, 400);
   const e = await call('adm', '/admin/ledger', { type: 'expense', amount: '12,000,000', date: today, title: '=HYPERLINK("http://x")', category: 'rent', method: 'cash' });

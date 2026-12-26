@@ -27,6 +27,8 @@
   // انیمیشن‌های اسکرول به درخواست کارفرما حذف شدند؛ فقط حالت جمع‌شدن هدر باقی است
   const MOTION = false;
   if (MOTION && matchMedia('(prefers-reduced-motion: no-preference)').matches) html.classList.add('fx');
+  // فقط صحنه نشان (لوگوی بزرگ) با اسکرول ساخته می‌شود
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) html.classList.add('fx-brand');
 
   const bar = document.createElement('div');
   bar.className = 'scroll-bar';

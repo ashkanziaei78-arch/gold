@@ -88,3 +88,7 @@ test('order stages and editable customer sms texts', () => {
   assert.match(t.confirmed.text, /\{link\}/);
   assert.equal(notify.fill('سلام {name} {x}', { name: 'مریم' }), 'سلام مریم {x}');
 });
+
+test('CSS/JS links carry the current content version (run npm run stamp after editing assets)', () => {
+  assert.deepEqual(require('../scripts/stamp')(true), []);
+});

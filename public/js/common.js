@@ -176,7 +176,7 @@ const MSC = (() => {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; showInstall('android'); });
   window.addEventListener('appinstalled', () => { deferredInstall = null; $('#pwa-card')?.remove(); toast('اپلیکیشن ملک ثابت روی گوشی نصب شد.'); });
   function showInstall(kind) {
-    if (html.classList.contains('standalone') || dismissedRecently() || $('#pwa-card') || !document.body.classList.contains('has-mbar')) return;
+    if (html.classList.contains('standalone') || dismissedRecently() || $('#pwa-card') || $('.cookie-note') || !document.body.classList.contains('has-mbar')) return;
     const ios = kind === 'ios';
     const card = document.createElement('aside');
     card.id = 'pwa-card'; card.className = 'pwa-card'; card.setAttribute('aria-label', 'نصب اپلیکیشن');
@@ -205,6 +205,20 @@ const MSC = (() => {
     if (html.classList.contains('ios') && safari && /^\/($|shop|board|product)/.test(location.pathname)) setTimeout(() => showInstall('ios'), 6000);
   }
   initPwa();
+
+  // ---------- اطلاع‌رسانی کوکی ----------
+  // سایت فقط کوکی ضروری (ورود و امنیت حساب) دارد؛ یک بار گفته می‌شود و دیگر نمی‌آید
+  const COOKIE_KEY = 'msc-cookie-ok';
+  function cookieNote() {
+    try { if (localStorage.getItem(COOKIE_KEY)) return; } catch { return; }
+    if (html.classList.contains('standalone') || location.pathname.startsWith('/admin')) return;
+    const n = document.createElement('aside');
+    n.className = 'cookie-note'; n.setAttribute('aria-label', 'کوکی‌ها');
+    n.innerHTML = '<p>این سایت فقط از کوکی‌های ضروری برای ورود و امنیت حساب شما استفاده می‌کند؛ کوکی تبلیغاتی یا ردیاب نداریم. <a href="/terms#privacy">حریم شخصی</a></p><button type="button" class="btn btn-sm btn-crimson">متوجه شدم</button>';
+    n.querySelector('button').addEventListener('click', () => { try { localStorage.setItem(COOKIE_KEY, '1'); } catch { /* */ } n.remove(); });
+    document.body.append(n);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cookieNote); else cookieNote();
 
   // ---------- سبد کشویی ----------
   let drawerProducts = null;

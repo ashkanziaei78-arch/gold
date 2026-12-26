@@ -316,7 +316,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
   const side = req.body.side === 'sell' ? 'sell' : 'buy';
   const closed = tradeClosed(r.settings, side);
   if (closed) return res.status(423).json({ error: closed });
-  if (!u.type || !u.nationalCode) return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
+  if (!u.type || !u.nationalCode || u.status === 'incomplete') return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
   const tier = auth.tierOf(u);
   const list = prices.applyMargins(r.base, tier, r.settings);
   const item = list.find((i) => i.key === req.body.item && i.group !== 'market');
@@ -542,6 +542,7 @@ async function checkout(req, res) {
   // ذخیره مشخصات در حساب تا دفعه بعد پر باشد
   Object.assign(u, { fullName, nationalCode, updatedAt: new Date().toISOString() });
   if (!u.type) { u.type = 'retail'; u.status = 'active'; }
+  else if (u.type === 'retail' && u.status === 'incomplete') u.status = 'active';
   if (shipping) { u.shipping = shipping; if (!u.city) u.city = shipping.city; }
   else if (phone) u.shipping = { ...(u.shipping || {}), phone };
   const tier = auth.tierOf(u);

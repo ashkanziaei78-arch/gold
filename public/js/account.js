@@ -58,7 +58,9 @@
     $('#type-choice').hidden = !!user.type;
     syncType();
     let line = '';
-    if (user.type === 'licensed') {
+    if (user.status === 'incomplete') {
+      line = user.type === 'licensed' ? '<div class="msg warn">برای فعال شدن حساب همکاری، نام واحد صنفی و شماره پروانه کسب را وارد کنید.</div>' : '<div class="msg warn">برای ثبت سفارش، نام و مشخصات خود را تکمیل کنید.</div>';
+    } else if (user.type === 'licensed') {
       line = user.status === 'approved' ? '<div class="msg ok">حساب همکاری شما تأیید شده است و نرخ همکاران را می‌بینید.</div>'
         : user.status === 'rejected' ? '<div class="msg error">اطلاعات پروانه تأیید نشد. مشخصات را اصلاح کنید یا با پشتیبانی تماس بگیرید.</div>'
         : '<div class="msg warn">پروانه کسب شما در حال بررسی است. تا زمان تأیید، سفارش‌ها با نرخ مشتریان ثبت می‌شوند.</div>';
@@ -75,7 +77,7 @@
       if (nextUrl) { location.href = nextUrl; return; }
       msg('profile-msg', 'مشخصات ذخیره شد.', 'ok');
       fillProfile();
-      if (user.type && !dash) { enterDash(); await Promise.all([loadPrices(), loadOrders()]); }
+      if (user.type && user.status !== 'incomplete' && !dash) { enterDash(); await Promise.all([loadPrices(), loadOrders()]); }
       else if (dash) { fillHead(); setTimeout(() => { if (dlg.open) dlg.close(); msg('profile-msg', ''); }, 900); }
     } catch (err) { msg('profile-msg', err.message); }
   });
@@ -284,7 +286,8 @@
     }
     if (nextUrl === '/checkout' || (nextUrl && user.type && user.nationalCode)) { location.replace(nextUrl); return; }
     show('profile'); fillProfile();
-    if (user.type) {
+    // تا مشخصات (و برای همکار، پروانه کسب) ثبت نشده، داشبورد باز نمی‌شود
+    if (user.type && user.status !== 'incomplete') {
       enterDash();
       await Promise.all([loadPrices(), loadOrders()]);
       // بازگشت از درگاه پرداخت

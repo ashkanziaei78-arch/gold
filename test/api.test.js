@@ -251,7 +251,8 @@ test('terms: page, sitemap entry, and new users must accept before OTP', async (
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /قوانین و مقررات/);
-  assert.equal((html.match(/<li>/g) || []).length, 25);
+  assert.equal((html.split('id="privacy"')[0].match(/<li>/g) || []).length, 25);
+  assert.match(html, /id="privacy"/);
   assert.doesNotMatch(html, /تالار طلا/);
   assert.match(await (await fetch(origin + '/sitemap.xml')).text(), /\/terms</);
 

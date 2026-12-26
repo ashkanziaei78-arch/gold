@@ -45,6 +45,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders(res, file) {
     // سرویس‌ورکر باید همیشه تازه بررسی شود تا نسخه‌ی جدید سایت به گوشی‌ها برسد
     if (file.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+    // نشانی CSS/JS با ?v= نسخه‌دار است (scripts/stamp.js)، پس می‌تواند طولانی کش شود
+    else if (/[\\/](css|js)[\\/]/.test(file) && config.isProd) res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
     if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
   },
 }));

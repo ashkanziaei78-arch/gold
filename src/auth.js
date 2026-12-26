@@ -36,8 +36,12 @@ function parseCookies(req) {
 }
 
 function setCookie(res, name, value, maxAge = MAX_AGE) {
-  const parts = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.floor(maxAge / 1000)}`];
-  if (config.isProd) parts.push('Secure');
+  // HttpOnly: جاوااسکریپت (و هر اسکریپت مخرب) به آن دسترسی ندارد. Secure: فقط روی HTTPS.
+  // کوکی مدیر SameSite=Strict است تا از سایت دیگری هرگز همراه درخواست فرستاده نشود.
+  const strict = name === ADMIN_COOKIE;
+  const parts = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', strict ? 'SameSite=Strict' : 'SameSite=Lax', `Max-Age=${Math.floor(maxAge / 1000)}`, 'Priority=High'];
+  if (config.isProd || config.onServer) parts.push('Secure');
+  if (!maxAge) parts.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
   res.append('Set-Cookie', parts.join('; '));
 }
 

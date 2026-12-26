@@ -1,6 +1,6 @@
 /* سرویس‌ورکر ملک ثابت کوین: بارگذاری سریع در بازدیدهای بعدی و صفحه آفلاین.
    قیمت‌ها و API هرگز از کش خوانده نمی‌شوند تا نرخ قدیمی نمایش داده نشود. */
-const VERSION = 'msc-v5';
+const VERSION = 'msc-v6';
 const STATIC = VERSION + '-static';
 const PAGES = VERSION + '-pages';
 const PRECACHE = ['/offline.html', '/css/style.css', '/js/theme.js', '/js/common.js', '/img/brand/sprite.svg', '/fonts/dana-Regular.woff2', '/fonts/dana-Bold.woff2', '/icons/icon-192.png'];
@@ -31,6 +31,8 @@ self.addEventListener('fetch', (e) => {
     // فایل‌های ثابت: فوری از کش، و در پس‌زمینه به‌روزرسانی
     e.respondWith(caches.open(STATIC).then(async (c) => {
       const hit = await c.match(req);
+      // نشانی نسخه‌دار (?v=) هرگز عوض نمی‌شود: بدون درخواست شبکه از کش
+      if (hit && url.searchParams.has('v')) return hit;
       const net = fetch(req).then((res) => { if (res.ok && res.status === 200) c.put(req, res.clone()); return res; }).catch(() => hit);
       if (hit) { e.waitUntil(net); return hit; }
       return net;

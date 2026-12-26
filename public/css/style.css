@@ -1232,27 +1232,27 @@ html.fx .foot-logo .logo-sign { rotate: calc((1 - var(--e, 1)) * -200deg); scale
 .bs-line::before, .bs-line::after { content: ''; display: inline-block; vertical-align: middle; width: 42px; height: 1px; margin-inline: 12px; background: #eae0d5; }
 
 /* با حرکت: صحنه چسبیده می‌ماند و با اسکرول ساخته می‌شود */
-html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 2.1); }
+html.fx-brand .brand-scene { height: calc(var(--vh-stable, 100vh) * 2.1); }
 /* زیر منو می‌چسبد تا لوگو هیچ‌وقت پشت منو نرود */
-html.fx .bs-stage { position: sticky; top: var(--hdr-h, 64px); height: calc(var(--vh-stable, 100vh) - var(--hdr-h, 64px)); min-height: 0; padding-block: 24px; gap: clamp(8px, 2vh, 18px); }
-html.fx .bs-half, html.fx .bs-sign, html.fx .bs-en, html.fx .bs-line { will-change: transform; }
+html.fx-brand .bs-stage { position: sticky; top: var(--hdr-h, 64px); height: calc(var(--vh-stable, 100vh) - var(--hdr-h, 64px)); min-height: 0; padding-block: 24px; gap: clamp(8px, 2vh, 18px); }
+html.fx-brand .bs-half, html.fx-brand .bs-sign, html.fx-brand .bs-en, html.fx-brand .bs-line { will-change: transform; }
 /* x ابتدا سریع جلو می‌رود و آرام می‌نشیند: k1 = x(2 - x) */
-html.fx .brand-scene { --x1: clamp(0, calc(var(--k, 1) * 3.2), 1); --k1: calc(var(--x1) * (2 - var(--x1)));
+html.fx-brand .brand-scene { --x1: clamp(0, calc(var(--k, 1) * 3.2), 1); --k1: calc(var(--x1) * (2 - var(--x1)));
   --k2: clamp(0, calc((var(--k, 1) - .3) * 4), 1); --k3: clamp(0, calc((var(--k, 1) - .5) * 5), 1); --k4: clamp(0, calc((var(--k, 1) - .62) * 6), 1); }
-html.fx .bs-r { translate: calc((1 - var(--k1)) * 34vw) 0; rotate: calc((1 - var(--k1)) * 18deg); }
-html.fx .bs-l { translate: calc((1 - var(--k1)) * -34vw) 0; rotate: calc((1 - var(--k1)) * -18deg); }
-html.fx .bs-sign { scale: calc(1.08 - var(--k2) * .08); }
-html.fx .bs-sign::before { --glow: var(--k1); opacity: var(--k1); }
+html.fx-brand .bs-r { translate: calc((1 - var(--k1)) * 34vw) 0; rotate: calc((1 - var(--k1)) * 18deg); }
+html.fx-brand .bs-l { translate: calc((1 - var(--k1)) * -34vw) 0; rotate: calc((1 - var(--k1)) * -18deg); }
+html.fx-brand .bs-sign { scale: calc(1.08 - var(--k2) * .08); }
+html.fx-brand .bs-sign::before { --glow: var(--k1); opacity: var(--k1); }
 /* نوشته فارسی از راست به چپ «نوشته» می‌شود */
-html.fx .bs-fa { clip-path: inset(0 0 0 calc((1 - var(--k2)) * 100%)); }
-html.fx .bs-en { opacity: calc(var(--k3) * .75); letter-spacing: 0; translate: 0 calc((1 - var(--k3)) * 24px); }
-html.fx .bs-line { opacity: var(--k4); translate: 0 calc((1 - var(--k4)) * 16px); }
+html.fx-brand .bs-fa { clip-path: inset(0 0 0 calc((1 - var(--k2)) * 100%)); }
+html.fx-brand .bs-en { opacity: calc(var(--k3) * .75); letter-spacing: 0; translate: 0 calc((1 - var(--k3)) * 24px); }
+html.fx-brand .bs-line { opacity: var(--k4); translate: 0 calc((1 - var(--k4)) * 16px); }
 
 @media (max-width: 720px) {
   html.fx #customers .cust { translate: 0 calc((1 - var(--e, 1)) * 40px); rotate: none; }
-  html.fx .brand-scene { height: calc(var(--vh-stable, 100vh) * 1.9); }
-  html.fx .bs-r { translate: calc((1 - var(--k1)) * 45vw) 0; }
-  html.fx .bs-l { translate: calc((1 - var(--k1)) * -45vw) 0; }
+  html.fx-brand .brand-scene { height: calc(var(--vh-stable, 100vh) * 1.9); }
+  html.fx-brand .bs-r { translate: calc((1 - var(--k1)) * 45vw) 0; }
+  html.fx-brand .bs-l { translate: calc((1 - var(--k1)) * -45vw) 0; }
   html.fx .pcard { rotate: none; }
 }
 @media (prefers-reduced-motion: reduce) { .scroll-bar { display: none; } }
@@ -2124,3 +2124,12 @@ html.standalone .crumbs { display: none; }
   .rp-grid .card-head { flex-wrap: wrap; }
 }
 @media (max-width: 820px) { .dash-grid, .settings, .grid3 { grid-template-columns: minmax(0, 1fr); } .admin-body .card, .admin-body .card > * { min-width: 0; } }
+
+/* ---------- اطلاع کوکی ---------- */
+.cookie-note { position: fixed; inset-inline: 12px; bottom: 12px; z-index: 46; display: flex; align-items: center; gap: 12px; max-width: 640px; margin-inline: auto; padding: 12px 14px; border-radius: 16px; background: #eae0d5; color: #1d2b2c; border: 1px solid #cdbfae; box-shadow: 0 18px 40px -16px rgba(0,0,0,.5); }
+.cookie-note p { margin: 0; font-size: .86rem; line-height: 1.8; }
+.cookie-note a { color: var(--crimson-deep, #6d1a45); font-weight: 700; }
+.cookie-note .btn { flex: none; }
+body.has-mbar .cookie-note { bottom: calc(76px + env(safe-area-inset-bottom)); }
+@media (max-width: 480px) { .cookie-note { flex-direction: column; align-items: stretch; text-align: start; } }
+@media print { .cookie-note { display: none; } }
