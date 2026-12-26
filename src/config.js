@@ -14,7 +14,11 @@ if (fs.existsSync(envFile)) {
 
 const env = (k, d) => (process.env[k] !== undefined && process.env[k] !== '' ? process.env[k] : d);
 
+const WEAK = ['dev-only-change-me', 'change-me-to-a-long-random-string', 'change-me', 'admin1234', 'admin', 'password', '123456', 'secret'];
+const onServer = !!process.env.VERCEL || env('NODE_ENV', 'development') === 'production';
+
 module.exports = {
+  onServer,
   port: Number(env('PORT', 3000)),
   isProd: env('NODE_ENV', 'development') === 'production' || env('VERCEL_ENV', '') === 'production',
   brandFa: env('BRAND_FA', 'ملک ثابت کوین'),
@@ -24,6 +28,8 @@ module.exports = {
   databaseUrl: env('DATABASE_URL', env('POSTGRES_URL', '')),
   sessionSecret: env('SESSION_SECRET', 'dev-only-change-me'),
   adminPassword: env('ADMIN_PASSWORD', 'admin1234'),
+  // روی سرور واقعی (Vercel یا production) کلید نشست و رمز پیش‌فرض/نمونه پذیرفته نمی‌شود
+  insecureSecrets: onServer && (WEAK.includes(env('SESSION_SECRET', 'dev-only-change-me')) || env('SESSION_SECRET', '').length < 8 || WEAK.includes(env('ADMIN_PASSWORD', 'admin1234'))),
 
   // منبع قیمت: آدرس API یا صفحه نرخ سایت دیگر
   priceSourceUrl: env('PRICE_SOURCE_URL', 'https://maleksabet.ir/product/getProductService/1-getProductService?id=48925'),

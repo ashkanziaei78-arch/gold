@@ -20,6 +20,7 @@ test.before(async () => {
   process.env.DATA_DIR = dir;
   process.env.PRICE_SOURCE_URL = `http://127.0.0.1:${srcPort}/`;
   process.env.ADMIN_PASSWORD = 'secret-admin';
+  process.env.OTP_COOLDOWN_SECONDS = '0';
   const app = require('../server');
   server = app.listen(0);
   base = `http://127.0.0.1:${server.address().port}/api`;

@@ -6,10 +6,8 @@ const auth = require('./src/auth');
 const routes = require('./src/routes');
 const pages = require('./src/pages');
 
-if (config.isProd && (config.sessionSecret === 'dev-only-change-me' || config.adminPassword === 'admin1234')) {
-  console.error('در حالت production باید SESSION_SECRET و ADMIN_PASSWORD را تنظیم کنید.');
-  process.exit(1);
-}
+// کلید نشست یا رمز مدیر پیش‌فرض روی سرور: سایت بالا می‌ماند ولی ورود و پنل بسته می‌شود (به‌جای پذیرفتن کلید عمومی)
+if (config.insecureSecrets) console.error('[security] SESSION_SECRET و ADMIN_PASSWORD باید در متغیرهای محیطی تنظیم شوند؛ ورود و پنل مدیریت غیرفعال است.');
 
 const app = express();
 app.disable('x-powered-by');
@@ -20,16 +18,24 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'",
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
   });
   next();
 });
 
+if (config.insecureSecrets) {
+  app.use(['/api/admin', '/api/auth', '/api/me', '/api/orders', '/api/checkout', '/api/shop/orders'], (req, res) => res.status(503).json({ error: 'ورود موقتاً در دسترس نیست (تنظیمات امنیتی سرور کامل نیست).' }));
+}
+// تصویرهای پنل مدیریت (محصول، رسانه، بنر) بزرگ‌تر از بقیه درخواست‌ها هستند
+app.use('/api/admin', express.json({ limit: '2mb' }));
 app.use(express.json({ limit: '200kb' }));
 app.use(auth.attachUser);
 
 // ریدایرکت کوتاه برای آبشده: /abshodeh
 app.get('/abshodeh', (req, res) => res.redirect(302, '/api/go/melted'));
+app.use('/api', (req, res, next) => { if (/^\/(admin|me|orders|auth)/.test(req.path)) res.set('Cache-Control', 'no-store'); next(); });
 app.use('/api', routes);
 // صفحه‌های ساخته‌شده در سرور (محصول، وبلاگ، درباره ما، نقشه سایت)
 app.use(pages);

@@ -3,7 +3,7 @@
   const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
   const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
+  const TITLES = { dashboard: 'داشبورد', reports: 'گزارش و حسابداری', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
   const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
@@ -30,7 +30,7 @@
     const checks = d.coins.recent.reduce((s, c) => s + (c.checks || 0), 0);
     $('#k-coins-sub').textContent = `${fmt(checks)} استعلام روی ${fmt(d.coins.recent.length)} کد آخر`;
 
-    for (const [id, n] of [['n-orders', pending.length], ['n-users', lic.length]]) {
+    for (const [id, n] of [['n-orders', pending.length], ['n-orders-m', pending.length], ['n-users', lic.length]]) {
       $('#' + id).hidden = !n; $('#' + id).textContent = fmt(n);
     }
 
@@ -476,14 +476,27 @@
   // ---------- برگه‌ها: در آدرس صفحه می‌مانند ----------
   function show(tab) {
     if (!TITLES[tab]) tab = 'dashboard';
-    document.querySelectorAll('.side-nav [data-tab]').forEach((a) => {
-      if (a.dataset.tab === tab) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'center' }); } else a.removeAttribute('aria-current');
+    document.querySelectorAll('.side-nav [data-tab], .adm-tabbar [data-tab]').forEach((a) => {
+      if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    setMenu(false);
     document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     $('#page-title').textContent = TITLES[tab];
     document.title = `${TITLES[tab]} | پنل مدیریت ملک ثابت کوین`;
   }
   addEventListener('hashchange', () => { show(location.hash.slice(1)); scrollTo(0, 0); });
+  // منوی کشویی گوشی
+  function setMenu(open) {
+    const shell = $('#admin'); if (!shell) return;
+    shell.classList.toggle('menu-open', open);
+    $('#side-scrim').hidden = !open;
+    $('#menu-open').setAttribute('aria-expanded', String(open));
+    document.documentElement.classList.toggle('no-scroll', open);
+    if (open) $('#side .side-nav a[aria-current]')?.focus();
+  }
+  $('#menu-open').addEventListener('click', () => setMenu(!$('#admin').classList.contains('menu-open')));
+  $('#side-scrim').addEventListener('click', () => setMenu(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#admin').classList.contains('menu-open')) { setMenu(false); $('#menu-open').focus(); } });
 
   // ---------- رویدادها ----------
   document.addEventListener('change', async (e) => {

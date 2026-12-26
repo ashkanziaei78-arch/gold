@@ -12,6 +12,7 @@ const content = require('./content');
 const identity = require('./identity');
 const smsir = require('./smsir');
 const payment = require('./payment');
+const reports = require('./reports');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -122,7 +123,7 @@ router.get('/site', a(async (req, res) => {
     notice: s.notice, ...tradingView(s),
     coinTypes: COIN_TYPES, user: publicUser(req.user), isAdmin: req.isAdmin,
     telegram: s.telegram || config.telegramChannel || '', panelUrl: config.panelUrl,
-    otpDemo: config.otpDemo && !config.kavenegarApiKey,
+    otpDemo: await otpDemoOn(),
     branches: s.branches && s.branches.length ? s.branches : [{ city: 'یزد', address: c.address, phone: c.phone }],
   });
 }));
@@ -155,7 +156,7 @@ router.get('/health', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, 
   let db = 'ok';
   try { await st().count('coin'); } catch (e) { db = 'error'; }
   const r = await prices.getBasePrices();
-  res.set('Cache-Control', 'no-store').json({ db, storage: config.databaseUrl ? 'postgres' : 'file', priceSource: r.source, priceError: r.error || null, items: Object.keys(r.base).length });
+  res.set('Cache-Control', 'no-store').json({ db, priceSource: r.source, items: Object.keys(r.base).length, ...(req.isAdmin ? { storage: config.databaseUrl ? 'postgres' : 'file', priceError: r.error || null } : {}) });
 }));
 
 // استعلام سکه با کد پشت سکه یا بارکد بسته‌بندی
@@ -208,10 +209,17 @@ router.get('/go/melted', a(async (req, res) => {
 }));
 
 // ---------------- احراز هویت ----------------
-const otpLimiter = rateLimiter({ windowMs: 10 * 60_000, max: 5, key: (req) => req.ip + ':' + (req.body && req.body.mobile) });
+// محدودیت در حافظه برای هر IP و هر شماره (شکل نرمال‌شده)؛ سهمیه اصلی هر شماره در پایگاه داده است (auth.createOtp)
+const otpLimiter = rateLimiter({ windowMs: 10 * 60_000, max: 5, key: (req) => 'm:' + (normalizeMobile(req.body && req.body.mobile) || 'x') });
+const otpIpLimiter = rateLimiter({ windowMs: 10 * 60_000, max: 15 });
+// کد ثابت ۰۰۰۰ فقط وقتی OTP_DEMO=1 است و هیچ سرویس پیامکی برای کد ورود وصل نیست
+async function otpDemoOn() {
+  if (!config.otpDemo || config.kavenegarApiKey) return false;
+  try { return !smsir.canSend(await smsir.settings(st()), 'otp'); } catch { return false; }
+}
 
 // ورود: موبایل و کد ملی با هم گرفته و پیش از ارسال پیامک بررسی می‌شوند
-router.post('/auth/otp', otpLimiter, a(async (req, res) => {
+router.post('/auth/otp', otpIpLimiter, otpLimiter, a(async (req, res) => {
   const mobile = normalizeMobile(req.body.mobile);
   if (!mobile) return res.status(400).json({ error: 'شماره موبایل معتبر نیست (مثال: 09121234567).' });
   const nationalCode = toEnDigits(req.body.nationalCode).trim();
@@ -234,11 +242,13 @@ router.post('/auth/otp', otpLimiter, a(async (req, res) => {
   const type = ['retail', 'licensed'].includes(req.body.type) ? req.body.type : '';
   // بند ۱ قوانین: مشتری جدید فقط پس از پذیرش قوانین و مقررات ثبت‌نام می‌کند (همکاران دارای پروانه مشمول نیستند)
   if (!existing && type !== 'licensed' && req.body.acceptTerms !== true) return res.status(400).json({ error: 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', field: 'acceptTerms' });
-  const code = await auth.createOtp(mobile, { nationalCode, type, identityChecked, termsAcceptedAt: req.body.acceptTerms === true ? new Date().toISOString() : undefined });
+  const demo = await otpDemoOn();
+  let code;
+  try { code = await auth.createOtp(mobile, { nationalCode, type, identityChecked, termsAcceptedAt: req.body.acceptTerms === true ? new Date().toISOString() : undefined }, { demo }); } catch (e) { return res.status(e.status || 500).json({ error: e.message }); }
   try {
     const r = await sms.sendOtp(mobile, code, st());
     // بدون سرویس پیامک: در حالت آزمایشی (یا با OTP_DEMO=1) کد در پاسخ برمی‌گردد
-    const showCode = r.dev && (!config.isProd || config.otpDemo);
+    const showCode = r.dev && (!config.onServer || demo);
     res.json({ ok: true, dev: showCode ? code : undefined });
   } catch (e) {
     res.status(502).json({ error: e.message });
@@ -557,11 +567,13 @@ router.post('/checkout', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 
 router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(checkout)); // نام قدیمی
 
 // ---------------- مدیریت ----------------
-router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), (req, res) => {
-  if (!auth.checkAdminPassword(req.body.password)) return res.status(401).json({ error: 'رمز عبور اشتباه است.' });
-  auth.setCookie(res, auth.ADMIN_COOKIE, auth.makeToken({ admin: true }), 12 * 3600 * 1000);
+router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), a(async (req, res) => {
+  if (await auth.adminLoginBlocked(req.ip)) return res.status(429).json({ error: 'به‌خاطر تلاش‌های ناموفق زیاد، ورود مدیر ۱۵ دقیقه قفل شد.' });
+  if (!auth.checkAdminPassword(req.body && req.body.password)) { await auth.adminLoginFailed(req.ip); return res.status(401).json({ error: 'رمز عبور اشتباه است.' }); }
+  await auth.adminLoginOk(req.ip);
+  auth.setCookie(res, auth.ADMIN_COOKIE, auth.adminToken(), 12 * 3600 * 1000);
   res.json({ ok: true });
-});
+}));
 router.post('/admin/logout', (req, res) => { auth.setCookie(res, auth.ADMIN_COOKIE, '', 0); res.json({ ok: true }); });
 
 router.use('/admin', auth.requireAdmin);
@@ -1024,6 +1036,45 @@ router.post('/admin/posts', a(async (req, res) => {
 router.post('/admin/posts/:id/delete', a(async (req, res) => {
   await st().del('post', req.params.id);
   res.json({ ok: true });
+}));
+
+// ---------- گزارش‌ها و دفتر حساب ----------
+async function reportData() {
+  const [orders, ledger, users] = await Promise.all([st().list('order', { limit: 20000 }), st().list('ledger', { limit: 20000 }), st().list('user', { limit: 20000 })]);
+  return { orders, ledger, users };
+}
+router.get('/admin/reports', rateLimiter({ windowMs: 60_000, max: 60 }), a(async (req, res) => {
+  const r = reports.range(req.query);
+  const { orders, ledger, users } = await reportData();
+  res.set('Cache-Control', 'no-store');
+  res.json(reports.buildReport(r, orders, ledger, users));
+}));
+router.post('/admin/ledger', rateLimiter({ windowMs: 60_000, max: 60 }), a(async (req, res) => {
+  const b = req.body || {};
+  const prev = b.id ? await st().get('ledger', String(b.id)) : null;
+  if (b.id && !prev) return res.status(404).json({ error: 'ردیف پیدا نشد.' });
+  let e;
+  try { e = reports.cleanEntry(b, prev); } catch (err) { return res.status(err.status || 400).json({ error: err.message }); }
+  const now = new Date().toISOString();
+  if (!prev) Object.assign(e, { id: st().id('l'), createdAt: now, by: req.user ? req.user.fullName || req.user.mobile : 'مدیر' });
+  e.updatedAt = now;
+  await st().put('ledger', e.id, e);
+  res.json({ entry: e });
+}));
+router.post('/admin/ledger/:id/delete', a(async (req, res) => {
+  const e = await st().get('ledger', req.params.id);
+  if (!e) return res.status(404).json({ error: 'ردیف پیدا نشد.' });
+  await st().del('ledger', e.id);
+  res.json({ ok: true });
+}));
+router.get('/admin/export/:kind', rateLimiter({ windowMs: 60_000, max: 20 }), a(async (req, res) => {
+  const kind = req.params.kind;
+  if (!['orders', 'ledger', 'customers'].includes(kind)) return res.status(404).json({ error: 'گزارش نامعتبر' });
+  const r = reports.range(req.query);
+  const { orders, ledger, users } = await reportData();
+  const csv = reports.exportCsv(kind, r, orders, ledger, users);
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="msc-${kind}-${r.from}_${r.to}.csv"` });
+  res.send(csv);
 }));
 
 router.post('/admin/prices/refresh', a(async (req, res) => {

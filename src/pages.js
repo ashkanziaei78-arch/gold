@@ -23,12 +23,12 @@ const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).re
 
 function page(req, res, { title, desc, canonical, ogType = 'website', image, jsonld = [], main, scripts = ['/js/page.js'], maxAge = 60, status = 200 }) {
   const html = LAYOUT
-    .replace(/{{TITLE}}/g, esc(title))
-    .replace(/{{DESC}}/g, esc(desc))
-    .replace(/{{CANONICAL}}/g, esc(abs(req, canonical)))
+    .replace(/{{TITLE}}/g, () => esc(title))
+    .replace(/{{DESC}}/g, () => esc(desc))
+    .replace(/{{CANONICAL}}/g, () => esc(abs(req, canonical)))
     .replace('{{OG_TYPE}}', ogType)
-    .replace('{{OG_IMAGE}}', image ? `<meta property="og:image" content="${esc(abs(req, image))}">` : '')
-    .replace('{{JSONLD}}', jsonld.map(ld).join('\n  '))
+    .replace('{{OG_IMAGE}}', () => (image ? `<meta property="og:image" content="${esc(abs(req, image))}">` : ''))
+    .replace('{{JSONLD}}', () => jsonld.map(ld).join('\n  '))
     .replace('{{MAIN}}', () => main)
     .replace('{{SCRIPTS}}', scripts.map((s) => `<script src="${s}"></script>`).join('\n  '));
   res.status(status).set('Cache-Control', status === 200 ? `public, max-age=0, s-maxage=${maxAge}, stale-while-revalidate=300` : 'no-store').type('html').send(html);

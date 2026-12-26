@@ -45,9 +45,22 @@ function setCookie(res, name, value, maxAge = MAX_AGE) {
 const DEMO_CODE = '0000';
 // کد در پایگاه داده ذخیره می‌شود (فقط هش آن) تا بین نمونه‌های serverless مشترک باشد
 // extra: داده‌ای که تا تأیید کد نگه داشته می‌شود (کد ملی، نوع حساب)
-async function createOtp(mobile, extra = {}) {
-  // نسخه آزمایشی بدون سرویس پیامک (OTP_DEMO=1): کد ثابت ۰۰۰۰
-  const code = config.otpDemo && !config.kavenegarApiKey ? DEMO_CODE : String(crypto.randomInt(10000, 100000));
+// سهمیه روزانه هر موبایل در پایگاه داده (بین نمونه‌های serverless مشترک): فاصله ارسال، تعداد ارسال و تلاش ناموفق
+const OTP_COOLDOWN_MS = Number(process.env.OTP_COOLDOWN_SECONDS ?? 60) * 1000; const OTP_DAILY_SENDS = 8; const OTP_DAILY_FAILS = 15;
+const today = () => new Date(Date.now() + 3.5 * 3600e3).toISOString().slice(0, 10);
+const tooMany = (msg) => Object.assign(new Error(msg), { status: 429 });
+async function quota(mobile) {
+  const q = await store.get().get('otpq', mobile);
+  return q && q.day === today() ? q : { day: today(), sent: 0, fails: 0, last: 0 };
+}
+// demo: فقط وقتی هیچ سرویس پیامکی وصل نیست (OTP_DEMO=1)، کد ثابت ۰۰۰۰
+async function createOtp(mobile, extra = {}, { demo = false } = {}) {
+  const q = await quota(mobile);
+  const wait = q.last + OTP_COOLDOWN_MS - Date.now();
+  if (wait > 0) throw tooMany(`برای ارسال دوباره کد ${Math.ceil(wait / 1000).toLocaleString('fa-IR')} ثانیه صبر کنید.`);
+  if (q.sent >= OTP_DAILY_SENDS || q.fails >= OTP_DAILY_FAILS) throw tooMany('سقف درخواست کد ورود برای این شماره امروز پر شده است؛ فردا دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.');
+  await store.get().put('otpq', mobile, { ...q, sent: q.sent + 1, last: Date.now() });
+  const code = demo ? DEMO_CODE : String(crypto.randomInt(10000, 100000));
   await store.get().put('otp', mobile, { hash: sign(mobile + ':' + code), exp: Date.now() + 2 * 60 * 1000, tries: 0, extra });
   return code;
 }
@@ -56,8 +69,13 @@ async function verifyOtp(mobile, code) {
   const s = store.get();
   const before = await s.incr('otp', mobile, 'tries');
   if (!before || before.exp < Date.now() || before.tries >= 5) { if (before) await s.del('otp', mobile); return false; }
-  const ok = sign(mobile + ':' + String(code).trim()) === before.hash;
-  if (!ok) return null;
+  const a = Buffer.from(sign(mobile + ':' + String(code).trim())); const b = Buffer.from(String(before.hash));
+  const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!ok) {
+    const q = await quota(mobile); await s.put('otpq', mobile, { ...q, fails: q.fails + 1 });
+    if (q.fails + 1 >= OTP_DAILY_FAILS) await s.del('otp', mobile);
+    return null;
+  }
   await s.del('otp', mobile);
   return before.extra || {};
 }
@@ -70,7 +88,8 @@ async function attachUser(req, _res, next) {
     req.user = p ? await store.get().get('user', p.uid) : null;
     const a = readToken(c[ADMIN_COOKIE]);
     // مدیر: ورود با رمز اصلی یا کاربری که نقش admin دارد
-    req.isAdmin = !!(a && a.admin) || !!(req.user && req.user.role === 'admin');
+    // توکن مدیر به اثر انگشت رمز فعلی بسته است: با تغییر ADMIN_PASSWORD همه نشست‌های قبلی باطل می‌شوند
+    req.isAdmin = !!(a && a.admin && a.pw === adminFp()) || !!(req.user && req.user.role === 'admin');
     next();
   } catch (e) { next(e); }
 }
@@ -81,10 +100,29 @@ const requireAdmin = (req, res, next) => (req.isAdmin ? next() : res.status(401)
 /** سطح قیمت کاربر: فقط همکاران تأییدشده قیمت همکاری می‌بینند */
 const tierOf = (user) => (user && user.type === 'licensed' && user.status === 'approved' ? 'licensed' : 'retail');
 
+const adminFp = () => sign('admin-pw:' + config.adminPassword).slice(0, 16);
+const adminToken = () => makeToken({ admin: true, pw: adminFp() });
+
+// قفل ورود مدیر در پایگاه داده: ۵ تلاش ناموفق برای هر IP و ۴۰ تلاش در کل، در هر ۱۵ دقیقه
+const LOCK_MS = 15 * 60_000;
+async function adminLoginBlocked(ip) {
+  const s = store.get(); const now = Date.now();
+  const [x, all] = await Promise.all([s.get('lock', 'admin:' + ip), s.get('lock', 'admin:*')]);
+  return (x && x.reset > now && x.n >= 5) || (all && all.reset > now && all.n >= 40);
+}
+async function adminLoginFailed(ip) {
+  const s = store.get(); const now = Date.now();
+  for (const id of ['admin:' + ip, 'admin:*']) {
+    const x = await s.get('lock', id);
+    await s.put('lock', id, x && x.reset > now ? { ...x, n: x.n + 1 } : { n: 1, reset: now + LOCK_MS });
+  }
+}
+async function adminLoginOk(ip) { await store.get().del('lock', 'admin:' + ip); }
+
 function checkAdminPassword(pw) {
   const a = Buffer.from(sign(String(pw || '')));
   const b = Buffer.from(sign(config.adminPassword));
   return crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, requireAdmin, tierOf, checkAdminPassword };
+module.exports = { adminToken, adminLoginBlocked, adminLoginFailed, adminLoginOk, COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, requireAdmin, tierOf, checkAdminPassword };

@@ -38,6 +38,10 @@
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/><path d="M16 13h-2"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
     <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16l4-5 3 3 5-7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
   </svg>
 
@@ -57,11 +61,12 @@
 
   <!-- پنل -->
   <div class="shell" id="admin" hidden>
-    <aside class="side">
+    <aside class="side" id="side" aria-label="منوی پنل">
       <a class="side-brand" href="/" aria-label="ملک ثابت — مشاهده سایت"><svg class="logo-sign" viewBox="0 0 303.87 239.74" aria-hidden="true"><use href="/img/brand/sprite.svg#sign"/></svg><span><svg class="logo-fa" viewBox="0 0 496.71 98.01" aria-hidden="true"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg><small>پنل مدیریت</small></span></a>
       <nav class="side-nav" aria-label="بخش‌های پنل">
         <p class="side-label">کار روزانه</p>
         <a href="#dashboard" data-tab="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>داشبورد</span></a>
+        <a href="#reports" data-tab="reports"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>گزارش و حسابداری</span></a>
         <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders" hidden></b></a>
         <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان و همکاران</span><b class="count num" id="n-users" hidden></b></a>
         <a href="#products" data-tab="products"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>محصولات</span></a>
@@ -81,8 +86,17 @@
       </div>
     </aside>
 
+    <div class="side-scrim" id="side-scrim" hidden></div>
+    <nav class="adm-tabbar" aria-label="بخش‌های اصلی پنل">
+      <a href="#dashboard" data-tab="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>داشبورد</span></a>
+      <a href="#orders" data-tab="orders"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span>سفارش‌ها</span><b class="count num" id="n-orders-m" hidden></b></a>
+      <a href="#reports" data-tab="reports"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>گزارش</span></a>
+      <a href="#users" data-tab="users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>مشتریان</span></a>
+      <button type="button" id="menu-open" aria-controls="side" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg><span>منو</span></button>
+    </nav>
+
     <div class="main">
-      <header class="topbar">
+      <header class="topbar" data-pat="sign-dark">
         <div>
           <p class="crumb">پنل مدیریت</p>
           <h1 id="page-title">داشبورد</h1>
@@ -111,6 +125,11 @@
             <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg>سکه‌های ثبت‌شده</h2><p class="kv num" id="k-coins">—</p><p class="ks" id="k-coins-sub"></p></article>
           </div>
           <div class="dash-grid">
+            <article class="card span-2 dash-trend-card">
+              <div class="card-head"><h2>فروش و خرید قطعی ۱۴ روز اخیر</h2><a href="#reports">گزارش کامل و خروجی اکسل</a></div>
+              <div class="dash-mini" id="dash-mini"></div>
+              <div class="chart" id="dash-trend"></div>
+            </article>
             <article class="card">
               <div class="card-head"><h2>سفارش‌های منتظر تأیید</h2><a href="#orders">همه سفارش‌ها</a></div>
               <ul class="todo" id="todo-orders"></ul>
@@ -124,6 +143,91 @@
               <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody id="rates"></tbody></table></div>
             </article>
           </div>
+        </section>
+
+        <!-- گزارش و حسابداری -->
+        <section data-pane="reports" hidden>
+          <div class="rp-bar card">
+            <div class="rp-presets" role="group" aria-label="بازه گزارش">
+              <button type="button" data-rp="0">امروز</button>
+              <button type="button" data-rp="6">۷ روز</button>
+              <button type="button" data-rp="29" aria-pressed="true">۳۰ روز</button>
+              <button type="button" data-rp="89">۳ ماه</button>
+              <button type="button" data-rp="364">یک سال</button>
+            </div>
+            <form class="rp-range" id="rp-range">
+              <div class="field"><label for="rp-from">از تاریخ</label><input id="rp-from" inputmode="numeric" placeholder="۱۴۰۵/۰۱/۰۱" autocomplete="off"></div>
+              <div class="field"><label for="rp-to">تا تاریخ</label><input id="rp-to" inputmode="numeric" placeholder="۱۴۰۵/۰۱/۳۰" autocomplete="off"></div>
+              <button class="btn btn-crimson btn-sm">نمایش</button>
+            </form>
+            <div class="rp-export">
+              <span class="muted-s">خروجی اکسل (CSV):</span>
+              <a class="btn btn-ghost btn-sm" data-export="orders" href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>سفارش‌ها</a>
+              <a class="btn btn-ghost btn-sm" data-export="ledger" href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>دفتر حساب</a>
+              <a class="btn btn-ghost btn-sm" data-export="customers" href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>مشتریان</a>
+              <button type="button" class="btn btn-ghost btn-sm" id="rp-print"><svg class="ic" aria-hidden="true"><use href="#i-print"/></svg>چاپ / PDF</button>
+            </div>
+          </div>
+          <p class="rp-caption" id="rp-caption" aria-live="polite"></p>
+          <div id="rp-msg"></div>
+
+          <div class="kpis rp-kpis" id="rp-kpis"></div>
+
+          <div class="rp-grid">
+            <article class="card span-2">
+              <div class="card-head"><h2>فروش و خرید قطعی</h2><span class="legend"><i class="lg-sales"></i>فروش به مشتری <i class="lg-buys"></i>خرید از مشتری</span></div>
+              <div class="chart" id="ch-trade"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>تعداد سفارش ثبت‌شده</h2></div>
+              <div class="chart" id="ch-orders"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>سهم مشتریان از فروش</h2></div>
+              <div class="donut-wrap" id="ch-tiers"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>پرفروش‌ترین اقلام</h2></div>
+              <div class="hbars" id="ch-items"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>مشتریان برتر</h2></div>
+              <div class="hbars" id="ch-top"></div>
+            </article>
+            <article class="card span-2">
+              <div class="card-head"><h2>جریان نقد (دریافتی و پرداختی)</h2><span class="legend"><i class="lg-in"></i>دریافتی <i class="lg-out"></i>پرداختی</span></div>
+              <div class="chart" id="ch-cash"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>دسته‌بندی دریافت و پرداخت</h2></div>
+              <div class="hbars" id="ch-cats"></div>
+            </article>
+            <article class="card">
+              <div class="card-head"><h2>وضعیت سفارش‌های بازه</h2></div>
+              <div class="hbars" id="ch-status"></div>
+            </article>
+          </div>
+
+          <article class="card ledger-card" id="ledger">
+            <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>دفتر حساب</h2><span class="muted-s">ردیف‌های «سفارش سایت» خودکار از سفارش‌های پرداخت‌شده ساخته می‌شوند.</span></div>
+            <form class="ledger-form" id="ledger-form" novalidate>
+              <input type="hidden" name="id">
+              <div class="seg" role="radiogroup" aria-label="نوع ردیف">
+                <label><input type="radio" name="type" value="income" checked><span>دریافتی</span></label>
+                <label><input type="radio" name="type" value="expense"><span>پرداختی</span></label>
+              </div>
+              <div class="field"><label for="lg-date">تاریخ</label><input id="lg-date" name="date" inputmode="numeric" required></div>
+              <div class="field"><label for="lg-amount">مبلغ (تومان)</label><input id="lg-amount" name="amount" inputmode="numeric" required></div>
+              <div class="field"><label for="lg-cat">دسته</label><select id="lg-cat" name="category"></select></div>
+              <div class="field"><label for="lg-method">روش</label><select id="lg-method" name="method"></select></div>
+              <div class="field grow"><label for="lg-title">شرح</label><input id="lg-title" name="title" maxlength="160" required placeholder="مثلاً اجاره مغازه آذر"></div>
+              <div class="field"><label for="lg-party">طرف حساب</label><input id="lg-party" name="party" maxlength="80"></div>
+              <div class="field"><label for="lg-ref">شماره سند</label><input id="lg-ref" name="ref" maxlength="40"></div>
+              <div class="ledger-acts"><button class="btn btn-crimson btn-sm" id="lg-save">ثبت ردیف</button><button type="button" class="btn btn-ghost btn-sm" id="lg-cancel" hidden>انصراف</button></div>
+            </form>
+            <div id="lg-msg"></div>
+            <div class="table-wrap"><table class="dtable stack s-ledger"><thead><tr><th>تاریخ</th><th>شرح</th><th>دسته / روش</th><th>دریافتی</th><th>پرداختی</th><th><span class="sr">اقدام</span></th></tr></thead><tbody id="ledger-body"></tbody><tfoot id="ledger-foot"></tfoot></table></div>
+          </article>
         </section>
 
         <!-- سفارش‌ها -->
@@ -456,5 +560,6 @@
   <script src="/js/common.js"></script>
   <script src="/js/scroll-fx.js"></script>
   <script src="/js/admin.js"></script>
+  <script src="/js/admin-reports.js"></script>
 </body>
 </html>
