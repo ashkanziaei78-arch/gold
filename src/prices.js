@@ -120,6 +120,8 @@ async function fetchSourceOnce() {
   const res = await fetch(config.priceSourceUrl, { headers, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const body = await res.text();
+  // پاسخ بیش از حد بزرگ یا تودرتو (تا ۲ مگابایت) پردازش نمی‌شود تا پارسر HTML گیر نکند
+  if (body.length > 2_000_000) throw new Error('پاسخ منبع قیمت بیش از حد بزرگ است');
   let parsed;
   try {
     parsed = parseJson(JSON.parse(body));

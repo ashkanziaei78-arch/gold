@@ -122,10 +122,10 @@ const MSC = (() => {
             ${s.contactAddress ? `<li class="wide">${ico(I.pin)}<span>${esc(s.contactAddress)}</span></li>` : ''}
             ${s.hours ? `<li class="wide">${ico(I.clock)}<span>${esc(s.hours)}</span></li>` : ''}
           </ul></div>
-        <nav class="foot-col" aria-label="${esc(s.brandFa)}"><h4>${esc(s.brandFa)}</h4><a href="/about">درباره ما</a><a href="/about#licenses">مجوزها</a><a href="/terms">قوانین و مقررات</a><a href="/#faq">پرسش‌های پرتکرار</a><a href="/blog">بلاگ</a></nav>
-        <nav class="foot-col" aria-label="لینک‌های مهم"><h4>لینک‌های مهم</h4><a href="/#verify">اصالت‌سنجی سکه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a><a href="/account?type=licensed">ثبت‌نام همکاران</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/cart">سبد خرید</a></nav>
-        <nav class="foot-col" aria-label="قیمت طلا و سکه"><h4>قیمت طلا و سکه</h4><a href="/#prices">نرخ لحظه‌ای</a><a href="/board">داشبورد قیمت</a><a href="/product/sekke-emami">قیمت سکه امامی</a><a href="/product/tala-abshodeh">قیمت طلای آب‌شده</a></nav>
-        <nav class="foot-col" aria-label="محصولات"><h4>محصولات</h4><a href="/shop?cat=coin">سکه</a><a href="/shop?cat=bar">شمش طلا</a><a href="/shop?cat=melted">طلای آب‌شده</a><a href="/shop">همه محصولات</a></nav>
+        <nav class="foot-col" aria-label="${esc(s.brandFa)}"><h2 class="foot-h">${esc(s.brandFa)}</h2><a href="/about">درباره ما</a><a href="/about#licenses">مجوزها</a><a href="/terms">قوانین و مقررات</a><a href="/#faq">پرسش‌های پرتکرار</a><a href="/blog">بلاگ</a></nav>
+        <nav class="foot-col" aria-label="لینک‌های مهم"><h2 class="foot-h">لینک‌های مهم</h2><a href="/#verify">اصالت‌سنجی سکه</a><a href="/account?type=retail">ثبت‌نام مشتریان</a><a href="/account?type=licensed">ثبت‌نام همکاران</a>${s.panelUrl ? `<a href="${esc(s.panelUrl)}" target="_blank" rel="noopener">پنل مجموعه</a>` : ''}<a href="/cart">سبد خرید</a></nav>
+        <nav class="foot-col" aria-label="قیمت طلا و سکه"><h2 class="foot-h">قیمت طلا و سکه</h2><a href="/#prices">نرخ لحظه‌ای</a><a href="/board">داشبورد قیمت</a><a href="/product/sekke-emami">قیمت سکه امامی</a><a href="/product/tala-abshodeh">قیمت طلای آب‌شده</a></nav>
+        <nav class="foot-col" aria-label="محصولات"><h2 class="foot-h">محصولات</h2><a href="/shop?cat=coin">سکه</a><a href="/shop?cat=bar">شمش طلا</a><a href="/shop?cat=melted">طلای آب‌شده</a><a href="/shop">همه محصولات</a></nav>
       </div>
       <div class="wrap foot-bottom">
         <div class="foot-copy"><span>© <span class="num">${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(new Date())}</span> ${esc(s.brandFa)} — تمامی حقوق محفوظ است.</span><span class="credit">طراحی شده توسط <a href="https://ashkanz.vercel.app/" target="_blank" rel="noopener">گروه آماریا - اشکان ضیایی</a></span></div>
