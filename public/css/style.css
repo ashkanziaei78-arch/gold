@@ -2137,3 +2137,4 @@ body.has-mbar .cookie-note { bottom: calc(76px + env(safe-area-inset-bottom)); }
 .cc-head .chg.up { color: #7ee2b0; background: rgba(76,191,139,.16); }
 .cc-head .chg.down { color: #f4a093; background: rgba(224,112,95,.16); }
 .cc-body dt { color: #47524f; }
+.brand-scene { overflow-x: clip; }
