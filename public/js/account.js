@@ -64,6 +64,8 @@
   }
   const docs = {};
   const needsDoc = () => !!user && user.type === 'licensed' && !user.licenseDoc;
+  // همکار فقط پس از بارگذاری و تأیید پروانه خرید و فروش می‌کند
+  const tradeLocked = () => !!user && user.type === 'licensed' && (!user.licenseDoc || user.status !== 'approved');
   for (const p of ['r', 'z']) {
     $(`#${p}-doc`).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -209,15 +211,22 @@
     $('#tab-partner').classList.toggle('urgent', noDoc);
     $('#tab-partner').innerHTML = user.type !== 'licensed' ? 'درخواست همکاری' : noDoc ? 'تکمیل مدارک <span class="need" aria-label="الزامی">!</span>' : 'مدارک و پروانه';
     // همکار بدون عکس پروانه نمی‌تواند خرید یا فروش کند
-    show('order-form', !noDoc); show('order-lock', noDoc);
+    const locked = tradeLocked();
+    show('order-form', !locked); show('order-lock', locked);
+    if (locked) {
+      const [h, p, btn] = noDoc ? ['ثبت سفارش برای حساب شما بسته است', 'همکاران باید پیش از خرید و فروش، عکس پروانه کسب را بارگذاری کنند.', 'تکمیل مدارک']
+        : user.status === 'rejected' ? ['پروانه شما تأیید نشد', 'اطلاعات یا عکس پروانه را اصلاح کنید تا دوباره بررسی شود. تا آن زمان خرید و فروش بسته است.', 'اصلاح و ارسال دوباره']
+        : ['پروانه شما در حال بررسی است', 'پس از تأیید کارشناس، خرید و فروش با نرخ همکاری برایتان فعال می‌شود. نتیجه بررسی همین‌جا نمایش داده می‌شود.', 'مشاهده مدارک'];
+      $('#order-lock').innerHTML = `<b>${h}</b><p>${p}</p><a class="btn btn-crimson" href="#partner">${btn}</a>`;
+    }
   }
   function statusLine() {
     let line = '';
     if (needsDoc()) line = `<div class="msg error doc-alert"><div><b>خرید و فروش برای حساب شما بسته است.</b> برای فعال شدن، عکس پروانه کسب را در بخش «تکمیل مدارک» بارگذاری کنید.</div><a class="btn btn-crimson btn-sm" href="#partner">بارگذاری پروانه</a></div>`;
     else if (user.type === 'licensed') {
       if (user.status === 'approved') line = '';
-      else if (user.status === 'rejected') line = `<div class="msg error"><b>پروانه شما تأیید نشد.</b> ${user.reviewNote ? 'دلیل: ' + esc(user.reviewNote) + ' — ' : ''}<a href="#partner">اصلاح و ارسال دوباره</a></div>`;
-      else line = '<div class="msg warn">اطلاعات پروانه شما در حال بررسی است. تا زمان تأیید، سفارش‌ها با نرخ مشتریان ثبت می‌شوند.</div>';
+      else if (user.status === 'rejected') line = `<div class="msg error"><b>پروانه شما تأیید نشد و خرید و فروش بسته است.</b> ${user.reviewNote ? 'دلیل: ' + esc(user.reviewNote) + ' — ' : ''}<a href="#partner">اصلاح و ارسال دوباره</a></div>`;
+      else line = '<div class="msg warn"><b>پروانه شما در حال بررسی است.</b> پس از تأیید کارشناس، خرید و فروش با نرخ همکاری فعال می‌شود.</div>';
     }
     $('#status-line').innerHTML = line;
     // کارهای مانده برای کامل شدن حساب
@@ -253,7 +262,7 @@
     $('#pt-title').textContent = !lic ? 'درخواست حساب همکاری' : needsDoc() ? 'تکمیل مدارک همکاری' : 'پروانه کسب و حساب همکاری';
     show('doc-need', lic && needsDoc());
     $('#pt-lead').textContent = lic
-      ? (user.status === 'approved' ? 'حساب همکاری شما فعال است. اگر پروانه تمدید یا عوض شد، اطلاعات تازه را ثبت کنید؛ تا تأیید دوباره، نرخ مشتریان اعمال می‌شود.' : 'اطلاعات پروانه را کامل و درست وارد کنید. کارشناس پس از بررسی، حساب همکاری را فعال می‌کند.')
+      ? (user.status === 'approved' ? 'حساب همکاری شما فعال است. اگر پروانه تمدید یا عوض شد، اطلاعات تازه را ثبت کنید؛ تا تأیید دوباره، خرید و فروش بسته می‌شود.' : 'اطلاعات و عکس پروانه را کامل و درست وارد کنید. کارشناس پس از بررسی، حساب همکاری را فعال می‌کند و از آن به بعد می‌توانید خرید و فروش کنید.')
       : 'اگر واحد صنفی طلا و جواهر با پروانه کسب معتبر دارید، با ثبت اطلاعات زیر حساب شما پس از تأیید به حساب همکاری تبدیل می‌شود و نرخ همکاری می‌بینید.';
     $('#pt-status').innerHTML = lic ? `<p class="pt-badge"><span class="badge ${esc(user.status)}">${STATUS[user.status] || ''}</span>${user.submittedAt ? ` <small>ارسال: ${time(user.submittedAt)}</small>` : ''}${user.reviewedAt ? ` <small>بررسی: ${time(user.reviewedAt)}</small>` : ''}</p>${user.status === 'rejected' && user.reviewNote ? `<div class="msg error">دلیل: ${esc(user.reviewNote)}</div>` : ''}` : '';
     $('#biz-submit').textContent = lic ? (user.status === 'approved' ? 'ذخیره و ارسال برای تأیید دوباره' : 'ذخیره و ارسال برای بررسی') : 'ارسال درخواست همکاری';
@@ -302,7 +311,8 @@
     e.preventDefault();
     const f = e.target;
     if (!docs.z && !user.licenseDoc) { msg('biz-msg', 'عکس پروانه کسب را انتخاب کنید.'); $('#z-doc').focus(); return; }
-    if (user.type === 'licensed' && user.status === 'approved' && !confirm('با ثبت تغییرات، حساب همکاری تا تأیید دوباره کارشناس روی نرخ مشتریان می‌رود. ادامه می‌دهید؟')) return;
+    if (user.type === 'licensed' && user.status === 'approved' && !confirm('با ثبت تغییرات، تا تأیید دوباره کارشناس خرید و فروش برای حساب شما بسته می‌شود. ادامه می‌دهید؟')) return;
+    if (user.type !== 'licensed' && !confirm('با ارسال درخواست همکاری، تا تأیید پروانه توسط کارشناس خرید و فروش برای حساب شما بسته می‌شود. ادامه می‌دهید؟')) return;
     const btn = $('#biz-submit'); btn.disabled = true;
     try {
       await uploadDoc('z');
@@ -343,7 +353,7 @@
       loadOrders();
     } catch (err) {
       msg('order-msg', err.message);
-      if (err.field === 'licenseDoc') $('#order-msg').insertAdjacentHTML('beforeend', '<p><a class="btn btn-crimson btn-sm" href="#partner">بارگذاری پروانه</a></p>');
+      if (err.field === 'licenseDoc' || err.field === 'review') $('#order-msg').insertAdjacentHTML('beforeend', '<p><a class="btn btn-crimson btn-sm" href="#partner">بارگذاری پروانه</a></p>');
       if (err.field === 'bank') $('#order-msg').insertAdjacentHTML('beforeend', '<p><a class="btn btn-ghost btn-sm" href="#wallet">ثبت شماره شبا</a></p>');
     }
   });

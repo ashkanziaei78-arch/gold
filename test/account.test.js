@@ -83,6 +83,8 @@ test('partner: register, upload license photo (private), admin reviews with a re
   assert.equal((await call('p', '/me/license-doc', { image: PNG })).json.user.licenseDoc, true);
   const ok = await call('p', '/me/profile', { ...biz, licenseNumber: '۱۲۳۴۵۶۷' });
   assert.equal(ok.json.user.status, 'pending');
+  // تا تأیید مدیر، خرید و فروش بسته است
+  assert.equal((await call('p', '/orders', { side: 'buy', item: 'emami', qty: 1 })).json.field, 'review');
   assert.equal((await call('p', '/me/license-doc')).status, 200);
   assert.equal((await call('anon', '/me/license-doc')).status, 401);
   // مدیر
@@ -102,6 +104,7 @@ test('partner: register, upload license photo (private), admin reviews with a re
   assert.equal((await call('p', '/me/profile', { ...biz, licenseNumber: '7654321' })).json.user.status, 'pending');
   await call('admin', `/admin/users/${uid}/status`, { status: 'approved' });
   assert.equal((await call('p', '/prices')).json.tier, 'licensed');
+  assert.equal((await call('p', '/orders', { side: 'buy', item: 'emami', qty: 1 })).status, 200);
 });
 
 test('a customer can ask to become a partner; a partner cannot silently turn retail', async () => {

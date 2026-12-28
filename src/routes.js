@@ -448,6 +448,14 @@ const MAGIC = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [
 // همکار تا عکس پروانه کسب را بارگذاری نکند نمی‌تواند خرید یا فروش کند
 const LICENSE_DOC_MISSING = 'برای خرید و فروش، ابتدا عکس پروانه کسب را در بخش «تکمیل مدارک» حساب کاربری بارگذاری کنید.';
 const needsLicenseDoc = (u) => u.type === 'licensed' && !u.licenseDoc;
+// همکار فقط با پروانه بارگذاری‌شده و تأییدشده خرید و فروش می‌کند؛ خروجی: خطا یا null
+function partnerBlock(u) {
+  if (u.type !== 'licensed') return null;
+  if (!u.licenseDoc) return { error: LICENSE_DOC_MISSING, field: 'licenseDoc' };
+  if (u.status === 'rejected') return { error: 'پروانه شما تأیید نشد. اطلاعات یا عکس پروانه را در بخش «مدارک و پروانه» اصلاح کنید تا دوباره بررسی شود.', field: 'review' };
+  if (u.status !== 'approved') return { error: 'پروانه شما در حال بررسی است. پس از تأیید کارشناس، خرید و فروش برایتان فعال می‌شود.', field: 'review' };
+  return null;
+}
 
 // ذخیره عکس پروانه؛ خروجی: پیام خطا یا null
 async function saveLicenseDoc(u, image, by) {
@@ -486,7 +494,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
   const closed = tradeClosed(r.settings, side);
   if (closed) return res.status(423).json({ error: closed });
   if (!u.type || !u.nationalCode || u.status === 'incomplete') return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
-  if (needsLicenseDoc(u)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
+  { const pb = partnerBlock(u); if (pb) return res.status(403).json(pb); }
   if (side === 'sell' && !(u.bank && u.bank.sheba)) return res.status(400).json({ error: 'برای فروش، ابتدا شماره شبای حساب بانکی خودتان را در «حساب بانکی» ثبت کنید تا مبلغ به آن واریز شود.', field: 'bank' });
   const tier = auth.tierOf(u);
   const list = prices.applyMargins(r.base, tier, r.settings);
@@ -555,7 +563,7 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
   const o = await st().get('order', req.params.id);
   if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
   if (o.side === 'sell') return res.status(400).json({ error: 'این سفارش فروش است و پرداخت آنلاین ندارد.' });
-  if (needsLicenseDoc(req.user)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
+  { const pb = partnerBlock(req.user); if (pb) return res.status(403).json(pb); }
   if (o.paidAt) return res.status(409).json({ error: 'این سفارش قبلاً پرداخت شده است.' });
   if (o.status !== 'confirmed') return res.status(409).json({ error: o.status === 'pending' ? 'سفارش هنوز توسط کارشناس تأیید نشده است.' : 'این سفارش قابل پرداخت نیست.' });
   if (!quoteLeft(o)) return res.status(409).json({ error: 'مهلت پرداخت با این نرخ تمام شده است؛ مبلغ را با نرخ لحظه‌ای دوباره محاسبه کنید.', expired: true });
@@ -665,7 +673,7 @@ async function checkout(req, res) {
   const b = req.body || {};
   // مشتری تازه باید پیش از خرید ثبت‌نام را کامل کرده و قوانین را پذیرفته باشد
   if (u.status === 'incomplete' && !u.termsAcceptedAt) return res.status(400).json({ error: 'ابتدا ثبت‌نام خود را کامل کنید.', field: 'profile' });
-  if (needsLicenseDoc(u)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
+  { const pb = partnerBlock(u); if (pb) return res.status(403).json(pb); }
   const settings = await st().settings();
   const closed = tradeClosed(settings, 'buy');
   if (closed) return res.status(423).json({ error: closed });
