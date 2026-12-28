@@ -2295,3 +2295,10 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
 .sms-rules { display: grid; gap: 6px; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: #fbf7f2; border: 1px solid #e3d6c7; font-size: .9rem; line-height: 1.9; }
 .sms-rules p { margin: 0; }
 .sms-text:has(input[name=on]:not(:checked)) textarea { opacity: .55; }
+.sms-hours { border: 1.5px solid #d8c6b4; border-radius: 12px; padding: 10px 14px 4px; margin: 0 0 14px; }
+.sms-hours legend { font-weight: 700; padding: 0 6px; }
+.sh-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.sh-row label { display: inline-flex; gap: 8px; align-items: center; }
+.sh-row input { min-height: 40px; padding: 6px 10px; border: 1px solid #d8c6b4; border-radius: 10px; background: #fff; color: var(--ink); width: 8.5em; }
+.sh-queue { color: var(--crimson); font-weight: 700; font-size: .88rem; }
+.sms-text .any-time { font-size: .8rem; margin: 0 0 6px; color: var(--ink-muted); }

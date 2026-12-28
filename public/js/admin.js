@@ -184,7 +184,7 @@
       || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
   }
 
-  const smsNote = (s) => (!s || s.sms === 'off' ? ' پیامکی ارسال نشد (پیامک این رویداد خاموش است یا پنل پیامک وصل نیست).' : s.sms === 'ok' ? ' پیامک برای همکار ارسال شد.' : ' ارسال پیامک ناموفق بود.');
+  const smsNote = (s) => (s && s.sms === 'queued' ? ' پیامک در صف است و در ساعات مجاز ارسال می‌شود.' : !s || s.sms === 'off' ? ' پیامکی ارسال نشد (پیامک این رویداد خاموش است یا پنل پیامک وصل نیست).' : s.sms === 'ok' ? ' پیامک برای همکار ارسال شد.' : ' ارسال پیامک ناموفق بود.');
   // ---------- پرونده کاربر ----------
   const ufile = $('#ufile');
   let fileUser = null;
@@ -603,7 +603,7 @@
       try {
         const r = await api(`/admin/orders/${id}/status`, { body });
         const st = body.status === 'cancelled' ? 'لغو' : stageTitle(r.order, body.status);
-        toast(`مرحله «${esc(st)}» ثبت شد${r.sms && r.sms.sms === 'ok' ? ' و پیامک برای مشتری ارسال شد' : r.sms && r.sms.sms === 'error' ? ' — ارسال پیامک ناموفق بود' : ''}.`);
+        toast(`مرحله «${esc(st)}» ثبت شد${r.sms && r.sms.sms === 'ok' ? ' و پیامک برای مشتری ارسال شد' : r.sms && r.sms.sms === 'queued' ? ' — پیامک در ساعات مجاز ارسال می‌شود' : r.sms && r.sms.sms === 'error' ? ' — ارسال پیامک ناموفق بود' : ''}.`);
         load({ keepSettings: true });
       } catch (err) { alert(err.message); (nx || cx || tx).disabled = false; }
       return;
@@ -871,6 +871,9 @@
 
   function renderTexts() {
     const t = data.smsTexts || {};
+    const h = data.smsHours || {};
+    $('#sh-on').checked = !!h.on; $('#sh-from').value = h.from || '08:00'; $('#sh-to').value = h.to || '22:00';
+    $('#sh-queue').textContent = h.queued ? `${fmt(h.queued)} پیامک در صف انتظار` : '';
     const GROUPS = { account: 'پیامک‌های حساب کاربری و همکاران', order: 'پیامک‌های مراحل سفارش' };
     $('#texts-list').innerHTML = Object.entries(GROUPS).map(([g, gt]) => {
       const items = Object.entries(t).filter(([, v]) => (v.group || 'order') === g);
@@ -878,6 +881,7 @@
       return `<h3 class="sms-group">${gt}</h3><p class="help">متغیرها: ${esc(items[0][1].vars || '')}</p>` + items.map(([k, v]) => `<fieldset class="sms-text" data-stage="${esc(k)}">
         <legend><label class="check"><input type="checkbox" name="on" ${v.on ? 'checked' : ''}> ${esc(v.title)}</label></legend>
         ${v.when ? `<p class="sms-when"><b>زمان ارسال:</b> ${esc(v.when)}</p>` : ''}
+ <label class="check any-time"><input type="checkbox" name="anyTime" ${v.anyTime ? 'checked' : ''}> فوری، حتی بیرون از ساعات مجاز</label>
         <textarea name="text" rows="5" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
         <div class="sms-text-foot"><label>شناسه قالب sms.ir (اختیاری) <input name="templateId" class="ltr num" inputmode="numeric" value="${esc(v.templateId || '')}"></label>
         <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button></div>
@@ -892,9 +896,10 @@
     e.preventDefault();
     const smsTexts = {};
     document.querySelectorAll('#texts-list [data-stage]').forEach((fs) => {
-      smsTexts[fs.dataset.stage] = { on: fs.querySelector('[name=on]').checked, text: fs.querySelector('[name=text]').value, templateId: toEn(fs.querySelector('[name=templateId]').value) };
+      smsTexts[fs.dataset.stage] = { on: fs.querySelector('[name=on]').checked, anyTime: fs.querySelector('[name=anyTime]').checked, text: fs.querySelector('[name=text]').value, templateId: toEn(fs.querySelector('[name=templateId]').value) };
     });
-    try { await api('/admin/settings', { body: { smsTexts } }); msg('texts-msg', 'متن پیامک‌ها ذخیره شد.', 'ok'); await load({ keepSettings: true }); renderTexts(); } catch (err) { msg('texts-msg', err.message); }
+    const smsHours = { on: $('#sh-on').checked, from: $('#sh-from').value, to: $('#sh-to').value };
+    try { await api('/admin/settings', { body: { smsTexts, smsHours } }); msg('texts-msg', 'متن و ساعات ارسال پیامک‌ها ذخیره شد.', 'ok'); await load({ keepSettings: true }); renderTexts(); } catch (err) { msg('texts-msg', err.message); }
   });
 
   $('#settings-form').addEventListener('submit', async (e) => {

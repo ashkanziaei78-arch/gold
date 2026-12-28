@@ -91,5 +91,11 @@
         }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/sms-queue",
+      "schedule": "31 4 * * *"
+    }
   ]
 }

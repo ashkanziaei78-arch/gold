@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=c4c0206a96">
+  <link rel="stylesheet" href="/css/style.css?v=83235fe7ba">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -504,9 +504,19 @@
                 <p><b>روش ارسال:</b> متن آزاد با «شماره خط» فرستاده می‌شود. اگر برای ردیفی «شناسه قالب» sms.ir وارد کنید، پیامک با قالب تأییدشده فرستاده می‌شود و متن این صفحه استفاده نمی‌شود. پارامترهای قالب سفارش: NAME, ORDER, AMOUNT, LINK, TRACKING — قالب حساب: NAME, SHOP, REASON, LINK.</p>
                 <p><b>بدون پنل پیامک:</b> تا وقتی کلید sms.ir و شماره خط ذخیره نشده باشد، هیچ‌کدام از این پیامک‌ها ارسال نمی‌شود.</p>
               </div>
+              <fieldset class="sms-hours">
+                <legend>ساعات مجاز ارسال (به وقت تهران)</legend>
+                <label class="check"><input type="checkbox" id="sh-on"> فقط در این بازه پیامک بفرست؛ پیامک‌های بیرون از بازه در صف می‌مانند و با شروع بازه ارسال می‌شوند</label>
+                <div class="sh-row">
+                  <label>از ساعت <input type="time" id="sh-from" class="ltr num" value="08:00" step="300"></label>
+                  <label>تا ساعت <input type="time" id="sh-to" class="ltr num" value="22:00" step="300"></label>
+                  <span class="sh-queue" id="sh-queue"></span>
+                </div>
+                <p class="help">کد ورود و خبر سفارش به مدیر همیشه فوری ارسال می‌شوند. برای پیامکی که باید همیشه فوری برود (مثلاً لینک پرداخت)، در همان ردیف تیک «فوری، حتی بیرون از ساعات مجاز» را بزنید.</p>
+              </fieldset>
               <div id="texts-list" class="sms-texts"></div>
               <div id="texts-msg" aria-live="polite"></div>
-              <div class="save-bar"><button class="btn btn-crimson">ذخیره متن پیامک‌ها</button></div>
+              <div class="save-bar"><button class="btn btn-crimson">ذخیره متن و ساعات پیامک‌ها</button></div>
             </form>
           </div>
         </section>
@@ -576,7 +586,7 @@
   </dialog>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=df0d39b599"></script>
+  <script src="/js/admin.js?v=156e834349"></script>
   <script src="/js/admin-reports.js?v=cd15374cf2"></script>
 </body>
 </html>

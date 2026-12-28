@@ -772,6 +772,24 @@ router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), a(a
 }));
 router.post('/admin/logout', (req, res) => { auth.setCookie(res, auth.ADMIN_COOKIE, '', 0); res.json({ ok: true }); });
 
+// ارسال پیامک‌های مانده در صف (ساعات مجاز): با هر درخواست، حداکثر هر ۲ دقیقه یک بار بررسی می‌شود
+let lastFlush = 0;
+async function flushSmsQueue() {
+  lastFlush = Date.now();
+  if (!(await st().count('smsq'))) return 0;
+  return notify.flushQueue(await st().settings(), await smsir.settings(st()));
+}
+// در محیط بدون سرور، کار پس از پاسخ ممکن است نیمه‌کاره بماند؛ برای همین منتظر می‌مانیم (فقط هر ۲ دقیقه)
+router.use(async (req, res, next) => {
+  if (Date.now() - lastFlush > 120_000) { try { await flushSmsQueue(); } catch (e) { console.error('[sms-queue]', e.message); } }
+  next();
+});
+// زمان‌بندی روزانه Vercel (پشتیبان) — فقط پیامک‌های رسیده را می‌فرستد
+router.get('/cron/sms-queue', rateLimiter({ windowMs: 60_000, max: 3 }), a(async (req, res) => {
+  if (config.cronSecret && req.get('authorization') !== `Bearer ${config.cronSecret}`) return res.status(401).json({ error: 'unauthorized' });
+  res.set('Cache-Control', 'no-store').json({ sent: await flushSmsQueue() });
+}));
+
 router.use('/admin', auth.requireAdmin);
 
 router.get('/admin/overview', a(async (req, res) => {
@@ -782,6 +800,7 @@ router.get('/admin/overview', a(async (req, res) => {
   res.json({
     settings: r.settings,
     smsTexts: notify.smsTexts(r.settings),
+    smsHours: { ...notify.quietCfg(r.settings), queued: await st().count('smsq') },
     defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES, defaultPhones: content.DEFAULT_PHONES,
     users: users.map(publicUser),
     orders,
@@ -1168,9 +1187,17 @@ router.post('/admin/settings', a(async (req, res) => {
       const v = b.smsTexts[k];
       if (!v || typeof v !== 'object') continue;
       const text = typeof v.text === 'string' ? v.text.replace(/[<>]/g, '').trim().slice(0, 600) : '';
-      out[k] = { on: v.on !== false, text: text && text !== notify.DEFAULT_TEXTS[k] ? text : '', templateId: String(v.templateId || '').replace(/[^\d]/g, '').slice(0, 12) };
+      out[k] = { on: v.on !== false, anyTime: v.anyTime === true, text: text && text !== notify.DEFAULT_TEXTS[k] ? text : '', templateId: String(v.templateId || '').replace(/[^\d]/g, '').slice(0, 12) };
     }
     s.smsTexts = { ...(s.smsTexts || {}), ...out };
+  }
+  // ساعات مجاز ارسال پیامک
+  if (b.smsHours && typeof b.smsHours === 'object') {
+    const hm = (v) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(String(v)) ? String(v) : null;
+    const from = hm(b.smsHours.from); const to = hm(b.smsHours.to);
+    if (!from || !to) return res.status(400).json({ error: 'ساعت شروع و پایان ارسال را به شکل ۰۸:۰۰ وارد کنید.' });
+    if (from === to) return res.status(400).json({ error: 'ساعت شروع و پایان ارسال نباید یکی باشد.' });
+    s.smsHours = { on: b.smsHours.on === true, from, to };
   }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);

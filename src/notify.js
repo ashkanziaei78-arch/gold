@@ -144,9 +144,68 @@ function smsTexts(settings = {}) {
   for (const k of ALL_KEYS) {
     const c = cur[k] || {};
     const group = STAGES.includes(k) ? 'order' : 'account';
-    out[k] = { title: STAGE_TITLE[k], group, when: WHEN[k], vars: VARS[group], on: typeof c.on === 'boolean' ? c.on : DEFAULT_ON[k], text: c.text || DEFAULT_TEXTS[k], templateId: c.templateId || '', defaultText: DEFAULT_TEXTS[k] };
+    out[k] = { title: STAGE_TITLE[k], group, when: WHEN[k], vars: VARS[group], on: typeof c.on === 'boolean' ? c.on : DEFAULT_ON[k], anyTime: c.anyTime === true, text: c.text || DEFAULT_TEXTS[k], templateId: c.templateId || '', defaultText: DEFAULT_TEXTS[k] };
   }
   return out;
+}
+
+// ---------- ساعات مجاز ارسال (به وقت تهران) ----------
+// بیرون از بازه مجاز، پیامک مشتری در صف می‌ماند و با باز شدن بازه فرستاده می‌شود.
+// کد ورود و خبر سفارش به مدیر همیشه فوری‌اند.
+const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+function quietCfg(settings = {}) {
+  const q = settings.smsHours || {};
+  return { on: q.on === true, from: HM.test(q.from) ? q.from : '08:00', to: HM.test(q.to) ? q.to : '22:00' };
+}
+const toMin = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+function tehranMin(now = new Date()) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  return Number(p.find((x) => x.type === 'hour').value) * 60 + Number(p.find((x) => x.type === 'minute').value);
+}
+/** آیا الان ارسال مجاز است؟ بازه from تا to (ممکن است از نیمه‌شب بگذرد) */
+function allowedNow(settings, now = new Date()) {
+  const q = quietCfg(settings);
+  if (!q.on) return true;
+  const t = tehranMin(now); const a = toMin(q.from); const b = toMin(q.to);
+  if (a === b) return true;
+  return a < b ? t >= a && t < b : t >= a || t < b;
+}
+/** نخستین لحظه مجاز بعد از الان */
+function nextAllowed(settings, now = new Date()) {
+  const q = quietCfg(settings);
+  const wait = (toMin(q.from) - tehranMin(now) + 1440) % 1440;
+  return new Date(now.getTime() + wait * 60_000 - now.getSeconds() * 1000);
+}
+const store = () => require('./store').get();
+/** ارسال یا گذاشتن در صف؛ خروجی: ok | queued | error */
+async function deliver(settings, smsCfg, row, payload, anyTime) {
+  if (!anyTime && !allowedNow(settings)) {
+    const id = 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await store().put('smsq', id, { id, ...payload, templateId: row.templateId || '', dueAt: nextAllowed(settings).toISOString(), createdAt: new Date().toISOString() });
+    return { sms: 'queued' };
+  }
+  await smsir.send({ ...smsCfg, customerTemplateId: row.templateId }, 'customer', payload.mobile, { params: payload.params, text: payload.text });
+  return { sms: 'ok' };
+}
+/** ارسال پیامک‌های صف که وقتشان رسیده؛ خروجی: تعداد ارسال‌شده */
+async function flushQueue(settings, smsCfg, now = new Date()) {
+  if (!allowedNow(settings, now)) return 0;
+  const items = await store().list('smsq', { limit: 200 });
+  let sent = 0;
+  for (const it of items.reverse()) {
+    if (Date.parse(it.dueAt) > now.getTime()) continue;
+    // اول از صف برداشته می‌شود تا دو اجرای هم‌زمان آن را دو بار نفرستند
+    await store().del('smsq', it.id);
+    try {
+      await smsir.send({ ...smsCfg, customerTemplateId: it.templateId }, 'customer', it.mobile, { params: it.params, text: it.text });
+      sent++;
+    } catch (e) {
+      console.error('[notify] queued sms', e.message);
+      // تلاش دوباره تا ۲۴ ساعت؛ بعد از آن کنار گذاشته می‌شود
+      if (Date.now() - Date.parse(it.createdAt) < 86_400_000) await store().put('smsq', it.id, { ...it, tries: (it.tries || 0) + 1 });
+    }
+  }
+  return sent;
 }
 
 function fill(text, vars) {
@@ -163,11 +222,10 @@ async function toCustomer(order, stage, settings, smsCfg, link) {
     tracking: order.trackingCode ? `\nکد رهگیری: ${order.trackingCode}` : '', brand: config.brandFa,
   };
   try {
-    await smsir.send({ ...smsCfg, customerTemplateId: t.templateId }, 'customer', order.mobile, {
-      params: { NAME: vars.name, ORDER: vars.order, AMOUNT: vars.amount, LINK: link, TRACKING: order.trackingCode || '-' },
+    return await deliver(settings, smsCfg, t, {
+      mobile: order.mobile, params: { NAME: vars.name, ORDER: vars.order, AMOUNT: vars.amount, LINK: link, TRACKING: order.trackingCode || '-' },
       text: fill(t.text, vars),
-    });
-    return { sms: 'ok' };
+    }, t.anyTime);
   } catch (e) {
     console.error('[notify]', e.message);
     return { sms: 'error', error: e.message };
@@ -181,14 +239,13 @@ async function toUser(user, event, settings, smsCfg, { link = '', reason = '' } 
   if (!smsCfg.apiKey || (!t.templateId && !smsCfg.lineNumber)) return { sms: 'off' };
   const vars = { name: user.fullName || 'کاربر', shop: user.shopName || 'شما', reason: reason || '—', link, brand: config.brandFa };
   try {
-    await smsir.send({ ...smsCfg, customerTemplateId: t.templateId }, 'customer', user.mobile, {
-      params: { NAME: vars.name, SHOP: vars.shop, REASON: vars.reason, LINK: link }, text: fill(t.text, vars),
-    });
-    return { sms: 'ok' };
+    return await deliver(settings, smsCfg, t, {
+      mobile: user.mobile, params: { NAME: vars.name, SHOP: vars.shop, REASON: vars.reason, LINK: link }, text: fill(t.text, vars),
+    }, t.anyTime);
   } catch (e) {
     console.error('[notify]', e.message);
     return { sms: 'error', error: e.message };
   }
 }
 
-module.exports = { toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };
+module.exports = { quietCfg, allowedNow, nextAllowed, flushQueue, toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };

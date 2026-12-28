@@ -106,6 +106,13 @@ test('partner: register, upload license photo (private), admin reviews with a re
   assert.equal(t2.partner_rejected.on, false); assert.equal(t2.partner_rejected.text, 'رد شد: {reason}'); assert.equal(t2.welcome.on, true);
   const rj = await call('admin', `/admin/users/${uid}/status`, { status: 'rejected', note: 'تصویر پروانه خوانا نیست.' });
   assert.equal(rj.json.sms.sms, 'off'); // پنل پیامک در آزمایش وصل نیست
+  // ساعات مجاز ارسال
+  assert.equal((await call('admin', '/admin/settings', { smsHours: { on: true, from: '8:00', to: '22:00' } })).status, 400);
+  assert.equal((await call('admin', '/admin/settings', { smsHours: { on: true, from: '09:00', to: '09:00' } })).status, 400);
+  await call('admin', '/admin/settings', { smsHours: { on: true, from: '08:30', to: '21:00' } });
+  const hrs = (await call('admin', '/admin/overview')).json.smsHours;
+  assert.deepEqual([hrs.on, hrs.from, hrs.to, hrs.queued], [true, '08:30', '21:00', 0]);
+  assert.equal((await call('anon', '/cron/sms-queue')).json.sent, 0);
   const me = (await call('p', '/me')).json.user;
   assert.equal(me.status, 'rejected'); assert.equal(me.reviewNote, 'تصویر پروانه خوانا نیست.');
   // اصلاح و ارسال دوباره ← دوباره در انتظار بررسی
