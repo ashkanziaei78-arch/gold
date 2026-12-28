@@ -105,7 +105,7 @@ const requireUser = (req, res, next) => (req.user ? next() : res.status(401).jso
 const requireAdmin = (req, res, next) => (req.isAdmin ? next() : res.status(401).json({ error: 'دسترسی مدیر لازم است.' }));
 
 /** سطح قیمت کاربر: فقط همکاران تأییدشده قیمت همکاری می‌بینند */
-const tierOf = (user) => (user && user.type === 'licensed' && user.status === 'approved' ? 'licensed' : 'retail');
+const tierOf = (user) => (user && user.type === 'licensed' && user.status === 'approved' && user.licenseDoc ? 'licensed' : 'retail');
 
 const adminFp = () => sign('admin-pw:' + config.adminPassword).slice(0, 16);
 const adminToken = () => makeToken({ admin: true, pw: adminFp() });

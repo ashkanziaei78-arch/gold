@@ -61,6 +61,9 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.equal((await call('shop', '/me/profile', { ...biz, postalCode: '' })).json.field, 'postalCode');
   assert.equal((await call('shop', '/me/profile', { ...biz, birthDate: '1395/01/01' })).json.field, 'birthDate');
   assert.equal((await call('shop', '/me/profile', { ...biz, licenseExpiry: '1400/01/01' })).json.field, 'licenseExpiry');
+  assert.equal((await call('shop', '/me/profile', biz)).json.field, 'licenseDoc');
+  const PNG = 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]).toString('base64');
+  assert.equal((await call('shop', '/me/license-doc', { image: PNG })).status, 200);
   const prof = await call('shop', '/me/profile', biz);
   assert.equal(prof.status, 200, JSON.stringify(prof.json));
   assert.equal(prof.json.user.status, 'pending');

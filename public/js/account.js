@@ -22,7 +22,7 @@
     msg(box, err.message);
     form.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
     if (!err.field) return;
-    const el = form.querySelector(`[name="${err.field}"]`) || form.querySelector(`[data-date="${err.field}"] select`);
+    const el = err.field === 'licenseDoc' ? form.querySelector('input[type=file]') : form.querySelector(`[name="${err.field}"]`) || form.querySelector(`[data-date="${err.field}"] select`);
     if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); }
   }
 
@@ -63,6 +63,7 @@
     throw new Error('عکس خیلی بزرگ است؛ عکس کوچک‌تری انتخاب کنید.');
   }
   const docs = {};
+  const needsDoc = () => !!user && user.type === 'licensed' && !user.licenseDoc;
   for (const p of ['r', 'z']) {
     $(`#${p}-doc`).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -173,9 +174,10 @@
     if (lic && !docs.r && !user.licenseDoc) { msg('reg-msg', 'عکس پروانه کسب را انتخاب کنید.'); $('#r-doc').focus(); return; }
     const btn = $('#reg-submit'); btn.disabled = true;
     try {
+      // عکس پروانه پیش از ثبت اطلاعات همکاری بارگذاری می‌شود (بدون آن درخواست پذیرفته نمی‌شود)
+      if (lic) await uploadDoc('r');
       const r = await api('/me/profile', { body });
       user = r.user;
-      await uploadDoc('r');
       msg('reg-msg', '');
       toast(lic ? 'درخواست همکاری ثبت شد و در صف بررسی است.' : 'ثبت‌نام کامل شد. خوش آمدید!');
       route();
@@ -200,14 +202,19 @@
     $('#dh-name').textContent = name;
     $('#dh-av').textContent = [...name.trim()][0] || '؟';
     const t = $('#dh-type');
-    t.textContent = TYPE_TITLE[user.type] + (user.type === 'licensed' ? ' · ' + (STATUS[user.status] || '') : '');
-    t.className = 'badge ' + (user.type === 'licensed' ? (user.status || 'pending') : 'approved');
+    t.textContent = TYPE_TITLE[user.type] + (user.type === 'licensed' ? ' · ' + (needsDoc() ? 'مدارک ناقص' : STATUS[user.status] || '') : '');
+    t.className = 'badge ' + (user.type === 'licensed' ? (needsDoc() ? 'rejected' : user.status || 'pending') : 'approved');
     $('#dh-mobile').textContent = faNum(user.mobile || '');
-    $('#tab-partner').textContent = user.type === 'licensed' ? 'پروانه و همکاری' : 'درخواست همکاری';
+    const noDoc = needsDoc();
+    $('#tab-partner').classList.toggle('urgent', noDoc);
+    $('#tab-partner').innerHTML = user.type !== 'licensed' ? 'درخواست همکاری' : noDoc ? 'تکمیل مدارک <span class="need" aria-label="الزامی">!</span>' : 'مدارک و پروانه';
+    // همکار بدون عکس پروانه نمی‌تواند خرید یا فروش کند
+    show('order-form', !noDoc); show('order-lock', noDoc);
   }
   function statusLine() {
     let line = '';
-    if (user.type === 'licensed') {
+    if (needsDoc()) line = `<div class="msg error doc-alert"><div><b>خرید و فروش برای حساب شما بسته است.</b> برای فعال شدن، عکس پروانه کسب را در بخش «تکمیل مدارک» بارگذاری کنید.</div><a class="btn btn-crimson btn-sm" href="#partner">بارگذاری پروانه</a></div>`;
+    else if (user.type === 'licensed') {
       if (user.status === 'approved') line = '';
       else if (user.status === 'rejected') line = `<div class="msg error"><b>پروانه شما تأیید نشد.</b> ${user.reviewNote ? 'دلیل: ' + esc(user.reviewNote) + ' — ' : ''}<a href="#partner">اصلاح و ارسال دوباره</a></div>`;
       else line = '<div class="msg warn">اطلاعات پروانه شما در حال بررسی است. تا زمان تأیید، سفارش‌ها با نرخ مشتریان ثبت می‌شوند.</div>';
@@ -217,7 +224,7 @@
     const todo = [];
     if (!user.bank) todo.push(['#wallet', 'ثبت شماره شبا', 'برای دریافت وجه وقتی طلا یا سکه می‌فروشید']);
     if (!user.shipping) todo.push(['#wallet', 'ثبت نشانی تحویل', 'برای ارسال سفارش‌های فروشگاه']);
-    if (user.type === 'licensed' && !user.licenseDoc) todo.push(['#partner', 'بارگذاری عکس پروانه', 'برای تأیید حساب همکاری']);
+    if (needsDoc()) todo.unshift(['#partner', 'بارگذاری عکس پروانه کسب (الزامی)', 'بدون پروانه، خرید و فروش ممکن نیست']);
     $('#todo').innerHTML = todo.length ? `<p class="todo-h">حساب خود را کامل کنید <span class="num">${faNum(3 - todo.length)}/۳</span></p><ul>${todo.map(([h, t, s]) => `<li><a href="${h}"><b>${t}</b><small>${s}</small></a></li>`).join('')}</ul>` : '';
     show('todo', todo.length > 0);
   }
@@ -243,7 +250,8 @@
     for (const k of ['shopName', 'licenseNumber', 'province', 'city', 'address', 'postalCode', 'shopPhone', 'economicCode']) zf[k].value = lic ? (user[k] || '') : '';
     zf.guild.value = (lic && user.guild) || 'طلا و جواهر';
     setDate(zf, 'licenseExpiry', lic ? user.licenseExpiry : '');
-    $('#pt-title').textContent = lic ? 'پروانه کسب و حساب همکاری' : 'درخواست حساب همکاری';
+    $('#pt-title').textContent = !lic ? 'درخواست حساب همکاری' : needsDoc() ? 'تکمیل مدارک همکاری' : 'پروانه کسب و حساب همکاری';
+    show('doc-need', lic && needsDoc());
     $('#pt-lead').textContent = lic
       ? (user.status === 'approved' ? 'حساب همکاری شما فعال است. اگر پروانه تمدید یا عوض شد، اطلاعات تازه را ثبت کنید؛ تا تأیید دوباره، نرخ مشتریان اعمال می‌شود.' : 'اطلاعات پروانه را کامل و درست وارد کنید. کارشناس پس از بررسی، حساب همکاری را فعال می‌کند.')
       : 'اگر واحد صنفی طلا و جواهر با پروانه کسب معتبر دارید، با ثبت اطلاعات زیر حساب شما پس از تأیید به حساب همکاری تبدیل می‌شود و نرخ همکاری می‌بینید.';
@@ -297,8 +305,9 @@
     if (user.type === 'licensed' && user.status === 'approved' && !confirm('با ثبت تغییرات، حساب همکاری تا تأیید دوباره کارشناس روی نرخ مشتریان می‌رود. ادامه می‌دهید؟')) return;
     const btn = $('#biz-submit'); btn.disabled = true;
     try {
+      await uploadDoc('z');
       const r = await api('/me/profile', { body: bodyOf2(f, { type: 'licensed' }) });
-      user = r.user; await uploadDoc('z'); refresh();
+      user = r.user; refresh();
       msg('biz-msg', 'اطلاعات ثبت شد و برای بررسی ارسال شد. نتیجه را همین‌جا می‌بینید.', 'ok');
     } catch (err) { fieldError(f, 'biz-msg', err); }
     btn.disabled = false;
@@ -334,6 +343,7 @@
       loadOrders();
     } catch (err) {
       msg('order-msg', err.message);
+      if (err.field === 'licenseDoc') $('#order-msg').insertAdjacentHTML('beforeend', '<p><a class="btn btn-crimson btn-sm" href="#partner">بارگذاری پروانه</a></p>');
       if (err.field === 'bank') $('#order-msg').insertAdjacentHTML('beforeend', '<p><a class="btn btn-ghost btn-sm" href="#wallet">ثبت شماره شبا</a></p>');
     }
   });

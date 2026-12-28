@@ -77,10 +77,12 @@ test('partner: register, upload license photo (private), admin reviews with a re
   const biz = { acceptTerms: true, type: 'licensed', firstName: 'رضا', lastName: 'کریمی', nationalCode: '0010532129', birthDate: '1360/01/01', shopName: 'طلای کریمی', licenseNumber: 'ی-۱۲۳۴۵', licenseExpiry: '1408/12/29', guild: 'طلا و جواهر', province: 'یزد', city: 'یزد', address: 'بازار خان، راسته زرگرها، پلاک ۸', postalCode: '8915713111' };
   const r = await call('p', '/me/profile', biz);
   assert.equal(r.status, 400, 'license number must be digits/letters only'); // حرف فارسی در شماره پروانه
-  const ok = await call('p', '/me/profile', { ...biz, licenseNumber: '۱۲۳۴۵۶۷' });
-  assert.equal(ok.json.user.status, 'pending');
+  // بدون عکس پروانه، درخواست همکاری ثبت نمی‌شود
+  assert.equal((await call('p', '/me/profile', { ...biz, licenseNumber: '۱۲۳۴۵۶۷' })).json.field, 'licenseDoc');
   assert.equal((await call('p', '/me/license-doc', { image: 'data:image/png;base64,AAAA' })).json.field, 'licenseDoc');
   assert.equal((await call('p', '/me/license-doc', { image: PNG })).json.user.licenseDoc, true);
+  const ok = await call('p', '/me/profile', { ...biz, licenseNumber: '۱۲۳۴۵۶۷' });
+  assert.equal(ok.json.user.status, 'pending');
   assert.equal((await call('p', '/me/license-doc')).status, 200);
   assert.equal((await call('anon', '/me/license-doc')).status, 401);
   // مدیر
@@ -103,11 +105,28 @@ test('partner: register, upload license photo (private), admin reviews with a re
 });
 
 test('a customer can ask to become a partner; a partner cannot silently turn retail', async () => {
+  assert.equal((await call('c', '/me/license-doc', { image: PNG })).status, 200);
   const up = await call('c', '/me/profile', { type: 'licensed', shopName: 'گالری سارا', licenseNumber: '5556667', licenseExpiry: '1409/01/01', province: 'یزد', city: 'یزد', address: 'خیابان قیام، پاساژ طلا، واحد ۳', postalCode: '8916713112' });
   assert.equal(up.status, 200, JSON.stringify(up.json));
   assert.equal(up.json.user.type, 'licensed'); assert.equal(up.json.user.status, 'pending');
   assert.equal((await call('c', '/prices')).json.tier, 'retail');
   assert.equal((await call('p', '/me/profile', { type: 'retail' })).json.field, 'type');
+});
+
+test('a partner without a license photo cannot buy, sell or check out; admin can upload it', async () => {
+  // همکاری که مدیر بدون عکس پروانه ساخته است
+  await call('admin', '/admin/users', { mobile: '09131110009', fullName: 'همکار حضوری', nationalCode: '0071234561', type: 'licensed', shopName: 'طلای حضوری', licenseNumber: '998877' });
+  const nu = await signIn('n', '09131110009');
+  assert.equal(nu.type, 'licensed'); assert.equal(nu.licenseDoc, false);
+  await call('n', '/me/bank', { sheba: 'IR820540102680020817909002' });
+  for (const [path, body] of [['/orders', { side: 'buy', item: 'emami', qty: 1 }], ['/orders', { side: 'sell', item: 'emami', qty: 1 }], ['/checkout', { items: [] }]]) {
+    const r = await call('n', path, body);
+    assert.equal(r.status, 403, path); assert.equal(r.json.field, 'licenseDoc');
+  }
+  // مدیر هم بدون پروانه نمی‌تواند تأیید کند
+  assert.equal((await call('admin', `/admin/users/${nu.id}/status`, { status: 'approved' })).json.field, 'licenseDoc');
+  assert.equal((await call('admin', `/admin/users/${nu.id}/license-doc`, { image: PNG })).json.user.licenseDoc, true);
+  assert.equal((await call('n', '/orders', { side: 'buy', item: 'emami', qty: 1 })).status, 200);
 });
 
 test('log out of every device', async () => {

@@ -41,7 +41,7 @@
 
     $('#todo-users').innerHTML = lic.slice(0, 6).map((u) => `<li>
         <div><b>${esc(u.fullName || u.mobile)}</b><span>${esc(u.shopName || '')} · پروانه <span class="num">${esc(u.licenseNumber || '—')}</span></span></div>
-        <div class="acts"><button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button><button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده و رد</button></div>
+        <div class="acts">${u.licenseDoc ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : '<span class="nodoc-tag">بدون پروانه</span>'}<button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده</button></div>
       </li>`).join('') || '<li class="none">پروانه‌ای منتظر بررسی نیست.</li>';
 
     const p = d.price;
@@ -174,12 +174,12 @@
     const q = norm(view.userQ);
     const rows = data.users.filter((u) => match(u, view.user) && (!q || norm([u.fullName, u.mobile, u.nationalCode, u.shopName, u.licenseNumber].join(' ')).includes(q)));
     $('#users-body').innerHTML = rows.map((u) => `<tr>
-      <td><button class="linkish" type="button" data-file="${esc(u.id)}"><b>${esc(u.fullName || 'بدون نام')}</b></button>${u.city ? `<span class="sub">${esc(u.city)}</span>` : ''}${u.licenseDoc ? '<span class="sub">عکس پروانه دارد</span>' : ''}</td>
+      <td><button class="linkish" type="button" data-file="${esc(u.id)}"><b>${esc(u.fullName || 'بدون نام')}</b></button>${u.city ? `<span class="sub">${esc(u.city)}</span>` : ''}${u.type === 'licensed' ? (u.licenseDoc ? '<span class="sub">عکس پروانه دارد</span>' : '<span class="sub nodoc-tag">بدون عکس پروانه · خرید و فروش بسته</span>') : ''}</td>
       <td class="num">${esc(u.mobile)}<span class="sub">${esc(u.nationalCode || '')}</span></td>
       <td>${u.status === 'incomplete' ? `<span class="muted-s">ثبت‌نام ناقص${u.wantsPartner || u.type === 'licensed' ? ' (همکار)' : ''}</span>` : u.type === 'licensed' ? `دارای پروانه<span class="sub">${esc(u.shopName || '')} · <span class="num">${esc(u.licenseNumber || '')}</span></span>` : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
       <td><span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status)}</span></td>
       <td>${u.role === 'admin' ? '<span class="badge admin">مدیر</span>' : '<span class="muted-s">کاربر</span>'}</td>
-      <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}<button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده</button>
+      <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' && u.licenseDoc ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}<button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده</button>
         ${u.role === 'admin' ? `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</div></td></tr>`).join('')
       || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
   }
@@ -197,7 +197,7 @@
     try { r = await api(`/admin/users/${encodeURIComponent(id)}`); } catch (err) { $('#uf-body').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; return; }
     const u = r.user; const st = r.stats; const sh = u.shipping || {}; const bk = u.bank;
     $('#uf-title').textContent = u.fullName || 'کاربر بدون نام';
-    $('#uf-sub').innerHTML = `<span class="num">${esc(u.mobile)}</span> · ${u.type === 'licensed' ? 'همکار دارای پروانه' : u.type === 'retail' ? 'مشتری' : 'نوع نامشخص'} · <span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status || '')}</span>`;
+    $('#uf-sub').innerHTML = `<span class="num">${esc(u.mobile)}</span> · ${u.type === 'licensed' ? 'همکار دارای پروانه' : u.type === 'retail' ? 'مشتری' : 'نوع نامشخص'} · <span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status || '')}</span>${u.type === 'licensed' && !u.licenseDoc ? ' <span class="badge rejected">بدون عکس پروانه · خرید و فروش بسته</span>' : ''}`;
     const ago2 = (t) => (t ? time(t) : '');
     $('#uf-body').innerHTML = `
       <div class="uf-stats"><div><b class="num">${fmt(st.orders)}</b><span>سفارش</span></div><div><b class="num">${fmt(st.open)}</b><span>در جریان</span></div><div><b class="num">${fmt(st.bought)}</b><span>خرید انجام‌شده (تومان)</span></div><div><b class="num">${fmt(st.sold)}</b><span>فروش انجام‌شده (تومان)</span></div></div>
@@ -206,12 +206,35 @@
         <section><h3>حساب بانکی و نشانی</h3>${bk ? kv([['بانک', esc(bk.bank || '—')], ['شبا', `<span class="num" dir="ltr">${esc(bk.sheba)}</span>`], ['صاحب حساب', esc(bk.owner || '')]]) : '<p class="muted-s">شبا ثبت نشده است.</p>'}
           ${sh.address ? kv([['نشانی', esc([sh.province, sh.city, sh.address, sh.plaque && 'پلاک ' + sh.plaque, sh.unit && 'واحد ' + sh.unit].filter(Boolean).join('، '))], ['کد پستی', `<span class="num">${esc(sh.postalCode || '')}</span>`], ['گیرنده', esc([sh.receiver, sh.phone].filter(Boolean).join(' · '))]]) : '<p class="muted-s">نشانی تحویل ثبت نشده است.</p>'}</section>
         ${u.type === 'licensed' || u.shopName ? `<section class="uf-wide"><h3>واحد صنفی و پروانه</h3><div class="uf-lic">${kv([['واحد صنفی', esc(u.shopName || '—')], ['صنف', esc(u.guild || '')], ['شماره پروانه', `<span class="num">${esc(u.licenseNumber || '—')}</span>`], ['اعتبار تا', `<span class="num">${esc(u.licenseExpiry || '—')}</span>`], ['نشانی', esc([u.province, u.city, u.address].filter(Boolean).join('، '))], ['کد پستی', `<span class="num">${esc(u.postalCode || '')}</span>`], ['تلفن ثابت', `<span class="num">${esc(u.shopPhone || '')}</span>`], ['کد اقتصادی', `<span class="num">${esc(u.economicCode || '')}</span>`], ['ارسال برای بررسی', ago2(u.submittedAt)], ['آخرین بررسی', u.reviewedAt ? ago2(u.reviewedAt) + (u.reviewedBy ? ' · ' + esc(u.reviewedBy) : '') : ''], ['یادداشت بررسی', esc(u.reviewNote || '')]])}
-          ${u.licenseDoc ? `<a class="uf-doc" href="/api/admin/users/${esc(u.id)}/license-doc" target="_blank" rel="noopener"><img src="/api/admin/users/${esc(u.id)}/license-doc?t=${encodeURIComponent(u.licenseDocAt || '')}" alt="تصویر پروانه کسب ${esc(u.shopName || '')}"><span>نمایش بزرگ</span></a>` : '<p class="uf-nodoc">عکس پروانه بارگذاری نشده است.</p>'}</div></section>` : ''}
-        <section class="uf-wide"><h3>سفارش‌های اخیر</h3>${r.orders.length ? `<ul class="uf-orders">${r.orders.map((o) => `<li><span>${time(o.createdAt)}</span><span>${o.side === 'sell' ? 'فروش' : 'خرید'} ${esc(o.itemTitle || (o.items ? o.items.length + ' قلم' : ''))}</span><b class="num">${fmt(o.finalTotal || o.total || 0)}</b><span class="badge ${esc(o.status)}">${STATUS[o.status] || esc(o.status)}</span></li>`).join('')}</ul>` : '<p class="muted-s">سفارشی ندارد.</p>'}</section>
+          ${u.licenseDoc ? `<a class="uf-doc" href="/api/admin/users/${esc(u.id)}/license-doc" target="_blank" rel="noopener"><img src="/api/admin/users/${esc(u.id)}/license-doc?t=${encodeURIComponent(u.licenseDocAt || '')}" alt="تصویر پروانه کسب ${esc(u.shopName || '')}"><span>نمایش بزرگ</span></a>` : `<div class="uf-nodoc"><b>عکس پروانه بارگذاری نشده است.</b><span>تا بارگذاری نشود، این همکار نمی‌تواند خرید یا فروش کند و تأیید ممکن نیست.</span><label class="btn btn-ink-outline btn-xs">بارگذاری عکس پروانه توسط مدیر<input type="file" accept="image/jpeg,image/png,image/webp" class="sr" data-admin-doc="${esc(u.id)}"></label></div>`}</div></section>` : ''}
+        <section class="uf-wide"><h3>سفارش‌های اخیر</h3>${r.orders.length ? `<ul class="uf-orders">${r.orders.map((o) => `<li><span>${time(o.createdAt)}</span><span>${o.side === 'sell' ? 'فروش' : 'خرید'} ${esc(o.itemTitle || (o.items ? o.items.length + ' قلم' : ''))}</span><b class="num">${fmt(o.amount || 0)}</b><span class="badge ${esc(o.status)}">${STATUS[o.status] || esc(o.status)}</span></li>`).join('')}</ul>` : '<p class="muted-s">سفارشی ندارد.</p>'}</section>
       </div>`;
     $('#uf-review').hidden = u.type !== 'licensed' || u.status === 'incomplete';
     $('#uf-review [data-review="approved"]').hidden = u.status === 'approved';
+    $('#uf-review [data-review="approved"]').disabled = !u.licenseDoc;
+    $('#uf-review [data-review="approved"]').title = u.licenseDoc ? '' : 'بدون عکس پروانه نمی‌توان تأیید کرد';
     if (u.reviewNote) $('#uf-note').value = u.reviewNote;
+  }
+  ufile.addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-admin-doc]'); if (!inp || !inp.files[0]) return;
+    try {
+      const image = await shrinkDoc(inp.files[0]);
+      await api(`/admin/users/${encodeURIComponent(inp.dataset.adminDoc)}/license-doc`, { body: { image } });
+      toast('عکس پروانه ثبت شد.'); openFile(inp.dataset.adminDoc); load({ keepSettings: true });
+    } catch (err) { $('#uf-msg').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; $('#uf-review').hidden = false; }
+  });
+  // کوچک کردن عکس پروانه در مرورگر پیش از ارسال (حداکثر حدود ۱ مگابایت)
+  async function shrinkDoc(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('فقط عکس JPG، PNG یا WEBP قابل قبول است.');
+    const bmp = await createImageBitmap(file);
+    for (const [max, q] of [[1800, 0.85], [1400, 0.78], [1100, 0.7]]) {
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/jpeg', q);
+      if (url.length < 1_500_000) return url;
+    }
+    throw new Error('عکس خیلی بزرگ است.');
   }
   ufile.addEventListener('click', async (e) => {
     if (e.target === ufile || e.target.closest('[data-close-file]')) { ufile.close(); return; }

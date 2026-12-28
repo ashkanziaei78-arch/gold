@@ -2273,3 +2273,16 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
   .uf-body { overflow: visible; }
   .uf-review { position: static; }
 }
+/* مدارک الزامی همکاران */
+.req { display: inline-block; margin-inline-start: 6px; padding: 0 7px; border-radius: 99px; background: var(--crimson); color: #eae0d5; font-size: .72rem; font-weight: 700; vertical-align: middle; }
+.utabs .need { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #c0392b; color: #fff; font-size: .75rem; font-weight: 800; }
+.doc-alert { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.doc-need { display: grid; gap: 4px; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; border: 1.5px solid #c0392b; background: rgba(192,57,43,.07); }
+.doc-need span { color: var(--muted); font-size: .9rem; line-height: 1.8; }
+.order-lock { display: grid; gap: 8px; justify-items: start; padding: 16px; border-radius: 12px; border: 1.5px dashed var(--crimson); background: var(--bg); }
+.order-lock p { margin: 0; color: var(--muted); }
+.nodoc-tag { color: #a3271a !important; font-weight: 700; font-size: .8rem; }
+.uf-nodoc { display: grid; gap: 8px; justify-items: center; }
+.uf-nodoc span { color: #6e3a33; font-size: .85rem; }
+.uf-review button[disabled] { opacity: .45; cursor: not-allowed; }
+.utabs a.urgent { order: -1; color: #a3271a; }

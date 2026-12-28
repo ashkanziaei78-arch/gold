@@ -396,6 +396,8 @@ router.post('/me/profile', auth.requireUser, a(async (req, res) => {
       biz.postalCode = pc;
     }
     if (b.economicCode !== undefined) biz.economicCode = toEnDigits(cleanText(b.economicCode, 20)).replace(/\s/g, '');
+    // همکار بدون عکس پروانه کسب پذیرفته نمی‌شود
+    if (!u.licenseDoc && (newApp || b.licenseNumber !== undefined || b.shopName !== undefined)) return fail(res, 'عکس پروانه کسب را بارگذاری کنید؛ بدون پروانه، حساب همکاری ثبت نمی‌شود.', 'licenseDoc');
     // هر تغییر در اطلاعات پروانه نیاز به بررسی دوباره مدیر دارد
     const licChanged = u.licenseNumber !== licenseNumber || u.shopName !== shopName || (biz.licenseExpiry && biz.licenseExpiry !== u.licenseExpiry) || changingType;
     Object.assign(next, biz);
@@ -443,16 +445,28 @@ router.post('/me/bank', auth.requireUser, rateLimiter({ windowMs: 60 * 60_000, m
 // تصویر پروانه کسب: خصوصی؛ فقط خود کاربر و مدیر می‌بینند
 const DOC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
 const MAGIC = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
+// همکار تا عکس پروانه کسب را بارگذاری نکند نمی‌تواند خرید یا فروش کند
+const LICENSE_DOC_MISSING = 'برای خرید و فروش، ابتدا عکس پروانه کسب را در بخش «تکمیل مدارک» حساب کاربری بارگذاری کنید.';
+const needsLicenseDoc = (u) => u.type === 'licensed' && !u.licenseDoc;
+
+// ذخیره عکس پروانه؛ خروجی: پیام خطا یا null
+async function saveLicenseDoc(u, image, by) {
+  const m = DOC_RE.exec(String(image || ''));
+  if (!m) return 'فقط تصویر JPG، PNG یا WEBP قبول می‌شود.';
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 1_200_000) return 'حجم تصویر بیش از ۱٫۲ مگابایت است.';
+  if (!MAGIC[m[1]].every((x, i) => buf[i] === x)) return 'فایل تصویر معتبر نیست.';
+  const at = new Date().toISOString();
+  await st().put('doc', 'lic_' + u.id, { userId: u.id, kind: 'license', data: `data:image/${m[1]};base64,${m[2]}`, at, by });
+  u.licenseDoc = { at, size: buf.length, by };
+  return null;
+}
 router.post('/me/license-doc', auth.requireUser, rateLimiter({ windowMs: 60 * 60_000, max: 15 }), a(async (req, res) => {
   const u = req.user;
-  const m = DOC_RE.exec(String((req.body && req.body.image) || ''));
-  if (!m) return fail(res, 'فقط تصویر JPG، PNG یا WEBP قبول می‌شود.', 'licenseDoc');
-  const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 1_200_000) return fail(res, 'حجم تصویر بیش از ۱٫۲ مگابایت است.', 'licenseDoc');
-  if (!MAGIC[m[1]].every((x, i) => buf[i] === x)) return fail(res, 'فایل تصویر معتبر نیست.', 'licenseDoc');
-  await st().put('doc', 'lic_' + u.id, { userId: u.id, kind: 'license', data: `data:image/${m[1]};base64,${m[2]}`, at: new Date().toISOString() });
-  u.licenseDoc = { at: new Date().toISOString(), size: buf.length };
-  if (u.type === 'licensed' && u.status === 'approved') { u.status = 'pending'; u.submittedAt = u.licenseDoc.at; }
+  const err = await saveLicenseDoc(u, req.body && req.body.image, 'user');
+  if (err) return fail(res, err, 'licenseDoc');
+  // پروانه تازه دوباره باید بررسی شود
+  if (u.type === 'licensed' && ['approved', 'rejected'].includes(u.status)) { u.status = 'pending'; u.submittedAt = u.licenseDoc.at; }
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
@@ -472,6 +486,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
   const closed = tradeClosed(r.settings, side);
   if (closed) return res.status(423).json({ error: closed });
   if (!u.type || !u.nationalCode || u.status === 'incomplete') return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
+  if (needsLicenseDoc(u)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
   if (side === 'sell' && !(u.bank && u.bank.sheba)) return res.status(400).json({ error: 'برای فروش، ابتدا شماره شبای حساب بانکی خودتان را در «حساب بانکی» ثبت کنید تا مبلغ به آن واریز شود.', field: 'bank' });
   const tier = auth.tierOf(u);
   const list = prices.applyMargins(r.base, tier, r.settings);
@@ -540,6 +555,7 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
   const o = await st().get('order', req.params.id);
   if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
   if (o.side === 'sell') return res.status(400).json({ error: 'این سفارش فروش است و پرداخت آنلاین ندارد.' });
+  if (needsLicenseDoc(req.user)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
   if (o.paidAt) return res.status(409).json({ error: 'این سفارش قبلاً پرداخت شده است.' });
   if (o.status !== 'confirmed') return res.status(409).json({ error: o.status === 'pending' ? 'سفارش هنوز توسط کارشناس تأیید نشده است.' : 'این سفارش قابل پرداخت نیست.' });
   if (!quoteLeft(o)) return res.status(409).json({ error: 'مهلت پرداخت با این نرخ تمام شده است؛ مبلغ را با نرخ لحظه‌ای دوباره محاسبه کنید.', expired: true });
@@ -649,6 +665,7 @@ async function checkout(req, res) {
   const b = req.body || {};
   // مشتری تازه باید پیش از خرید ثبت‌نام را کامل کرده و قوانین را پذیرفته باشد
   if (u.status === 'incomplete' && !u.termsAcceptedAt) return res.status(400).json({ error: 'ابتدا ثبت‌نام خود را کامل کنید.', field: 'profile' });
+  if (needsLicenseDoc(u)) return res.status(403).json({ error: LICENSE_DOC_MISSING, field: 'licenseDoc' });
   const settings = await st().settings();
   const closed = tradeClosed(settings, 'buy');
   if (closed) return res.status(423).json({ error: closed });
@@ -790,6 +807,7 @@ router.post('/admin/users/:id/status', a(async (req, res) => {
   if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
   if (!['approved', 'rejected', 'pending', 'active'].includes(req.body.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
   const note = cleanText(req.body.note, 300);
+  if (req.body.status === 'approved' && needsLicenseDoc(u)) return res.status(400).json({ error: 'این همکار هنوز عکس پروانه کسب را بارگذاری نکرده است؛ بدون پروانه نمی‌توان تأیید کرد.', field: 'licenseDoc' });
   if (req.body.status === 'rejected' && note.length < 5) return res.status(400).json({ error: 'دلیل رد را بنویسید تا کاربر بداند چه چیزی را اصلاح کند.', field: 'note' });
   u.status = req.body.status;
   u.reviewNote = note;
@@ -813,6 +831,15 @@ router.get('/admin/users/:id', a(async (req, res) => {
   });
 }));
 router.get('/admin/users/:id/license-doc', a(async (req, res) => sendDoc(res, String(req.params.id))));
+// بارگذاری عکس پروانه توسط مدیر (مثلاً پروانه‌ای که حضوری یا در پیام‌رسان رسیده است)
+router.post('/admin/users/:id/license-doc', a(async (req, res) => {
+  const u = await st().get('user', req.params.id);
+  if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
+  const err = await saveLicenseDoc(u, req.body && req.body.image, 'admin');
+  if (err) return fail(res, err, 'licenseDoc');
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
 
 router.post('/admin/orders/:id/status', a(async (req, res) => {
   const o = await st().get('order', req.params.id);

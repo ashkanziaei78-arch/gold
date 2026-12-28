@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#003336">
   <script src="/js/theme.js?v=0b321d4ead"></script>
-  <link rel="stylesheet" href="/css/style.css?v=6225fa4121">
+  <link rel="stylesheet" href="/css/style.css?v=7cf580c244">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
@@ -125,7 +125,7 @@
               <div class="field"><label for="r-eco">کد اقتصادی (اختیاری)</label><input id="r-eco" name="economicCode" class="ltr num" inputmode="numeric"></div>
             </div>
             <div class="field doc-field">
-              <span class="label">عکس پروانه کسب</span>
+              <span class="label">عکس پروانه کسب <b class="req">الزامی</b></span>
               <label class="doc-drop" for="r-doc"><img id="r-doc-prev" alt="" hidden><span id="r-doc-txt">عکس واضح از روی پروانه را انتخاب کنید (JPG یا PNG)</span></label>
               <input id="r-doc" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
               <small class="hint">فقط کارشناس ملک ثابت این تصویر را می‌بیند.</small>
@@ -189,6 +189,11 @@
                 <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
                 <button class="btn btn-gold" type="submit">ثبت سفارش</button>
               </form>
+              <div class="order-lock" id="order-lock" hidden>
+                <b>ثبت سفارش برای حساب شما بسته است</b>
+                <p>همکاران باید پیش از خرید و فروش، عکس پروانه کسب را بارگذاری کنند.</p>
+                <a class="btn btn-crimson" href="#partner">تکمیل مدارک</a>
+              </div>
               <div id="order-msg" aria-live="polite"></div>
             </section>
             <section class="panel dash-card" id="recent">
@@ -278,6 +283,7 @@
         <div class="upane" data-pane="partner" hidden>
           <section class="panel" id="partner-card">
             <h2 id="pt-title">حساب همکاری</h2>
+            <div class="doc-need" id="doc-need" hidden><b>مدرک الزامی: عکس پروانه کسب</b><span>تا این عکس بارگذاری نشود، خرید و فروش برای حساب شما بسته می‌ماند. عکس باید خوانا باشد و نام واحد صنفی، شماره پروانه و تاریخ اعتبار در آن دیده شود.</span></div>
             <div id="pt-status"></div>
             <p class="muted" id="pt-lead"></p>
             <form id="biz-form" novalidate>
@@ -300,7 +306,7 @@
                 <div class="field"><label for="z-eco">کد اقتصادی</label><input id="z-eco" name="economicCode" class="ltr num" inputmode="numeric"></div>
               </div>
               <div class="field doc-field">
-                <span class="label">عکس پروانه کسب</span>
+                <span class="label">عکس پروانه کسب <b class="req">الزامی</b></span>
                 <label class="doc-drop" for="z-doc"><img id="z-doc-prev" alt="" hidden><span id="z-doc-txt">عکس واضح از روی پروانه را انتخاب کنید</span></label>
                 <input id="z-doc" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
                 <small class="hint">فقط کارشناس ملک ثابت این تصویر را می‌بیند. هر تغییر در پروانه نیاز به تأیید دوباره دارد.</small>
@@ -330,6 +336,6 @@
   <footer id="site-footer" class="site-footer"></footer>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/account.js?v=c62a6c9e7e"></script>
+  <script src="/js/account.js?v=5577edf541"></script>
 </body>
 </html>
