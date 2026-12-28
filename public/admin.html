@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=7cf580c244">
+  <link rel="stylesheet" href="/css/style.css?v=c4c0206a96">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -498,9 +498,12 @@
             </form>
 
             <form class="card span-2" id="texts-form" novalidate>
-              <div class="card-head"><h2>متن پیامک‌های مشتری در هر مرحله</h2></div>
-              <p class="help">متغیرها: <code>{name}</code> نام مشتری، <code>{order}</code> شماره سفارش، <code>{amount}</code> مبلغ، <code>{link}</code> نشانی سایت (حساب کاربری)، <code>{tracking}</code> کد رهگیری، <code>{brand}</code> نام مجموعه.
-              متن آزاد با «شماره خط» ارسال می‌شود. اگر برای مرحله‌ای «شناسه قالب» وارد کنید، پیامک با قالب تأییدشده sms.ir فرستاده می‌شود (پارامترهای NAME, ORDER, AMOUNT, LINK, TRACKING) و متن این صفحه استفاده نمی‌شود.</p>
+              <div class="card-head"><h2>قوانین، زمان و متن پیامک‌ها</h2></div>
+              <div class="sms-rules">
+                <p><b>قوانین ارسال:</b> هر پیامک فقط در لحظه‌ای که در ستون «زمان ارسال» آمده فرستاده می‌شود. با خاموش کردن تیک هر ردیف، آن پیامک دیگر ارسال نمی‌شود. کد ورود همیشه فرستاده می‌شود و خاموش‌شدنی نیست.</p>
+                <p><b>روش ارسال:</b> متن آزاد با «شماره خط» فرستاده می‌شود. اگر برای ردیفی «شناسه قالب» sms.ir وارد کنید، پیامک با قالب تأییدشده فرستاده می‌شود و متن این صفحه استفاده نمی‌شود. پارامترهای قالب سفارش: NAME, ORDER, AMOUNT, LINK, TRACKING — قالب حساب: NAME, SHOP, REASON, LINK.</p>
+                <p><b>بدون پنل پیامک:</b> تا وقتی کلید sms.ir و شماره خط ذخیره نشده باشد، هیچ‌کدام از این پیامک‌ها ارسال نمی‌شود.</p>
+              </div>
               <div id="texts-list" class="sms-texts"></div>
               <div id="texts-msg" aria-live="polite"></div>
               <div class="save-bar"><button class="btn btn-crimson">ذخیره متن پیامک‌ها</button></div>
@@ -573,7 +576,7 @@
   </dialog>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=dc7ca2cb75"></script>
+  <script src="/js/admin.js?v=df0d39b599"></script>
   <script src="/js/admin-reports.js?v=cd15374cf2"></script>
 </body>
 </html>

@@ -103,6 +103,14 @@ async function tellCustomer(req, o, stage, settings) {
     return r;
   } catch (e) { console.error('[notify]', e.message); return { sms: 'error' }; }
 }
+// پیامک رویداد حساب کاربری (بررسی پروانه، خوش‌آمد)؛ نتیجه روی کاربر ثبت می‌شود
+async function tellUser(req, u, event, extra = {}) {
+  try {
+    const r = await notify.toUser(u, event, await st().settings(), await smsir.settings(st()), { link: orderLink(req), ...extra });
+    if (r.sms !== 'off') u.lastSms = { event, result: r.sms, at: new Date().toISOString() };
+    return r;
+  } catch (e) { console.error('[notify]', e.message); return { sms: 'error' }; }
+}
 const pushHistory = (o, status, by) => { o.history = [...(o.history || []), { status, at: new Date().toISOString(), by }].slice(-30); };
 const BARCODE_RE = /^[A-Z0-9]{6,24}$/;
 
@@ -407,7 +415,11 @@ router.post('/me/profile', auth.requireUser, a(async (req, res) => {
     if (changingType) return fail(res, 'حساب همکاری به حساب مشتری تبدیل نمی‌شود. برای این کار با پشتیبانی تماس بگیرید.', 'type');
     next.status = 'active';
   }
+  const prevStatus = u.status;
   Object.assign(u, next, { updatedAt: new Date().toISOString() });
+  // پیامک: درخواست همکاری تازه به صف بررسی رفت / ثبت‌نام مشتری کامل شد
+  if (u.type === 'licensed' && u.status === 'pending' && prevStatus !== 'pending') await tellUser(req, u, 'partner_submitted');
+  else if (u.type === 'retail' && prevStatus === 'incomplete' && u.status === 'active') await tellUser(req, u, 'welcome');
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
@@ -474,7 +486,7 @@ router.post('/me/license-doc', auth.requireUser, rateLimiter({ windowMs: 60 * 60
   const err = await saveLicenseDoc(u, req.body && req.body.image, 'user');
   if (err) return fail(res, err, 'licenseDoc');
   // پروانه تازه دوباره باید بررسی شود
-  if (u.type === 'licensed' && ['approved', 'rejected'].includes(u.status)) { u.status = 'pending'; u.submittedAt = u.licenseDoc.at; }
+  if (u.type === 'licensed' && ['approved', 'rejected'].includes(u.status)) { u.status = 'pending'; u.submittedAt = u.licenseDoc.at; await tellUser(req, u, 'partner_submitted'); }
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
@@ -817,12 +829,18 @@ router.post('/admin/users/:id/status', a(async (req, res) => {
   const note = cleanText(req.body.note, 300);
   if (req.body.status === 'approved' && needsLicenseDoc(u)) return res.status(400).json({ error: 'این همکار هنوز عکس پروانه کسب را بارگذاری نکرده است؛ بدون پروانه نمی‌توان تأیید کرد.', field: 'licenseDoc' });
   if (req.body.status === 'rejected' && note.length < 5) return res.status(400).json({ error: 'دلیل رد را بنویسید تا کاربر بداند چه چیزی را اصلاح کند.', field: 'note' });
+  const prev = u.status;
   u.status = req.body.status;
   u.reviewNote = note;
   u.reviewedAt = new Date().toISOString();
   u.reviewedBy = req.user ? req.user.fullName || req.user.mobile : 'مدیر';
+  // پیامک نتیجه بررسی پروانه به همکار
+  let sms = { sms: 'off' };
+  if (u.type === 'licensed' && u.status !== prev && ['approved', 'rejected'].includes(u.status)) {
+    sms = await tellUser(req, u, u.status === 'approved' ? 'partner_approved' : 'partner_rejected', { reason: note });
+  }
   await st().put('user', u.id, u);
-  res.json({ user: publicUser(u) });
+  res.json({ user: publicUser(u), sms });
 }));
 
 // پرونده کامل کاربر برای مدیر: مشخصات، نشانی، بانک، پروانه و خلاصه سفارش‌ها
@@ -1146,7 +1164,7 @@ router.post('/admin/settings', a(async (req, res) => {
   // متن پیامک‌های مراحل سفارش
   if (b.smsTexts && typeof b.smsTexts === 'object') {
     const out = {};
-    for (const k of notify.STAGES) {
+    for (const k of notify.ALL_KEYS) {
       const v = b.smsTexts[k];
       if (!v || typeof v !== 'object') continue;
       const text = typeof v.text === 'string' ? v.text.replace(/[<>]/g, '').trim().slice(0, 600) : '';

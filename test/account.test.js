@@ -97,7 +97,15 @@ test('partner: register, upload license photo (private), admin reviews with a re
   assert.equal(file.json.stats.orders, 0);
   assert.equal((await call('admin', `/admin/users/${uid}/license-doc`)).res.headers.get('content-type'), 'image/png');
   assert.equal((await call('admin', `/admin/users/${uid}/status`, { status: 'rejected' })).json.field, 'note');
-  await call('admin', `/admin/users/${uid}/status`, { status: 'rejected', note: 'تصویر پروانه خوانا نیست.' });
+  // متن و روشن/خاموش پیامک‌های حساب از پنل مدیریت قابل تغییر است
+  const texts = (await call('admin', '/admin/overview')).json.smsTexts;
+  assert.ok(texts.partner_approved && texts.partner_rejected && texts.partner_submitted && texts.welcome);
+  assert.ok(texts.partner_rejected.when && texts.partner_rejected.text.includes('{reason}'));
+  await call('admin', '/admin/settings', { smsTexts: { partner_rejected: { on: false, text: 'رد شد: {reason}' }, welcome: { on: true, text: '' } } });
+  const t2 = (await call('admin', '/admin/overview')).json.smsTexts;
+  assert.equal(t2.partner_rejected.on, false); assert.equal(t2.partner_rejected.text, 'رد شد: {reason}'); assert.equal(t2.welcome.on, true);
+  const rj = await call('admin', `/admin/users/${uid}/status`, { status: 'rejected', note: 'تصویر پروانه خوانا نیست.' });
+  assert.equal(rj.json.sms.sms, 'off'); // پنل پیامک در آزمایش وصل نیست
   const me = (await call('p', '/me')).json.user;
   assert.equal(me.status, 'rejected'); assert.equal(me.reviewNote, 'تصویر پروانه خوانا نیست.');
   // اصلاح و ارسال دوباره ← دوباره در انتظار بررسی

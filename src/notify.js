@@ -99,6 +99,39 @@ const DEFAULT_TEXTS = {
 // پیش‌فرض: همه مراحل جز «تحویل شد» پیامک دارند
 const DEFAULT_ON = { pending: true, confirmed: true, paid: true, ready: true, shipped: true, done: false, cancelled: true };
 
+// ---------- پیامک‌های حساب کاربری (ثبت‌نام و بررسی پروانه همکاران) ----------
+// متغیرها: {name} {shop} {reason} {link} {brand}
+const ACCOUNT_EVENTS = ['partner_submitted', 'partner_approved', 'partner_rejected', 'welcome'];
+Object.assign(STAGE_TITLE, {
+  partner_submitted: 'دریافت مدارک همکار', partner_approved: 'تأیید پروانه همکار', partner_rejected: 'رد پروانه همکار', welcome: 'خوش‌آمد پس از ثبت‌نام مشتری',
+});
+Object.assign(DEFAULT_TEXTS, {
+  partner_submitted: '{name} عزیز، مدارک و پروانه {shop} دریافت شد و در صف بررسی است. نتیجه با پیامک اطلاع داده می‌شود.\n{brand}',
+  partner_approved: '{name} عزیز، پروانه {shop} تأیید شد و حساب همکاری شما فعال است. از این پس می‌توانید با نرخ همکاری خرید و فروش کنید.\n{link}\n{brand}',
+  partner_rejected: '{name} عزیز، پروانه {shop} تأیید نشد.\nدلیل: {reason}\nلطفاً اطلاعات یا عکس پروانه را در حساب کاربری اصلاح کنید:\n{link}\n{brand}',
+  welcome: '{name} عزیز، به {brand} خوش آمدید. ثبت‌نام شما کامل شد و می‌توانید سفارش ثبت کنید.\n{link}',
+});
+Object.assign(DEFAULT_ON, { partner_submitted: true, partner_approved: true, partner_rejected: true, welcome: false });
+// زمان ارسال هر پیامک (برای نمایش در پنل مدیریت)
+const WHEN = {
+  pending: 'بلافاصله پس از ثبت سفارش توسط مشتری',
+  confirmed: 'وقتی مدیر سفارش را تأیید می‌کند (لینک پرداخت)',
+  paid: 'بلافاصله پس از پرداخت موفق در درگاه',
+  ready: 'وقتی مدیر مرحله «آماده تحویل» را می‌زند',
+  shipped: 'وقتی مدیر مرحله «ارسال شد» را با کد رهگیری ثبت می‌کند',
+  done: 'وقتی مدیر مرحله «تحویل شد» را می‌زند',
+  cancelled: 'وقتی سفارش توسط مدیر یا خود مشتری لغو می‌شود',
+  partner_submitted: 'وقتی همکار درخواست همکاری یا پروانه تازه را برای بررسی می‌فرستد',
+  partner_approved: 'وقتی مدیر پروانه همکار را تأیید می‌کند',
+  partner_rejected: 'وقتی مدیر پروانه را با نوشتن دلیل رد می‌کند',
+  welcome: 'وقتی مشتری ثبت‌نام را کامل می‌کند',
+};
+const VARS = {
+  order: '{name} نام، {order} شماره سفارش، {amount} مبلغ، {link} نشانی حساب کاربری، {tracking} کد رهگیری، {brand} نام مجموعه',
+  account: '{name} نام، {shop} نام واحد صنفی، {reason} دلیل رد، {link} نشانی حساب کاربری، {brand} نام مجموعه',
+};
+const ALL_KEYS = [...STAGES, ...ACCOUNT_EVENTS];
+
 /** مراحل هر سفارش به ترتیب */
 function flowOf(o) {
   if (o.side === 'sell') return ['pending', 'confirmed', 'done'];
@@ -108,9 +141,10 @@ function flowOf(o) {
 function smsTexts(settings = {}) {
   const cur = settings.smsTexts || {};
   const out = {};
-  for (const k of STAGES) {
+  for (const k of ALL_KEYS) {
     const c = cur[k] || {};
-    out[k] = { title: STAGE_TITLE[k], on: typeof c.on === 'boolean' ? c.on : DEFAULT_ON[k], text: c.text || DEFAULT_TEXTS[k], templateId: c.templateId || '', defaultText: DEFAULT_TEXTS[k] };
+    const group = STAGES.includes(k) ? 'order' : 'account';
+    out[k] = { title: STAGE_TITLE[k], group, when: WHEN[k], vars: VARS[group], on: typeof c.on === 'boolean' ? c.on : DEFAULT_ON[k], text: c.text || DEFAULT_TEXTS[k], templateId: c.templateId || '', defaultText: DEFAULT_TEXTS[k] };
   }
   return out;
 }
@@ -140,4 +174,21 @@ async function toCustomer(order, stage, settings, smsCfg, link) {
   }
 }
 
-module.exports = { channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };
+/** پیامک رویدادهای حساب کاربری؛ خطا پرتاب نمی‌کند. event یکی از ACCOUNT_EVENTS */
+async function toUser(user, event, settings, smsCfg, { link = '', reason = '' } = {}) {
+  const t = smsTexts(settings)[event];
+  if (!t || !t.on || !user || !user.mobile) return { sms: 'off' };
+  if (!smsCfg.apiKey || (!t.templateId && !smsCfg.lineNumber)) return { sms: 'off' };
+  const vars = { name: user.fullName || 'کاربر', shop: user.shopName || 'شما', reason: reason || '—', link, brand: config.brandFa };
+  try {
+    await smsir.send({ ...smsCfg, customerTemplateId: t.templateId }, 'customer', user.mobile, {
+      params: { NAME: vars.name, SHOP: vars.shop, REASON: vars.reason, LINK: link }, text: fill(t.text, vars),
+    });
+    return { sms: 'ok' };
+  } catch (e) {
+    console.error('[notify]', e.message);
+    return { sms: 'error', error: e.message };
+  }
+}
+
+module.exports = { toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };

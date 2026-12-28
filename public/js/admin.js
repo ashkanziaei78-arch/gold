@@ -184,6 +184,7 @@
       || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
   }
 
+  const smsNote = (s) => (!s || s.sms === 'off' ? ' پیامکی ارسال نشد (پیامک این رویداد خاموش است یا پنل پیامک وصل نیست).' : s.sms === 'ok' ? ' پیامک برای همکار ارسال شد.' : ' ارسال پیامک ناموفق بود.');
   // ---------- پرونده کاربر ----------
   const ufile = $('#ufile');
   let fileUser = null;
@@ -243,8 +244,8 @@
     if (b.dataset.review === 'rejected' && note.length < 5) { $('#uf-msg').innerHTML = '<div class="msg error">برای رد کردن، دلیل را بنویسید تا کاربر بداند چه چیزی را اصلاح کند.</div>'; $('#uf-note').focus(); return; }
     b.disabled = true;
     try {
-      await api(`/admin/users/${encodeURIComponent(fileUser)}/status`, { body: { status: b.dataset.review, note } });
-      toast(b.dataset.review === 'approved' ? 'پروانه تأیید شد و نرخ همکاری برای کاربر فعال شد.' : 'درخواست رد شد و دلیل در پنل کاربر نمایش داده می‌شود.');
+      const r = await api(`/admin/users/${encodeURIComponent(fileUser)}/status`, { body: { status: b.dataset.review, note } });
+      toast((b.dataset.review === 'approved' ? 'پروانه تأیید شد و خرید و فروش برای همکار باز شد.' : 'درخواست رد شد و دلیل در پنل همکار نمایش داده می‌شود.') + smsNote(r.sms));
       ufile.close(); load({ keepSettings: true });
     } catch (err) { $('#uf-msg').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; }
     b.disabled = false;
@@ -611,7 +612,7 @@
     if (fb) { openFile(fb.dataset.file); return; }
     const t = e.target.closest('[data-user]'); const r = e.target.closest('[data-role-user]'); const o = e.target.closest('[data-order-set]');
     try {
-      if (t) await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } });
+      if (t) { const rr = await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } }); toast('وضعیت ثبت شد.' + smsNote(rr.sms)); }
       else if (o) await api(`/admin/orders/${o.dataset.orderSet}/status`, { body: { status: o.dataset.status } });
       else if (r) {
         if (r.dataset.role === 'admin' && !confirm('این کاربر به همه بخش‌های پنل مدیریت دسترسی پیدا می‌کند. ادامه می‌دهید؟')) return;
@@ -870,12 +871,18 @@
 
   function renderTexts() {
     const t = data.smsTexts || {};
-    $('#texts-list').innerHTML = Object.entries(t).map(([k, v]) => `<fieldset class="sms-text" data-stage="${esc(k)}">
+    const GROUPS = { account: 'پیامک‌های حساب کاربری و همکاران', order: 'پیامک‌های مراحل سفارش' };
+    $('#texts-list').innerHTML = Object.entries(GROUPS).map(([g, gt]) => {
+      const items = Object.entries(t).filter(([, v]) => (v.group || 'order') === g);
+      if (!items.length) return '';
+      return `<h3 class="sms-group">${gt}</h3><p class="help">متغیرها: ${esc(items[0][1].vars || '')}</p>` + items.map(([k, v]) => `<fieldset class="sms-text" data-stage="${esc(k)}">
         <legend><label class="check"><input type="checkbox" name="on" ${v.on ? 'checked' : ''}> ${esc(v.title)}</label></legend>
-        <textarea name="text" rows="3" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
+        ${v.when ? `<p class="sms-when"><b>زمان ارسال:</b> ${esc(v.when)}</p>` : ''}
+        <textarea name="text" rows="5" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
         <div class="sms-text-foot"><label>شناسه قالب sms.ir (اختیاری) <input name="templateId" class="ltr num" inputmode="numeric" value="${esc(v.templateId || '')}"></label>
         <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button></div>
       </fieldset>`).join('');
+    }).join('');
   }
   $('#texts-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-reset-text]'); if (!b) return;
