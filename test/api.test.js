@@ -56,8 +56,16 @@ test('retail vs licensed pricing, orders, coin verification', async () => {
   assert.equal(v.status, 200);
   const bad = await call('shop', '/me/profile', { type: 'licensed', fullName: 'علی رضایی', nationalCode: '0499370898' });
   assert.equal(bad.status, 400);
-  const prof = await call('shop', '/me/profile', { type: 'licensed', fullName: 'علی رضایی', nationalCode: '0499370899', shopName: 'طلای رضایی', licenseNumber: '12345678' });
+  const biz = { type: 'licensed', firstName: 'علی', lastName: 'رضایی', nationalCode: '0499370899', birthDate: '1365/04/20', shopName: 'طلای رضایی', licenseNumber: '12345678', licenseExpiry: '1410/01/01', province: 'یزد', city: 'یزد', address: 'بازار خان، راسته زرگرها، پلاک ۸', postalCode: '8915713111', shopPhone: '035-36270500' };
+  // درخواست همکاری بدون نشانی و اعتبار پروانه پذیرفته نمی‌شود
+  assert.equal((await call('shop', '/me/profile', { ...biz, postalCode: '' })).json.field, 'postalCode');
+  assert.equal((await call('shop', '/me/profile', { ...biz, birthDate: '1395/01/01' })).json.field, 'birthDate');
+  assert.equal((await call('shop', '/me/profile', { ...biz, licenseExpiry: '1400/01/01' })).json.field, 'licenseExpiry');
+  const prof = await call('shop', '/me/profile', biz);
+  assert.equal(prof.status, 200, JSON.stringify(prof.json));
   assert.equal(prof.json.user.status, 'pending');
+  assert.equal(prof.json.user.fullName, 'علی رضایی');
+  assert.equal(prof.json.user.shopPhone, '03536270500');
   assert.equal(prof.json.user.tier, 'retail');
 
   // admin approves
@@ -152,8 +160,8 @@ test('shop: product page data, cart order, admin notify settings', async () => {
   assert.ok(!one.json.related.some((p) => p.id === first.id));
   assert.equal((await call('anon', '/products/nope')).status, 404);
 
-  // ورود: موبایل و کد ملی باید با هم بخوانند
-  assert.equal((await call('buyer', '/auth/otp', { mobile: '09125556677' })).status, 400);
+  // ورود فقط با موبایل ممکن است؛ اگر کد ملی هم فرستاده شود باید با موبایل بخواند
+  assert.equal((await call('buyer', '/auth/otp', { mobile: '09125556677' })).status, 200);
   assert.equal((await call('buyer', '/auth/otp', { mobile: '09125556677', nationalCode: '0499370899' })).status, 400);
   assert.equal((await call('buyer', '/auth/otp', { mobile: '09129990000', nationalCode: '1000000028' })).status, 409);
   const o = await call('buyer', '/auth/otp', { mobile: '09125556677', nationalCode: '1000000028' });
@@ -372,7 +380,7 @@ test('dashboard trading switches close buy and sell separately; coin entry uses 
   await call('admin', '/admin/login', { password: 'secret-admin' });
   const o = await call('tr', '/auth/otp', { mobile: '09127778899', nationalCode: '0012345679', acceptTerms: true });
   await call('tr', '/auth/verify', { mobile: '09127778899', code: o.json.dev });
-  await call('tr', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0012345679' });
+  await call('tr', '/me/profile', { type: 'retail', fullName: 'مریم احمدی', nationalCode: '0012345679', birthDate: '1370/05/12' });
 
   let s = await call('admin', '/admin/trading', { sellOpen: false });
   assert.deepEqual(s.json, { tradingOpen: true, buyOpen: true, sellOpen: false });

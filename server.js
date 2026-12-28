@@ -30,6 +30,7 @@ if (config.insecureSecrets) {
 }
 // تصویرهای پنل مدیریت (محصول، رسانه، بنر) بزرگ‌تر از بقیه درخواست‌ها هستند
 app.use('/api/admin', express.json({ limit: '2mb' }));
+app.use('/api/me/license-doc', express.json({ limit: '1700kb' }));
 app.use(express.json({ limit: '200kb' }));
 app.use(auth.attachUser);
 

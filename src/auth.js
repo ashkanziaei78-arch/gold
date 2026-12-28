@@ -90,6 +90,9 @@ async function attachUser(req, _res, next) {
     const c = parseCookies(req);
     const p = readToken(c[COOKIE]);
     req.user = p ? await store.get().get('user', p.uid) : null;
+    // «خروج از همه دستگاه‌ها» نسخه نشست را بالا می‌برد و کوکی‌های قدیمی باطل می‌شوند
+    if (req.user && (p.sv || 0) !== (req.user.sv || 0)) req.user = null;
+    if (req.user && req.user.blocked) req.user = null;
     const a = readToken(c[ADMIN_COOKIE]);
     // مدیر: ورود با رمز اصلی یا کاربری که نقش admin دارد
     // توکن مدیر به اثر انگشت رمز فعلی بسته است: با تغییر ADMIN_PASSWORD همه نشست‌های قبلی باطل می‌شوند

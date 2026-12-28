@@ -17,7 +17,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#003336">
   <script src="/js/theme.js?v=0b321d4ead"></script>
-  <link rel="stylesheet" href="/css/style.css?v=c883bddde9">
+  <link rel="stylesheet" href="/css/style.css?v=6225fa4121">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
@@ -26,135 +26,310 @@
     <div class="wrap narrow" id="acct-wrap">
       <div id="steps"></div>
 
-      <!-- داشبورد مشتری (پس از تکمیل حساب) -->
-      <section class="dash-head" id="dash-head" hidden>
-        <div class="dh-id">
-          <span class="dh-av" id="dh-av" aria-hidden="true"></span>
-          <div>
-            <h1 class="kufi" id="dh-name">حساب من</h1>
-            <p class="dh-meta"><span class="badge" id="dh-type"></span><span class="num" dir="ltr" id="dh-mobile"></span></p>
+      <!-- ورود یا ثبت‌نام: موبایل ← کد تأیید -->
+      <section class="auth" id="auth" hidden>
+        <div class="auth-card">
+          <div class="auth-tabs" role="tablist" aria-label="نوع حساب">
+            <button type="button" role="tab" id="tab-retail" data-intent="retail" aria-selected="true">مشتری</button>
+            <button type="button" role="tab" id="tab-licensed" data-intent="licensed" aria-selected="false">همکار دارای پروانه</button>
           </div>
-        </div>
-        <dl class="dh-stats">
-          <div><dt>در جریان</dt><dd class="num" id="st-active">—</dd></div>
-          <div><dt>انجام‌شده</dt><dd class="num" id="st-done">—</dd></div>
-          <div><dt>جمع خریدهای انجام‌شده</dt><dd><b class="num" id="st-sum">—</b> <small>تومان</small></dd></div>
-        </dl>
-        <div class="dh-acts">
-          <a class="btn btn-ghost btn-sm" href="/shop">محصولات</a>
-          <button class="btn btn-ghost btn-sm" type="button" id="edit-profile">مشخصات حساب</button>
-          <button class="btn btn-ghost btn-sm" type="button" id="dash-logout">خروج</button>
-        </div>
-      </section>
-      <div id="status-line"></div>
+          <ol class="auth-steps" aria-label="مراحل ورود">
+            <li id="as-1" aria-current="step"><span class="num">۱</span>موبایل</li>
+            <li id="as-2"><span class="num">۲</span>کد تأیید</li>
+            <li id="as-3"><span class="num">۳</span>مشخصات</li>
+          </ol>
 
-      <!-- انتخاب نوع مشتری (قبل از ورود) -->
-      <section class="panel pick" id="pick" hidden>
-        <h2 class="kufi">نوع حساب خود را انتخاب کنید</h2>
-        <p class="muted">قیمت و شرایط معامله برای هر گروه جداست؛ بعداً هم می‌توانید آن را تغییر دهید.</p>
-        <div class="pick-grid">
-          <a class="pick-card" href="?type=retail" data-type="retail">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
-            <b>مشتریان بدون مجوز</b>
-            <span>خرید شخصی سکه، شمش و طلا با نرخ مصرف‌کننده؛ فعال‌سازی فوری.</span>
-          </a>
-          <a class="pick-card licensed" href="?type=licensed" data-type="licensed">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-            <b>همکاران دارای پروانه</b>
-            <span>طلافروشان و واحدهای صنفی؛ نرخ همکاری پس از تأیید پروانه کسب.</span>
-          </a>
-        </div>
-      </section>
-
-      <!-- ورود -->
-      <section class="panel" id="login" hidden>
-        <h2>ورود یا ثبت‌نام</h2>
-        <p class="muted">شماره موبایل و کد ملی خود را وارد کنید. شماره باید به نام خودتان باشد؛ سپس کد تأیید پیامک می‌شود.</p>
-        <p class="picked" id="picked" hidden></p>
-        <form id="otp-form" novalidate>
-          <div class="grid2">
-            <div class="field"><label for="mobile">شماره موبایل</label><input id="mobile" class="ltr num" inputmode="numeric" autocomplete="tel" placeholder="09121234567" maxlength="13" required></div>
-            <div class="field"><label for="login-nc">کد ملی</label><input id="login-nc" class="ltr num" inputmode="numeric" maxlength="10" placeholder="۱۰ رقم" required></div>
-          </div>
-          <label class="check terms-check"><input type="checkbox" id="accept-terms"> <span><a href="/terms" target="_blank" rel="noopener">قوانین و مقررات</a> را خوانده‌ام و می‌پذیرم.</span></label>
-          <button class="btn btn-primary" type="submit">ارسال کد تأیید</button>
-        </form>
-        <form id="code-form" hidden novalidate>
-          <div class="field"><label for="otp">کد تأیید پیامک‌شده</label><input id="otp" class="ltr num" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required></div>
-          <button class="btn btn-primary" type="submit">ورود</button>
-          <button class="btn btn-ghost" type="button" id="change-mobile">تغییر شماره</button>
-        </form>
-        <div id="login-msg"></div>
-      </section>
-
-      <!-- پروفایل -->
-      <section class="panel" id="profile" hidden>
-        <div class="profile-top"><h2>مشخصات حساب</h2><button class="dlg-x" type="button" id="profile-close" aria-label="بستن" hidden>×</button></div>
-        <form id="profile-form" novalidate>
-          <fieldset class="choice bare" id="type-choice">
-            <legend class="sr">نوع حساب</legend>
-            <label><input type="radio" name="type" value="retail" checked> <b>مشتری بدون مجوز</b><small>خرید شخصی؛ نرخ مصرف‌کننده</small></label>
-            <label><input type="radio" name="type" value="licensed"> <b>همکار دارای پروانه کسب</b><small>واحد صنفی؛ نرخ همکاری پس از تأیید</small></label>
-          </fieldset>
-          <div class="grid2">
-            <div class="field"><label for="fullName">نام و نام خانوادگی</label><input id="fullName" name="fullName" autocomplete="name" required></div>
-            <div class="field"><label for="nationalCode">کد ملی</label><input id="nationalCode" name="nationalCode" class="ltr num" inputmode="numeric" maxlength="10" required><small class="hint" id="nc-hint" hidden>کد ملی پس از ورود ثابت است.</small></div>
-            <div class="field"><label for="city">شهر</label><input id="city" name="city"></div>
-          </div>
-          <div id="licensed-fields" hidden>
-            <div class="grid2">
-              <div class="field"><label for="shopName">نام واحد صنفی</label><input id="shopName" name="shopName"></div>
-              <div class="field"><label for="licenseNumber">شماره پروانه کسب</label><input id="licenseNumber" name="licenseNumber" class="ltr num"></div>
-              <div class="field"><label for="guild">اتحادیه</label><input id="guild" name="guild" placeholder="طلا و جواهر"></div>
-              <div class="field"><label for="economicCode">کد اقتصادی (اختیاری)</label><input id="economicCode" name="economicCode" class="ltr num"></div>
+          <form id="otp-form" novalidate>
+            <h1 class="auth-title" id="auth-title">ورود یا ثبت‌نام</h1>
+            <p class="auth-lead" id="auth-lead">با شماره موبایلی وارد شوید که به نام خودتان است. اگر حساب ندارید، با همین شماره ساخته می‌شود.</p>
+            <div class="field">
+              <label for="mobile">شماره موبایل</label>
+              <input id="mobile" class="ltr num big" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="۰۹۱۲ ۱۲۳ ۴۵۶۷" maxlength="14" required aria-describedby="login-msg">
             </div>
-            <div class="field"><label for="address">نشانی واحد صنفی</label><input id="address" name="address"></div>
-          </div>
-          <button class="btn btn-primary" type="submit">ذخیره مشخصات</button>
-          <button class="btn btn-ghost" type="button" id="logout">خروج از حساب</button>
-        </form>
-        <div id="profile-msg"></div>
-      </section>
+            <button class="btn btn-primary btn-block" type="submit">دریافت کد تأیید</button>
+          </form>
 
-      <div class="dash-grid" id="dash-grid" hidden>
-      <!-- سفارش -->
-      <section class="panel dash-card" id="order" hidden>
-        <h2>ثبت سفارش سکه و طلا</h2>
-        <form id="order-form" novalidate>
-          <fieldset class="choice bare">
-            <legend class="sr">نوع معامله</legend>
-            <label><input type="radio" name="side" value="buy" checked> <b>می‌خواهم بخرم</b><small>به قیمت «فروش به شما»</small></label>
-            <label><input type="radio" name="side" value="sell"> <b>می‌خواهم بفروشم</b><small>به قیمت «خرید از شما»</small></label>
-          </fieldset>
-          <div class="grid2">
-            <div class="field"><label for="item">قلم</label><select id="item" name="item"></select></div>
-            <div class="field"><label for="qty" id="qty-label">تعداد</label><input id="qty" name="qty" class="ltr num" inputmode="decimal" value="1"></div>
-          </div>
-          <div class="summary-box" aria-live="polite">قیمت واحد: <span class="num" id="unit-price">—</span> تومان<br>مبلغ کل: <strong class="num" id="total">—</strong> تومان</div>
-          <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
-          <button class="btn btn-gold" type="submit">ثبت سفارش</button>
-        </form>
-        <div id="order-msg"></div>
-      </section>
-      <section class="panel dash-card" id="my-orders" hidden tabindex="-1">
-        <div class="dash-card-head"><h2>سفارش‌های من</h2><span class="muted" id="orders-count"></span></div>
-        <div id="orders-msg" aria-live="polite"></div>
-        <div class="orders-scroll">
-          <ul class="olist" id="orders-body"></ul>
-          <details class="o-archive" id="orders-archive" hidden>
-            <summary>سفارش‌های تکمیل‌شده و لغوشده <span class="num" id="archive-count"></span></summary>
-            <ul class="olist" id="orders-done"></ul>
-          </details>
+          <form id="code-form" hidden novalidate>
+            <h1 class="auth-title">کد تأیید را وارد کنید</h1>
+            <p class="auth-lead">کد ۵ رقمی به شماره <b class="num" dir="ltr" id="sent-to"></b> پیامک شد. <button class="link-btn" type="button" id="change-mobile">ویرایش شماره</button></p>
+            <div class="field">
+              <label for="otp">کد تأیید</label>
+              <input id="otp" class="ltr num big otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required aria-describedby="login-msg">
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">تأیید و ورود</button>
+            <p class="resend"><span id="resend-wait">ارسال دوباره کد تا <b class="num" dir="ltr" id="resend-t"></b></span><button class="link-btn" type="button" id="resend" hidden>ارسال دوباره کد</button></p>
+          </form>
+          <div id="login-msg" aria-live="polite"></div>
         </div>
-      </section>
-      </div>
-      <dialog class="dlg" id="profile-dlg" aria-labelledby="profile-dlg-title"><h2 class="sr" id="profile-dlg-title">مشخصات حساب</h2></dialog>
 
+        <aside class="auth-side" id="auth-side-retail">
+          <h2>چرا حساب کاربری؟</h2>
+          <ul class="tick-list">
+            <li>خرید و فروش سکه، شمش و طلا با نرخ لحظه‌ای</li>
+            <li>پیگیری مرحله‌به‌مرحله سفارش و پرداخت آنلاین</li>
+            <li>واریز وجه فروش به حساب بانکی به نام خودتان</li>
+            <li>استعلام اصالت سکه‌های خریداری‌شده</li>
+          </ul>
+          <p class="muted-s">ثبت‌نام فقط یک بار انجام می‌شود: نام، کد ملی و تاریخ تولد. دفعه‌های بعد فقط موبایل و کد پیامکی.</p>
+        </aside>
+        <aside class="auth-side" id="auth-side-licensed" hidden>
+          <h2>حساب همکاری برای طلافروشان</h2>
+          <ul class="tick-list">
+            <li>نرخ همکاری برای واحدهای صنفی دارای پروانه کسب</li>
+            <li>تأیید پروانه توسط کارشناس، معمولاً در همان روز کاری</li>
+            <li>ثبت سفارش عمده و پیگیری آنلاین</li>
+          </ul>
+          <p class="muted-s">برای ثبت‌نام این‌ها را آماده کنید: شماره و تاریخ اعتبار پروانه کسب، نشانی و کد پستی واحد صنفی و یک عکس خوانا از پروانه.</p>
+        </aside>
+      </section>
+
+      <!-- تکمیل ثبت‌نام (فقط یک بار) -->
+      <section class="panel onboard" id="onboard" hidden>
+        <header class="ob-head">
+          <h1 class="kufi" id="ob-title">تکمیل ثبت‌نام</h1>
+          <p class="muted" id="ob-lead">این اطلاعات فقط یک بار گرفته می‌شود و باید با کارت ملی شما یکی باشد.</p>
+        </header>
+        <form id="reg-form" novalidate>
+          <fieldset class="fs" id="fs-person">
+            <legend>مشخصات فردی</legend>
+            <div class="grid2">
+              <div class="field"><label for="r-first">نام</label><input id="r-first" name="firstName" autocomplete="given-name" required></div>
+              <div class="field"><label for="r-last">نام خانوادگی</label><input id="r-last" name="lastName" autocomplete="family-name" required></div>
+              <div class="field"><label for="r-nc">کد ملی</label><input id="r-nc" name="nationalCode" class="ltr num" inputmode="numeric" maxlength="10" required><small class="hint" id="r-nc-hint">۱۰ رقم، بدون خط تیره</small></div>
+              <div class="field"><span class="label" id="r-bd-l">تاریخ تولد</span>
+                <div class="date3" role="group" aria-labelledby="r-bd-l" data-date="birthDate">
+                  <select aria-label="روز" data-part="d"></select><select aria-label="ماه" data-part="m"></select><select aria-label="سال" data-part="y"></select>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="fs" id="fs-biz" hidden>
+            <legend>اطلاعات واحد صنفی</legend>
+            <div class="grid2">
+              <div class="field"><label for="r-shop">نام واحد صنفی</label><input id="r-shop" name="shopName" autocomplete="organization"></div>
+              <div class="field"><label for="r-guild">صنف / اتحادیه</label><input id="r-guild" name="guild" value="طلا و جواهر"></div>
+              <div class="field"><label for="r-lic">شماره پروانه کسب</label><input id="r-lic" name="licenseNumber" class="ltr num" inputmode="numeric"></div>
+              <div class="field"><span class="label" id="r-exp-l">تاریخ اعتبار پروانه</span>
+                <div class="date3" role="group" aria-labelledby="r-exp-l" data-date="licenseExpiry" data-future="1">
+                  <select aria-label="روز" data-part="d"></select><select aria-label="ماه" data-part="m"></select><select aria-label="سال" data-part="y"></select>
+                </div>
+              </div>
+              <div class="field"><label for="r-prov">استان</label><select id="r-prov" name="province"><option value="">انتخاب کنید</option></select></div>
+              <div class="field"><label for="r-city">شهر</label><input id="r-city" name="city" autocomplete="address-level2"></div>
+            </div>
+            <div class="field"><label for="r-addr">نشانی واحد صنفی</label><input id="r-addr" name="address" autocomplete="street-address" placeholder="خیابان، پاساژ، پلاک"></div>
+            <div class="grid2">
+              <div class="field"><label for="r-postal">کد پستی</label><input id="r-postal" name="postalCode" class="ltr num" inputmode="numeric" maxlength="10" autocomplete="postal-code"></div>
+              <div class="field"><label for="r-phone">تلفن ثابت (اختیاری)</label><input id="r-phone" name="shopPhone" class="ltr num" inputmode="tel" placeholder="03512345678"></div>
+              <div class="field"><label for="r-eco">کد اقتصادی (اختیاری)</label><input id="r-eco" name="economicCode" class="ltr num" inputmode="numeric"></div>
+            </div>
+            <div class="field doc-field">
+              <span class="label">عکس پروانه کسب</span>
+              <label class="doc-drop" for="r-doc"><img id="r-doc-prev" alt="" hidden><span id="r-doc-txt">عکس واضح از روی پروانه را انتخاب کنید (JPG یا PNG)</span></label>
+              <input id="r-doc" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
+              <small class="hint">فقط کارشناس ملک ثابت این تصویر را می‌بیند.</small>
+            </div>
+          </fieldset>
+
+          <label class="check terms-check" id="r-terms-row"><input type="checkbox" id="r-terms" name="acceptTerms"> <span><a href="/terms" target="_blank" rel="noopener">قوانین و مقررات</a> و <a href="/terms#privacy" target="_blank" rel="noopener">حریم شخصی</a> را خوانده‌ام و می‌پذیرم.</span></label>
+          <div class="form-acts">
+            <button class="btn btn-primary" type="submit" id="reg-submit">ثبت و ادامه</button>
+            <button class="btn btn-ghost" type="button" data-logout>خروج</button>
+          </div>
+          <div id="reg-msg" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <!-- پنل کاربری -->
+      <div class="udash" id="dash" hidden>
+        <section class="dash-head" id="dash-head">
+          <div class="dh-id">
+            <span class="dh-av" id="dh-av" aria-hidden="true"></span>
+            <div>
+              <h1 class="kufi" id="dh-name">حساب من</h1>
+              <p class="dh-meta"><span class="badge" id="dh-type"></span><span class="num" dir="ltr" id="dh-mobile"></span></p>
+            </div>
+          </div>
+          <dl class="dh-stats">
+            <div><dt>سفارش در جریان</dt><dd class="num" id="st-active">—</dd></div>
+            <div><dt>انجام‌شده</dt><dd class="num" id="st-done">—</dd></div>
+            <div><dt>جمع خریدهای انجام‌شده</dt><dd><b class="num" id="st-sum">—</b> <small>تومان</small></dd></div>
+          </dl>
+        </section>
+
+        <nav class="utabs" aria-label="بخش‌های حساب" id="utabs">
+          <a href="#overview" data-tab="overview">پیشخوان</a>
+          <a href="#orders" data-tab="orders">سفارش‌ها <span class="count" id="n-open" hidden></span></a>
+          <a href="#profile" data-tab="profile">مشخصات من</a>
+          <a href="#wallet" data-tab="wallet">نشانی و حساب بانکی</a>
+          <a href="#partner" data-tab="partner" id="tab-partner">همکاری</a>
+          <a href="#security" data-tab="security">امنیت</a>
+        </nav>
+        <div id="status-line"></div>
+
+        <!-- پیشخوان -->
+        <div class="upane" data-pane="overview">
+          <div class="todo-strip" id="todo" hidden></div>
+          <div class="dash-grid">
+            <section class="panel dash-card" id="order">
+              <h2>ثبت سفارش سکه و طلا</h2>
+              <form id="order-form" novalidate>
+                <fieldset class="choice bare">
+                  <legend class="sr">نوع معامله</legend>
+                  <label><input type="radio" name="side" value="buy" checked> <b>می‌خواهم بخرم</b><small>به قیمت «فروش به شما»</small></label>
+                  <label><input type="radio" name="side" value="sell"> <b>می‌خواهم بفروشم</b><small>به قیمت «خرید از شما»</small></label>
+                </fieldset>
+                <div class="grid2">
+                  <div class="field"><label for="item">قلم</label><select id="item" name="item"></select></div>
+                  <div class="field"><label for="qty" id="qty-label">تعداد</label><input id="qty" name="qty" class="ltr num" inputmode="decimal" value="1"></div>
+                </div>
+                <div class="summary-box" aria-live="polite">قیمت واحد: <span class="num" id="unit-price">—</span> تومان<br>مبلغ کل: <strong class="num" id="total">—</strong> تومان</div>
+                <p class="o-note" id="sell-note" hidden>مبلغ فروش پس از تحویل و بررسی طلا به شبای ثبت‌شده شما واریز می‌شود.</p>
+                <div class="field"><label for="note">توضیحات (اختیاری)</label><textarea id="note" name="note" rows="2"></textarea></div>
+                <button class="btn btn-gold" type="submit">ثبت سفارش</button>
+              </form>
+              <div id="order-msg" aria-live="polite"></div>
+            </section>
+            <section class="panel dash-card" id="recent">
+              <div class="dash-card-head"><h2>سفارش‌های در جریان</h2><a class="more" href="#orders">همه سفارش‌ها</a></div>
+              <ul class="olist" id="recent-body"></ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- سفارش‌ها -->
+        <div class="upane" data-pane="orders" hidden>
+          <section class="panel dash-card" id="my-orders" tabindex="-1">
+            <div class="dash-card-head"><h2>سفارش‌های من</h2><span class="muted" id="orders-count"></span></div>
+            <div id="orders-msg" aria-live="polite"></div>
+            <ul class="olist" id="orders-body"></ul>
+            <details class="o-archive" id="orders-archive" hidden>
+              <summary>سفارش‌های تکمیل‌شده و لغوشده <span class="num" id="archive-count"></span></summary>
+              <ul class="olist" id="orders-done"></ul>
+            </details>
+          </section>
+        </div>
+
+        <!-- مشخصات من -->
+        <div class="upane" data-pane="profile" hidden>
+          <section class="panel">
+            <h2>مشخصات من</h2>
+            <form id="me-form" novalidate>
+              <div class="grid2">
+                <div class="field"><label for="m-first">نام</label><input id="m-first" name="firstName" autocomplete="given-name"></div>
+                <div class="field"><label for="m-last">نام خانوادگی</label><input id="m-last" name="lastName" autocomplete="family-name"></div>
+                <div class="field"><label for="m-nc">کد ملی</label><input id="m-nc" class="ltr num" readonly><small class="hint">برای اصلاح کد ملی با پشتیبانی تماس بگیرید.</small></div>
+                <div class="field"><label for="m-mobile">شماره موبایل</label><input id="m-mobile" class="ltr num" readonly><small class="hint">شماره تأییدشده با پیامک</small></div>
+                <div class="field"><span class="label" id="m-bd-l">تاریخ تولد</span>
+                  <div class="date3" role="group" aria-labelledby="m-bd-l" data-date="birthDate">
+                    <select aria-label="روز" data-part="d"></select><select aria-label="ماه" data-part="m"></select><select aria-label="سال" data-part="y"></select>
+                  </div>
+                </div>
+                <div class="field"><label for="m-email">ایمیل (اختیاری)</label><input id="m-email" name="email" type="email" class="ltr" autocomplete="email"></div>
+              </div>
+              <button class="btn btn-primary" type="submit">ذخیره تغییرات</button>
+              <div id="me-msg" aria-live="polite"></div>
+            </form>
+          </section>
+        </div>
+
+        <!-- نشانی و حساب بانکی -->
+        <div class="upane" data-pane="wallet" hidden>
+          <div class="dash-grid even">
+            <section class="panel" id="bank-card">
+              <h2>حساب بانکی (شبا)</h2>
+              <p class="muted">برای واریز مبلغ وقتی طلا یا سکه به ما می‌فروشید. حساب باید <b>به نام خودتان</b> باشد؛ به حساب شخص دیگر واریز نمی‌شود.</p>
+              <div class="bank-now" id="bank-now" hidden></div>
+              <form id="bank-form" novalidate>
+                <div class="field"><label for="b-sheba">شماره شبا</label>
+                  <div class="iban"><span dir="ltr">IR</span><input id="b-sheba" name="sheba" class="ltr num" inputmode="numeric" maxlength="30" placeholder="۲۴ رقم" autocomplete="off"></div>
+                  <small class="hint" id="b-bank"></small></div>
+                <button class="btn btn-primary" type="submit">ثبت شبا</button>
+                <div id="bank-msg" aria-live="polite"></div>
+              </form>
+            </section>
+            <section class="panel" id="addr-card">
+              <h2>نشانی تحویل</h2>
+              <p class="muted">برای ارسال سفارش‌های فروشگاه با پست بیمه‌شده. هنگام پرداخت هم می‌توانید تغییرش دهید.</p>
+              <form id="addr-form" novalidate>
+                <div class="grid2">
+                  <div class="field"><label for="a-prov">استان</label><select id="a-prov" name="province"><option value="">انتخاب کنید</option></select></div>
+                  <div class="field"><label for="a-city">شهر</label><input id="a-city" name="city" autocomplete="address-level2"></div>
+                </div>
+                <div class="field"><label for="a-addr">نشانی</label><input id="a-addr" name="address" autocomplete="street-address" placeholder="خیابان، کوچه"></div>
+                <div class="grid3">
+                  <div class="field"><label for="a-plaque">پلاک</label><input id="a-plaque" name="plaque" class="ltr num" inputmode="numeric"></div>
+                  <div class="field"><label for="a-unit">واحد</label><input id="a-unit" name="unit" class="ltr num" inputmode="numeric"></div>
+                  <div class="field"><label for="a-postal">کد پستی</label><input id="a-postal" name="postalCode" class="ltr num" inputmode="numeric" maxlength="10" autocomplete="postal-code"></div>
+                </div>
+                <div class="grid2">
+                  <div class="field"><label for="a-recv">نام گیرنده</label><input id="a-recv" name="receiver" autocomplete="name"></div>
+                  <div class="field"><label for="a-phone">موبایل گیرنده</label><input id="a-phone" name="phone" class="ltr num" inputmode="tel" autocomplete="tel"></div>
+                </div>
+                <button class="btn btn-primary" type="submit">ذخیره نشانی</button>
+                <div id="addr-msg" aria-live="polite"></div>
+              </form>
+            </section>
+          </div>
+        </div>
+
+        <!-- همکاری -->
+        <div class="upane" data-pane="partner" hidden>
+          <section class="panel" id="partner-card">
+            <h2 id="pt-title">حساب همکاری</h2>
+            <div id="pt-status"></div>
+            <p class="muted" id="pt-lead"></p>
+            <form id="biz-form" novalidate>
+              <div class="grid2">
+                <div class="field"><label for="z-shop">نام واحد صنفی</label><input id="z-shop" name="shopName" autocomplete="organization"></div>
+                <div class="field"><label for="z-guild">صنف / اتحادیه</label><input id="z-guild" name="guild"></div>
+                <div class="field"><label for="z-lic">شماره پروانه کسب</label><input id="z-lic" name="licenseNumber" class="ltr num" inputmode="numeric"></div>
+                <div class="field"><span class="label" id="z-exp-l">تاریخ اعتبار پروانه</span>
+                  <div class="date3" role="group" aria-labelledby="z-exp-l" data-date="licenseExpiry" data-future="1">
+                    <select aria-label="روز" data-part="d"></select><select aria-label="ماه" data-part="m"></select><select aria-label="سال" data-part="y"></select>
+                  </div>
+                </div>
+                <div class="field"><label for="z-prov">استان</label><select id="z-prov" name="province"><option value="">انتخاب کنید</option></select></div>
+                <div class="field"><label for="z-city">شهر</label><input id="z-city" name="city"></div>
+              </div>
+              <div class="field"><label for="z-addr">نشانی واحد صنفی</label><input id="z-addr" name="address"></div>
+              <div class="grid3">
+                <div class="field"><label for="z-postal">کد پستی</label><input id="z-postal" name="postalCode" class="ltr num" inputmode="numeric" maxlength="10"></div>
+                <div class="field"><label for="z-phone">تلفن ثابت</label><input id="z-phone" name="shopPhone" class="ltr num" inputmode="tel"></div>
+                <div class="field"><label for="z-eco">کد اقتصادی</label><input id="z-eco" name="economicCode" class="ltr num" inputmode="numeric"></div>
+              </div>
+              <div class="field doc-field">
+                <span class="label">عکس پروانه کسب</span>
+                <label class="doc-drop" for="z-doc"><img id="z-doc-prev" alt="" hidden><span id="z-doc-txt">عکس واضح از روی پروانه را انتخاب کنید</span></label>
+                <input id="z-doc" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
+                <small class="hint">فقط کارشناس ملک ثابت این تصویر را می‌بیند. هر تغییر در پروانه نیاز به تأیید دوباره دارد.</small>
+              </div>
+              <button class="btn btn-primary" type="submit" id="biz-submit">ارسال برای بررسی</button>
+              <div id="biz-msg" aria-live="polite"></div>
+            </form>
+          </section>
+        </div>
+
+        <!-- امنیت -->
+        <div class="upane" data-pane="security" hidden>
+          <section class="panel">
+            <h2>امنیت حساب</h2>
+            <dl class="kv-list" id="sec-info"></dl>
+            <p class="muted">ورود فقط با کد پیامکی انجام می‌شود و رمز عبور ندارید. کد ورود را به هیچ‌کس، حتی کسی که خود را کارمند ما معرفی می‌کند، نگویید.</p>
+            <div class="form-acts">
+              <button class="btn btn-ghost" type="button" data-logout>خروج از این دستگاه</button>
+              <button class="btn btn-crimson" type="button" id="logout-all">خروج از همه دستگاه‌ها</button>
+            </div>
+            <div id="sec-msg" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
   <footer id="site-footer" class="site-footer"></footer>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/account.js?v=be96949437"></script>
+  <script src="/js/account.js?v=c62a6c9e7e"></script>
 </body>
 </html>

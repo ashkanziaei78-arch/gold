@@ -46,7 +46,7 @@
   (async () => {
     $('#steps').innerHTML = steps(2);
     const s = await renderChrome();
-    if (!s.user) { location.replace('/account?next=' + encodeURIComponent('/checkout')); return; }
+    if (!s.user || !s.user.type || s.user.status === 'incomplete') { location.replace('/account?next=' + encodeURIComponent('/checkout')); return; }
     $('#province').insertAdjacentHTML('beforeend', (s.provinces || []).map((p) => `<option>${esc(p)}</option>`).join(''));
     try { products = (await api('/products')).products; } catch (err) { $('#co-loading').textContent = err.message; return; }
     $('#co-loading').hidden = true;

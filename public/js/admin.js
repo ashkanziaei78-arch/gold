@@ -41,7 +41,7 @@
 
     $('#todo-users').innerHTML = lic.slice(0, 6).map((u) => `<li>
         <div><b>${esc(u.fullName || u.mobile)}</b><span>${esc(u.shopName || '')} · پروانه <span class="num">${esc(u.licenseNumber || '—')}</span></span></div>
-        <div class="acts"><button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button><button class="btn btn-ink-outline btn-xs" data-user="${esc(u.id)}" data-status="rejected">رد</button></div>
+        <div class="acts"><button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button><button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده و رد</button></div>
       </li>`).join('') || '<li class="none">پروانه‌ای منتظر بررسی نیست.</li>';
 
     const p = d.price;
@@ -166,21 +166,66 @@
 
   // ---------- کاربران ----------
   function renderUsers() {
-    const groups = { all: 'همه', pendingLic: 'پروانه در انتظار', licensed: 'دارای پروانه', retail: 'بدون مجوز', admin: 'مدیران' };
-    const match = (u, k) => k === 'all' || (k === 'pendingLic' ? u.type === 'licensed' && u.status === 'pending' : k === 'admin' ? u.role === 'admin' : u.type === k);
+    const groups = { all: 'همه', pendingLic: 'پروانه در انتظار', rejected: 'رد شده', licensed: 'دارای پروانه', retail: 'مشتری', incomplete: 'ثبت‌نام ناقص', admin: 'مدیران' };
+    const match = (u, k) => k === 'all' || (k === 'pendingLic' ? u.type === 'licensed' && u.status === 'pending'
+      : k === 'rejected' ? u.status === 'rejected' : k === 'incomplete' ? (!u.type || u.status === 'incomplete')
+      : k === 'admin' ? u.role === 'admin' : u.type === k && u.status !== 'incomplete');
     $('#user-filter').innerHTML = Object.entries(groups).map(([k, v]) => `<button type="button" aria-pressed="${view.user === k}" data-uf="${k}">${v} <span class="num">${fmt(data.users.filter((u) => match(u, k)).length)}</span></button>`).join('');
     const q = norm(view.userQ);
     const rows = data.users.filter((u) => match(u, view.user) && (!q || norm([u.fullName, u.mobile, u.nationalCode, u.shopName, u.licenseNumber].join(' ')).includes(q)));
     $('#users-body').innerHTML = rows.map((u) => `<tr>
-      <td><b>${esc(u.fullName || '—')}</b>${u.city ? `<span class="sub">${esc(u.city)}</span>` : ''}</td>
+      <td><button class="linkish" type="button" data-file="${esc(u.id)}"><b>${esc(u.fullName || 'بدون نام')}</b></button>${u.city ? `<span class="sub">${esc(u.city)}</span>` : ''}${u.licenseDoc ? '<span class="sub">عکس پروانه دارد</span>' : ''}</td>
       <td class="num">${esc(u.mobile)}<span class="sub">${esc(u.nationalCode || '')}</span></td>
-      <td>${u.type === 'licensed' ? `دارای پروانه<span class="sub">${esc(u.shopName || '')} · <span class="num">${esc(u.licenseNumber || '')}</span></span>` : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
+      <td>${u.status === 'incomplete' ? `<span class="muted-s">ثبت‌نام ناقص${u.wantsPartner || u.type === 'licensed' ? ' (همکار)' : ''}</span>` : u.type === 'licensed' ? `دارای پروانه<span class="sub">${esc(u.shopName || '')} · <span class="num">${esc(u.licenseNumber || '')}</span></span>` : u.type === 'retail' ? 'بدون مجوز' : '—'}</td>
       <td><span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status)}</span></td>
       <td>${u.role === 'admin' ? '<span class="badge admin">مدیر</span>' : '<span class="muted-s">کاربر</span>'}</td>
-      <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}${u.type === 'licensed' && u.status === 'pending' ? `<button class="btn btn-ink-outline btn-xs" data-user="${esc(u.id)}" data-status="rejected">رد</button>` : ''}
+      <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}<button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده</button>
         ${u.role === 'admin' ? `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</div></td></tr>`).join('')
       || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
   }
+
+  // ---------- پرونده کاربر ----------
+  const ufile = $('#ufile');
+  let fileUser = null;
+  const kv = (rows) => `<dl class="kv-list">${rows.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  async function openFile(id) {
+    fileUser = id;
+    $('#uf-body').innerHTML = '<p class="muted-s">در حال بارگذاری…</p>'; $('#uf-msg').innerHTML = ''; $('#uf-note').value = '';
+    $('#uf-review').hidden = true;
+    if (!ufile.open) ufile.showModal();
+    let r;
+    try { r = await api(`/admin/users/${encodeURIComponent(id)}`); } catch (err) { $('#uf-body').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; return; }
+    const u = r.user; const st = r.stats; const sh = u.shipping || {}; const bk = u.bank;
+    $('#uf-title').textContent = u.fullName || 'کاربر بدون نام';
+    $('#uf-sub').innerHTML = `<span class="num">${esc(u.mobile)}</span> · ${u.type === 'licensed' ? 'همکار دارای پروانه' : u.type === 'retail' ? 'مشتری' : 'نوع نامشخص'} · <span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status || '')}</span>`;
+    const ago2 = (t) => (t ? time(t) : '');
+    $('#uf-body').innerHTML = `
+      <div class="uf-stats"><div><b class="num">${fmt(st.orders)}</b><span>سفارش</span></div><div><b class="num">${fmt(st.open)}</b><span>در جریان</span></div><div><b class="num">${fmt(st.bought)}</b><span>خرید انجام‌شده (تومان)</span></div><div><b class="num">${fmt(st.sold)}</b><span>فروش انجام‌شده (تومان)</span></div></div>
+      <div class="uf-grid">
+        <section><h3>مشخصات فردی</h3>${kv([['نام', esc(u.fullName || '—')], ['کد ملی', `<span class="num">${esc(u.nationalCode || '—')}</span>`], ['تاریخ تولد', `<span class="num">${esc(u.birthDate || '—')}</span>`], ['ایمیل', esc(u.email || '')], ['تطابق موبایل و کد ملی', u.identityChecked ? 'استعلام شده' : 'استعلام نشده'], ['پذیرش قوانین', u.termsAccepted ? 'بله' : 'خیر'], ['عضویت', ago2(u.createdAt)], ['آخرین ورود', ago2(u.lastLoginAt)]])}</section>
+        <section><h3>حساب بانکی و نشانی</h3>${bk ? kv([['بانک', esc(bk.bank || '—')], ['شبا', `<span class="num" dir="ltr">${esc(bk.sheba)}</span>`], ['صاحب حساب', esc(bk.owner || '')]]) : '<p class="muted-s">شبا ثبت نشده است.</p>'}
+          ${sh.address ? kv([['نشانی', esc([sh.province, sh.city, sh.address, sh.plaque && 'پلاک ' + sh.plaque, sh.unit && 'واحد ' + sh.unit].filter(Boolean).join('، '))], ['کد پستی', `<span class="num">${esc(sh.postalCode || '')}</span>`], ['گیرنده', esc([sh.receiver, sh.phone].filter(Boolean).join(' · '))]]) : '<p class="muted-s">نشانی تحویل ثبت نشده است.</p>'}</section>
+        ${u.type === 'licensed' || u.shopName ? `<section class="uf-wide"><h3>واحد صنفی و پروانه</h3><div class="uf-lic">${kv([['واحد صنفی', esc(u.shopName || '—')], ['صنف', esc(u.guild || '')], ['شماره پروانه', `<span class="num">${esc(u.licenseNumber || '—')}</span>`], ['اعتبار تا', `<span class="num">${esc(u.licenseExpiry || '—')}</span>`], ['نشانی', esc([u.province, u.city, u.address].filter(Boolean).join('، '))], ['کد پستی', `<span class="num">${esc(u.postalCode || '')}</span>`], ['تلفن ثابت', `<span class="num">${esc(u.shopPhone || '')}</span>`], ['کد اقتصادی', `<span class="num">${esc(u.economicCode || '')}</span>`], ['ارسال برای بررسی', ago2(u.submittedAt)], ['آخرین بررسی', u.reviewedAt ? ago2(u.reviewedAt) + (u.reviewedBy ? ' · ' + esc(u.reviewedBy) : '') : ''], ['یادداشت بررسی', esc(u.reviewNote || '')]])}
+          ${u.licenseDoc ? `<a class="uf-doc" href="/api/admin/users/${esc(u.id)}/license-doc" target="_blank" rel="noopener"><img src="/api/admin/users/${esc(u.id)}/license-doc?t=${encodeURIComponent(u.licenseDocAt || '')}" alt="تصویر پروانه کسب ${esc(u.shopName || '')}"><span>نمایش بزرگ</span></a>` : '<p class="uf-nodoc">عکس پروانه بارگذاری نشده است.</p>'}</div></section>` : ''}
+        <section class="uf-wide"><h3>سفارش‌های اخیر</h3>${r.orders.length ? `<ul class="uf-orders">${r.orders.map((o) => `<li><span>${time(o.createdAt)}</span><span>${o.side === 'sell' ? 'فروش' : 'خرید'} ${esc(o.itemTitle || (o.items ? o.items.length + ' قلم' : ''))}</span><b class="num">${fmt(o.finalTotal || o.total || 0)}</b><span class="badge ${esc(o.status)}">${STATUS[o.status] || esc(o.status)}</span></li>`).join('')}</ul>` : '<p class="muted-s">سفارشی ندارد.</p>'}</section>
+      </div>`;
+    $('#uf-review').hidden = u.type !== 'licensed' || u.status === 'incomplete';
+    $('#uf-review [data-review="approved"]').hidden = u.status === 'approved';
+    if (u.reviewNote) $('#uf-note').value = u.reviewNote;
+  }
+  ufile.addEventListener('click', async (e) => {
+    if (e.target === ufile || e.target.closest('[data-close-file]')) { ufile.close(); return; }
+    const b = e.target.closest('[data-review]'); if (!b) return;
+    const note = $('#uf-note').value.trim();
+    if (b.dataset.review === 'rejected' && note.length < 5) { $('#uf-msg').innerHTML = '<div class="msg error">برای رد کردن، دلیل را بنویسید تا کاربر بداند چه چیزی را اصلاح کند.</div>'; $('#uf-note').focus(); return; }
+    b.disabled = true;
+    try {
+      await api(`/admin/users/${encodeURIComponent(fileUser)}/status`, { body: { status: b.dataset.review, note } });
+      toast(b.dataset.review === 'approved' ? 'پروانه تأیید شد و نرخ همکاری برای کاربر فعال شد.' : 'درخواست رد شد و دلیل در پنل کاربر نمایش داده می‌شود.');
+      ufile.close(); load({ keepSettings: true });
+    } catch (err) { $('#uf-msg').innerHTML = `<div class="msg error">${esc(err.message)}</div>`; }
+    b.disabled = false;
+  });
 
   // ---------- سکه‌ها ----------
   function renderCoins() {
@@ -539,6 +584,8 @@
       } catch (err) { alert(err.message); (nx || cx || tx).disabled = false; }
       return;
     }
+    const fb = e.target.closest('[data-file]');
+    if (fb) { openFile(fb.dataset.file); return; }
     const t = e.target.closest('[data-user]'); const r = e.target.closest('[data-role-user]'); const o = e.target.closest('[data-order-set]');
     try {
       if (t) await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } });

@@ -13,6 +13,7 @@ const identity = require('./identity');
 const smsir = require('./smsir');
 const payment = require('./payment');
 const reports = require('./reports');
+const kyc = require('./kyc');
 const { isValidNationalCode, normalizeMobile, normalizeCoinCode, cleanText, rateLimiter, parseNumber, toEnDigits } = require('./utils');
 
 const router = express.Router();
@@ -45,9 +46,14 @@ const PROVINCES = ['آذربایجان شرقی', 'آذربایجان غربی',
 
 const publicUser = (u) => u && ({
   id: u.id, mobile: u.mobile, type: u.type, status: u.status, fullName: u.fullName,
+  firstName: u.firstName || '', lastName: u.lastName || '', birthDate: u.birthDate || '', email: u.email || '',
   nationalCode: u.nationalCode, shopName: u.shopName, licenseNumber: u.licenseNumber,
-  city: u.city, createdAt: u.createdAt, tier: auth.tierOf(u), role: u.role === 'admin' ? 'admin' : 'user',
-  shipping: u.shipping || null,
+  licenseExpiry: u.licenseExpiry || '', guild: u.guild || '', shopPhone: u.shopPhone || '', economicCode: u.economicCode || '',
+  province: u.province || '', address: u.address || '', postalCode: u.postalCode || '',
+  city: u.city, createdAt: u.createdAt, updatedAt: u.updatedAt, tier: auth.tierOf(u), role: u.role === 'admin' ? 'admin' : 'user',
+  shipping: u.shipping || null, bank: u.bank || null, licenseDoc: !!u.licenseDoc, licenseDocAt: (u.licenseDoc && u.licenseDoc.at) || '',
+  reviewNote: u.reviewNote || '', reviewedAt: u.reviewedAt || '', submittedAt: u.submittedAt || '',
+  termsAccepted: !!u.termsAcceptedAt, identityChecked: !!u.identityChecked, wantsPartner: !!u.wantsPartner,
 });
 // خبر سفارش جدید به مدیر؛ نتیجه روی خود سفارش ذخیره می‌شود و خطای آن سفارش را خراب نمی‌کند
 async function announce(order, settings, event = 'new') {
@@ -218,10 +224,22 @@ async function otpDemoOn() {
   try { return !smsir.canSend(await smsir.settings(st()), 'otp'); } catch { return false; }
 }
 
-// ورود: موبایل و کد ملی با هم گرفته و پیش از ارسال پیامک بررسی می‌شوند
+// ورود و ثبت‌نام: فقط شماره موبایل؛ کد ملی و مشخصات یک بار، پس از تأیید شماره، در «تکمیل ثبت‌نام» گرفته می‌شود.
+// (اگر کد ملی هم فرستاده شود، مثل قبل پیش از ارسال پیامک بررسی می‌شود)
 router.post('/auth/otp', otpIpLimiter, otpLimiter, a(async (req, res) => {
   const mobile = normalizeMobile(req.body.mobile);
   if (!mobile) return res.status(400).json({ error: 'شماره موبایل معتبر نیست (مثال: 09121234567).' });
+  const intent = ['retail', 'licensed'].includes(req.body.type) ? req.body.type : '';
+  if (req.body.nationalCode === undefined || req.body.nationalCode === '') {
+    const demo = await otpDemoOn();
+    let code;
+    try { code = await auth.createOtp(mobile, { type: intent }, { demo }); } catch (e) { return res.status(e.status || 500).json({ error: e.message }); }
+    try {
+      const r = await sms.sendOtp(mobile, code, st());
+      const showCode = r.dev && (!config.onServer || demo);
+      return res.json({ ok: true, dev: showCode ? code : undefined, resendIn: Number(process.env.OTP_COOLDOWN_SECONDS ?? 60) });
+    } catch (e) { return res.status(502).json({ error: e.message }); }
+  }
   const nationalCode = toEnDigits(req.body.nationalCode).trim();
   if (!isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
   const existing = await st().findOne('user', 'mobile', mobile);
@@ -265,8 +283,10 @@ router.post('/auth/verify', rateLimiter({ windowMs: 10 * 60_000, max: 20 }), a(a
   if (otp.identityChecked) user.identityChecked = true;
   if (otp.termsAcceptedAt) user.termsAcceptedAt = otp.termsAcceptedAt;
   if (!user.type && otp.type) user.type = otp.type;
+  if (otp.type === 'licensed' && user.type === 'retail') user.wantsPartner = true;
+  user.lastLoginAt = new Date().toISOString();
   await st().put('user', user.id, user);
-  auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id }));
+  auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id, sv: user.sv || 0 }));
   res.json({ user: publicUser(user) });
 }));
 
@@ -274,40 +294,175 @@ router.post('/auth/logout', (req, res) => {
   auth.setCookie(res, auth.COOKIE, '', 0);
   res.json({ ok: true });
 });
+// خروج از همه دستگاه‌ها: نسخه نشست عوض می‌شود و همه کوکی‌های قبلی باطل می‌شوند
+router.post('/auth/logout-all', auth.requireUser, a(async (req, res) => {
+  const u = req.user; u.sv = (u.sv || 0) + 1;
+  await st().put('user', u.id, u);
+  auth.setCookie(res, auth.COOKIE, '', 0);
+  res.json({ ok: true });
+}));
 
 router.get('/me', auth.requireUser, (req, res) => res.json({ user: publicUser(req.user) }));
 
-// تکمیل پروفایل: همکار دارای مجوز یا مشتری بدون مجوز
+// تکمیل ثبت‌نام و ویرایش مشخصات: مشتری (بدون مجوز) یا همکار دارای پروانه کسب
+const fail = (res, error, field, status = 400) => res.status(status).json({ error, field });
 router.post('/me/profile', auth.requireUser, a(async (req, res) => {
   const b = req.body || {};
-  const type = b.type === 'licensed' ? 'licensed' : 'retail';
-  const fullName = cleanText(b.fullName, 80);
-  const nationalCode = toEnDigits(b.nationalCode).trim();
-  if (fullName.length < 3) return res.status(400).json({ error: 'نام و نام خانوادگی را کامل وارد کنید.' });
-  if (!isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
-  if (req.user.nationalCode && req.user.nationalCode !== nationalCode) return res.status(400).json({ error: 'کد ملی پس از ورود قابل تغییر نیست. برای اصلاح با پشتیبانی تماس بگیرید.' });
-  const dup = await st().findBy('user', 'nationalCode', nationalCode, { limit: 2 });
-  if (dup.some((u) => u.id !== req.user.id)) return res.status(409).json({ error: 'این کد ملی قبلاً با شماره دیگری ثبت شده است.' });
-
   const u = req.user;
-  const changingType = u.type && u.type !== type;
-  Object.assign(u, { type, fullName, nationalCode, city: cleanText(b.city, 40) });
-  if (type === 'licensed') {
-    const shopName = cleanText(b.shopName, 80);
-    const licenseNumber = toEnDigits(cleanText(b.licenseNumber, 30));
-    const guild = cleanText(b.guild, 60) || 'طلا و جواهر';
-    if (shopName.length < 2 || licenseNumber.length < 4) return res.status(400).json({ error: 'نام واحد صنفی و شماره پروانه کسب الزامی است.' });
-    const changed = u.licenseNumber !== licenseNumber || changingType;
-    Object.assign(u, { shopName, licenseNumber, guild, address: cleanText(b.address, 200), economicCode: toEnDigits(cleanText(b.economicCode, 20)) });
-    // هر تغییر در اطلاعات مجوز نیاز به بررسی مجدد مدیر دارد
-    if (changed || u.status !== 'approved') u.status = 'pending';
-  } else {
-    u.status = 'active';
+  const type = b.type === 'licensed' ? 'licensed' : b.type === 'retail' ? 'retail' : (u.type || 'retail');
+  // نام: یا نام و نام خانوادگی جدا، یا یکجا (سازگاری)
+  const firstName = cleanText(b.firstName, 40); const lastName = cleanText(b.lastName, 50);
+  const fullName = firstName || lastName ? `${firstName} ${lastName}`.trim() : cleanText(b.fullName ?? u.fullName, 80);
+  if (b.firstName !== undefined || b.lastName !== undefined) {
+    if (firstName.length < 2) return fail(res, 'نام را وارد کنید.', 'firstName');
+    if (lastName.length < 2) return fail(res, 'نام خانوادگی را وارد کنید.', 'lastName');
   }
+  if (fullName.length < 3) return fail(res, 'نام و نام خانوادگی را کامل وارد کنید.', 'firstName');
+  const nationalCode = toEnDigits(b.nationalCode ?? u.nationalCode ?? '').trim();
+  if (!isValidNationalCode(nationalCode)) return fail(res, 'کد ملی معتبر نیست.', 'nationalCode');
+  if (u.nationalCode && u.nationalCode !== nationalCode) return fail(res, 'کد ملی پس از ثبت قابل تغییر نیست. برای اصلاح با پشتیبانی تماس بگیرید.', 'nationalCode');
+  const dup = await st().findBy('user', 'nationalCode', nationalCode, { limit: 2 });
+  if (dup.some((x) => x.id !== u.id)) return fail(res, 'این کد ملی قبلاً با شماره دیگری ثبت شده است. برای تغییر شماره با پشتیبانی تماس بگیرید.', 'nationalCode', 409);
+  // تاریخ تولد: برای ثبت‌نام جدید الزامی؛ معامله طلا فقط برای افراد ۱۸ سال به بالا
+  let birthDate = u.birthDate || '';
+  if (b.birthDate !== undefined || !u.birthDate) {
+    const j = kyc.parseJalali(b.birthDate);
+    if (!j && (b.birthDate || u.status === 'incomplete')) return fail(res, 'تاریخ تولد را کامل انتخاب کنید.', 'birthDate');
+    if (j && kyc.ageOf(j) < 18) return fail(res, 'برای خرید و فروش طلا باید دست‌کم ۱۸ سال داشته باشید.', 'birthDate');
+    if (j && kyc.ageOf(j) > 110) return fail(res, 'تاریخ تولد معتبر نیست.', 'birthDate');
+    if (j) birthDate = j.text;
+  }
+  let email = u.email || '';
+  if (b.email !== undefined) {
+    email = cleanText(b.email, 120).toLowerCase();
+    if (email && !kyc.isEmail(email)) return fail(res, 'ایمیل معتبر نیست.', 'email');
+  }
+  // قوانین: مشتری جدید باید بپذیرد (همکاران طبق قرارداد جداگانه)
+  if (!u.termsAcceptedAt) {
+    if (b.acceptTerms !== true && u.status === 'incomplete') return fail(res, 'برای ثبت‌نام باید قوانین و مقررات را بپذیرید.', 'acceptTerms');
+    if (b.acceptTerms === true) u.termsAcceptedAt = new Date().toISOString();
+  }
+  // استعلام شاهکار (تطابق موبایل و کد ملی) هنگام ثبت کد ملی
+  if (!u.identityChecked || u.nationalCode !== nationalCode) {
+    let r;
+    try { r = await identity.check(u.mobile, nationalCode); } catch (e) {
+      console.error('[identity]', e.message);
+      return fail(res, 'استعلام تطابق موبایل و کد ملی انجام نشد. چند دقیقه بعد دوباره تلاش کنید.', 'nationalCode', 502);
+    }
+    if (r.checked && !r.matched) return fail(res, 'این شماره موبایل به نام صاحب این کد ملی ثبت نشده است. با شماره‌ای وارد شوید که به نام خودتان است.', 'nationalCode');
+    u.identityChecked = !!r.checked;
+  }
+
+  const changingType = u.type && u.type !== type;
+  const next = { type, fullName, nationalCode, birthDate, email };
+  if (b.firstName !== undefined) Object.assign(next, { firstName, lastName });
+  if (b.city !== undefined) next.city = cleanText(b.city, 40);
+  if (type === 'licensed') {
+    // درخواست تازه همکاری: نشانی، کد پستی، شهر و اعتبار پروانه الزامی است
+    const newApp = !u.type || u.status === 'incomplete' || changingType;
+    if (newApp) {
+      for (const [k, label] of [['province', 'استان'], ['city', 'شهر'], ['address', 'نشانی واحد صنفی'], ['postalCode', 'کد پستی'], ['licenseExpiry', 'تاریخ اعتبار پروانه']]) {
+        if (!b[k]) return fail(res, `${label} را وارد کنید.`, k);
+      }
+    }
+    const shopName = cleanText(b.shopName ?? u.shopName, 80);
+    const licenseNumber = toEnDigits(cleanText(b.licenseNumber ?? u.licenseNumber, 30)).replace(/\s/g, '');
+    if (shopName.length < 2) return fail(res, 'نام واحد صنفی را وارد کنید.', 'shopName');
+    if (!/^[\w\-/]{4,30}$/.test(licenseNumber)) return fail(res, 'شماره پروانه کسب را درست وارد کنید.', 'licenseNumber');
+    const biz = { shopName, licenseNumber, guild: cleanText(b.guild ?? u.guild, 60) || 'طلا و جواهر' };
+    if (b.licenseExpiry !== undefined && b.licenseExpiry !== '') {
+      const e = kyc.parseJalali(b.licenseExpiry);
+      if (!e) return fail(res, 'تاریخ اعتبار پروانه را کامل انتخاب کنید.', 'licenseExpiry');
+      if (e.date < new Date()) return fail(res, 'اعتبار این پروانه کسب تمام شده است. پروانه تمدیدشده را ثبت کنید.', 'licenseExpiry');
+      biz.licenseExpiry = e.text;
+    }
+    if (b.shopPhone !== undefined && b.shopPhone !== '') {
+      const ph = kyc.normalizeLandline(b.shopPhone);
+      if (!ph) return fail(res, 'تلفن ثابت واحد صنفی را با پیش‌شماره وارد کنید (مثال: 03512345678).', 'shopPhone');
+      biz.shopPhone = ph;
+    }
+    if (b.province !== undefined) {
+      if (!PROVINCES.includes(b.province)) return fail(res, 'استان را انتخاب کنید.', 'province');
+      biz.province = b.province;
+    }
+    if (b.address !== undefined) {
+      const address = cleanText(b.address, 200);
+      if (address.length < 10) return fail(res, 'نشانی واحد صنفی را کامل بنویسید.', 'address');
+      biz.address = address;
+    }
+    if (b.postalCode !== undefined && b.postalCode !== '') {
+      const pc = kyc.normalizePostalCode(b.postalCode);
+      if (!pc) return fail(res, 'کد پستی ۱۰ رقمی واحد صنفی را درست وارد کنید.', 'postalCode');
+      biz.postalCode = pc;
+    }
+    if (b.economicCode !== undefined) biz.economicCode = toEnDigits(cleanText(b.economicCode, 20)).replace(/\s/g, '');
+    // هر تغییر در اطلاعات پروانه نیاز به بررسی دوباره مدیر دارد
+    const licChanged = u.licenseNumber !== licenseNumber || u.shopName !== shopName || (biz.licenseExpiry && biz.licenseExpiry !== u.licenseExpiry) || changingType;
+    Object.assign(next, biz);
+    if (licChanged || u.status !== 'approved') { next.status = 'pending'; next.submittedAt = new Date().toISOString(); next.reviewNote = ''; }
+    next.wantsPartner = false;
+  } else {
+    if (changingType) return fail(res, 'حساب همکاری به حساب مشتری تبدیل نمی‌شود. برای این کار با پشتیبانی تماس بگیرید.', 'type');
+    next.status = 'active';
+  }
+  Object.assign(u, next, { updatedAt: new Date().toISOString() });
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
+
+// نشانی تحویل پیش‌فرض (همان که در پرداخت سبد استفاده می‌شود)
+router.post('/me/address', auth.requireUser, a(async (req, res) => {
+  const b = req.body || {}; const u = req.user;
+  if (!PROVINCES.includes(b.province)) return fail(res, 'استان را انتخاب کنید.', 'province');
+  const city = cleanText(b.city, 40); if (city.length < 2) return fail(res, 'شهر را وارد کنید.', 'city');
+  const address = cleanText(b.address, 200); if (address.length < 10) return fail(res, 'نشانی را کامل بنویسید (خیابان، کوچه).', 'address');
+  const plaque = toEnDigits(cleanText(b.plaque, 10)); if (!plaque) return fail(res, 'پلاک را وارد کنید.', 'plaque');
+  const postalCode = kyc.normalizePostalCode(b.postalCode); if (!postalCode) return fail(res, 'کد پستی ۱۰ رقمی را درست وارد کنید.', 'postalCode');
+  const receiver = cleanText(b.receiver, 80);
+  let phone = '';
+  if (b.phone) { phone = normalizeMobile(b.phone) || kyc.normalizeLandline(b.phone); if (!phone) return fail(res, 'شماره تماس گیرنده معتبر نیست.', 'phone'); }
+  u.shipping = { province: b.province, city, address, plaque, unit: toEnDigits(cleanText(b.unit, 10)), postalCode, phone, receiver };
+  if (!u.city) u.city = city;
   u.updatedAt = new Date().toISOString();
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
+
+// حساب بانکی (شبا) برای واریز وجه وقتی مشتری طلا یا سکه به ما می‌فروشد
+router.post('/me/bank', auth.requireUser, rateLimiter({ windowMs: 60 * 60_000, max: 10 }), a(async (req, res) => {
+  const u = req.user;
+  const sheba = kyc.normalizeSheba(req.body && req.body.sheba);
+  if (!sheba) return fail(res, 'شماره شبا معتبر نیست. ۲۴ رقم بعد از IR را بدون فاصله وارد کنید.', 'sheba');
+  if (u.status === 'incomplete' || !u.fullName) return fail(res, 'ابتدا ثبت‌نام را کامل کنید.', 'sheba');
+  u.bank = { sheba, bank: kyc.bankOf(sheba), owner: u.fullName, at: new Date().toISOString() };
+  u.updatedAt = u.bank.at;
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
+
+// تصویر پروانه کسب: خصوصی؛ فقط خود کاربر و مدیر می‌بینند
+const DOC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+const MAGIC = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
+router.post('/me/license-doc', auth.requireUser, rateLimiter({ windowMs: 60 * 60_000, max: 15 }), a(async (req, res) => {
+  const u = req.user;
+  const m = DOC_RE.exec(String((req.body && req.body.image) || ''));
+  if (!m) return fail(res, 'فقط تصویر JPG، PNG یا WEBP قبول می‌شود.', 'licenseDoc');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 1_200_000) return fail(res, 'حجم تصویر بیش از ۱٫۲ مگابایت است.', 'licenseDoc');
+  if (!MAGIC[m[1]].every((x, i) => buf[i] === x)) return fail(res, 'فایل تصویر معتبر نیست.', 'licenseDoc');
+  await st().put('doc', 'lic_' + u.id, { userId: u.id, kind: 'license', data: `data:image/${m[1]};base64,${m[2]}`, at: new Date().toISOString() });
+  u.licenseDoc = { at: new Date().toISOString(), size: buf.length };
+  if (u.type === 'licensed' && u.status === 'approved') { u.status = 'pending'; u.submittedAt = u.licenseDoc.at; }
+  await st().put('user', u.id, u);
+  res.json({ user: publicUser(u) });
+}));
+async function sendDoc(res, userId) {
+  const d = await st().get('doc', 'lic_' + userId);
+  const m = d && DOC_RE.exec(d.data);
+  if (!m) return res.status(404).json({ error: 'تصویری ثبت نشده است.' });
+  res.set({ 'Content-Type': 'image/' + m[1], 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline' }).send(Buffer.from(m[2], 'base64'));
+}
+router.get('/me/license-doc', auth.requireUser, a(async (req, res) => sendDoc(res, req.user.id)));
 
 // ---------------- سفارش‌ها ----------------
 router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
@@ -317,6 +472,7 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
   const closed = tradeClosed(r.settings, side);
   if (closed) return res.status(423).json({ error: closed });
   if (!u.type || !u.nationalCode || u.status === 'incomplete') return res.status(400).json({ error: 'ابتدا پروفایل خود را تکمیل کنید.' });
+  if (side === 'sell' && !(u.bank && u.bank.sheba)) return res.status(400).json({ error: 'برای فروش، ابتدا شماره شبای حساب بانکی خودتان را در «حساب بانکی» ثبت کنید تا مبلغ به آن واریز شود.', field: 'bank' });
   const tier = auth.tierOf(u);
   const list = prices.applyMargins(r.base, tier, r.settings);
   const item = list.find((i) => i.key === req.body.item && i.group !== 'market');
@@ -491,6 +647,8 @@ router.get('/media/:id', a(async (req, res) => {
 async function checkout(req, res) {
   const u = req.user;
   const b = req.body || {};
+  // مشتری تازه باید پیش از خرید ثبت‌نام را کامل کرده و قوانین را پذیرفته باشد
+  if (u.status === 'incomplete' && !u.termsAcceptedAt) return res.status(400).json({ error: 'ابتدا ثبت‌نام خود را کامل کنید.', field: 'profile' });
   const settings = await st().settings();
   const closed = tradeClosed(settings, 'buy');
   if (closed) return res.status(423).json({ error: closed });
@@ -631,11 +789,30 @@ router.post('/admin/users/:id/status', a(async (req, res) => {
   const u = await st().get('user', req.params.id);
   if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
   if (!['approved', 'rejected', 'pending', 'active'].includes(req.body.status)) return res.status(400).json({ error: 'وضعیت نامعتبر' });
+  const note = cleanText(req.body.note, 300);
+  if (req.body.status === 'rejected' && note.length < 5) return res.status(400).json({ error: 'دلیل رد را بنویسید تا کاربر بداند چه چیزی را اصلاح کند.', field: 'note' });
   u.status = req.body.status;
-  u.reviewNote = cleanText(req.body.note, 200);
+  u.reviewNote = note;
+  u.reviewedAt = new Date().toISOString();
+  u.reviewedBy = req.user ? req.user.fullName || req.user.mobile : 'مدیر';
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
+
+// پرونده کامل کاربر برای مدیر: مشخصات، نشانی، بانک، پروانه و خلاصه سفارش‌ها
+router.get('/admin/users/:id', a(async (req, res) => {
+  const u = await st().get('user', req.params.id);
+  if (!u) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
+  const orders = (await st().findBy('order', 'userId', u.id, { limit: 500 })).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+  const amount = (o) => o.payable || (o.quote && o.quote.total + (o.extra || 0)) || o.total || 0;
+  const done = orders.filter((o) => o.status === 'done');
+  res.set('Cache-Control', 'no-store').json({
+    user: { ...publicUser(u), lastLoginAt: u.lastLoginAt || '', reviewedBy: u.reviewedBy || '' },
+    stats: { orders: orders.length, done: done.length, bought: done.filter((o) => o.side !== 'sell').reduce((t, o) => t + amount(o), 0), sold: done.filter((o) => o.side === 'sell').reduce((t, o) => t + amount(o), 0), open: orders.filter((o) => !['done', 'cancelled'].includes(o.status)).length },
+    orders: orders.slice(0, 20).map((o) => ({ id: o.id, createdAt: o.createdAt, status: o.status, side: o.side, kind: o.kind, itemTitle: o.itemTitle, amount: amount(o) })),
+  });
+}));
+router.get('/admin/users/:id/license-doc', a(async (req, res) => sendDoc(res, String(req.params.id))));
 
 router.post('/admin/orders/:id/status', a(async (req, res) => {
   const o = await st().get('order', req.params.id);

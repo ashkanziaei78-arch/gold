@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=c883bddde9">
+  <link rel="stylesheet" href="/css/style.css?v=6225fa4121">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -557,9 +557,23 @@
       </div>
     </div>
   </div>
+  <!-- پرونده کاربر -->
+  <dialog class="ufile" id="ufile" aria-labelledby="uf-title">
+    <div class="uf-head">
+      <div><h2 id="uf-title">پرونده کاربر</h2><p class="uf-sub" id="uf-sub"></p></div>
+      <button class="btn btn-ink-outline btn-xs" type="button" data-close-file>بستن</button>
+    </div>
+    <div class="uf-body" id="uf-body"></div>
+    <form class="uf-review" id="uf-review" hidden novalidate>
+      <h3>بررسی پروانه</h3>
+      <div class="field"><label for="uf-note">دلیل رد یا توضیح برای کاربر</label><textarea id="uf-note" rows="2" placeholder="مثلاً: تصویر پروانه خوانا نیست؛ تاریخ اعتبار گذشته است."></textarea><small class="hint">این متن در پنل کاربر نمایش داده می‌شود. برای رد کردن الزامی است.</small></div>
+      <div class="acts"><button class="btn btn-crimson" type="button" data-review="approved">تأیید پروانه</button><button class="btn btn-ink-outline" type="button" data-review="rejected">رد و ارسال دلیل</button></div>
+      <div id="uf-msg" aria-live="polite"></div>
+    </form>
+  </dialog>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=695a5667ae"></script>
+  <script src="/js/admin.js?v=4b29d1816e"></script>
   <script src="/js/admin-reports.js?v=cd15374cf2"></script>
 </body>
 </html>
