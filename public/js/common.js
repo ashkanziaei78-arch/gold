@@ -141,13 +141,12 @@ const MSC = (() => {
   // نوار مجوزها و نماد اعتماد در پایین پاورقی
   function trustBand(s) {
     const lic = s.licenses || [];
-    if (!lic.length && !s.enamad) return '';
     const seal = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>';
     const card = (l) => {
       const inner = `${seal}<span><b>${esc(l.title)}</b>${l.issuer ? `<small>${esc(l.issuer)}</small>` : ''}${l.number || l.validUntil ? `<small>${l.number ? `شماره صنفی <span class="num">${esc(l.number)}</span>` : ''}${l.number && l.validUntil ? ' · ' : ''}${l.validUntil ? `معتبر تا <span class="num">${esc(l.validUntil)}</span>` : ''}</small>` : ''}</span>`;
       return s.licenseImage ? `<a class="lic-card" href="${esc(s.licenseImage)}" target="_blank" rel="noopener" title="مشاهده تصویر پروانه">${inner}<img class="lic-thumb" src="${esc(s.licenseImage)}" alt="تصویر پروانه کسب" width="96" height="68" loading="lazy"></a>` : `<a class="lic-card" href="/about#licenses">${inner}</a>`;
     };
-    const en = s.enamad ? `<a class="enamad" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="96" height="104" referrerpolicy="origin" loading="lazy"></a>` : '';
+    const en = s.enamad ? `<a class="enamad" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" target="_blank" rel="noopener" referrerpolicy="origin"><img src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(s.enamad.id)}&Code=${encodeURIComponent(s.enamad.code)}" alt="نماد اعتماد الکترونیکی" width="96" height="104" referrerpolicy="origin" loading="lazy"></a>` : `<span class="enamad-soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 8v4l2.5 1.5"/></svg><b>اینماد</b><small>در دست اقدام</small></span>`;
     return `<div class="trust-items" aria-label="مجوزها و نماد اعتماد">${lic.map(card).join('')}${en}</div>`;
   }
 
