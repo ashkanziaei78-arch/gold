@@ -11,6 +11,7 @@ const notify = require('./notify');
 const content = require('./content');
 const identity = require('./identity');
 const smsir = require('./smsir');
+const video = require('./video');
 const payment = require('./payment');
 const reports = require('./reports');
 const kyc = require('./kyc');
@@ -679,6 +680,9 @@ router.get('/media/:id', a(async (req, res) => {
   res.set({ 'Content-Type': 'image/' + m[1], 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(m[2], 'base64'));
 }));
 
+// فیلم بارگذاری‌شده از پنل (داشبورد قیمت)
+router.get('/video/:id', a((req, res) => video.serve(st(), String(req.params.id), req, res)));
+
 // ثبت سفارش سبد خرید با مشخصات و نشانی مشتری (فقط خرید؛ قیمت‌ها در سرور دوباره محاسبه می‌شوند)
 async function checkout(req, res) {
   const u = req.user;
@@ -1105,6 +1109,8 @@ router.post('/admin/trading', a(async (req, res) => {
   res.json(tradingView(s));
 }));
 
+const BOARD_VIDEO_ERR = 'فیلم داشبورد: لینک آپارات یا لینک مستقیم فایل فیلم (با https://) وارد کنید.';
+const boardVideoOk = (v) => !v || !!content.aparatId(v) || !!video.idOf(v) || /^(https:\/\/[^\s"'<>]+|\/media\/[\w.-]+)$/.test(v);
 router.post('/admin/settings', a(async (req, res) => {
   const s = await st().settings();
   const b = req.body || {};
@@ -1177,7 +1183,7 @@ router.post('/admin/settings', a(async (req, res) => {
     if (next.enamadId && !/^\d{3,12}$/.test(next.enamadId)) return res.status(400).json({ error: 'شناسه اینماد باید عدد باشد.' });
     if (next.enamadCode && !/^[A-Za-z0-9]{4,60}$/.test(next.enamadCode)) return res.status(400).json({ error: 'کد اینماد فقط حروف انگلیسی و عدد است.' });
     if (typeof c.aparat === 'string' && c.aparat.trim() && !next.aparat) return res.status(400).json({ error: 'لینک ویدئوی آپارات معتبر نیست (مثال: https://www.aparat.com/v/abc123).' });
-    if (next.boardVideo && !content.aparatId(next.boardVideo) && !/^(https:\/\/[^\s"'<>]+|\/media\/[\w.-]+)$/.test(next.boardVideo)) return res.status(400).json({ error: 'ویدئوی داشبورد: لینک آپارات، لینک مستقیم https فایل ویدئو یا مسیر /media/نام‌فایل.mp4 وارد کنید.' });
+    if (!boardVideoOk(next.boardVideo)) return res.status(400).json({ error: BOARD_VIDEO_ERR });
     s.content = next;
   }
   // متن پیامک‌های مراحل سفارش
@@ -1264,6 +1270,31 @@ router.post('/admin/media', rateLimiter({ windowMs: 60_000, max: 30 }), a(async 
 router.post('/admin/media/:id/delete', a(async (req, res) => {
   await st().del('media', req.params.id); await st().del('mediainfo', req.params.id);
   res.json({ ok: true });
+}));
+
+// ---------------- فیلم داشبورد قیمت ----------------
+const vErr = (res, e) => res.status(400).json({ error: e.message });
+router.post('/admin/video', rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
+  try { const v = await video.start(st(), { name: cleanText(req.body.name, 80), size: req.body.size }); res.json({ id: v.id, parts: v.parts, partSize: video.PART }); } catch (e) { vErr(res, e); }
+}));
+router.post('/admin/video/:id/part/:n', a(async (req, res) => {
+  try { await video.putPart(st(), req.params.id, Number(req.params.n), req.body.data); res.json({ ok: true }); } catch (e) { vErr(res, e); }
+}));
+router.post('/admin/video/:id/finish', a(async (req, res) => {
+  try { res.json({ url: await video.finish(st(), req.params.id) }); } catch (e) { vErr(res, e); }
+}));
+// انتخاب فیلم داشبورد: فیلم بارگذاری‌شده، لینک یا خالی (فیلم پیش‌فرض). فیلم بارگذاری‌شده‌ی قبلی پاک می‌شود
+router.post('/admin/board-video', a(async (req, res) => {
+  const next = String(req.body.video || '').trim().slice(0, 500);
+  if (!boardVideoOk(next)) return res.status(400).json({ error: BOARD_VIDEO_ERR });
+  const id = video.idOf(next);
+  if (id && !(await st().get('video', id))?.ready) return res.status(400).json({ error: 'این فیلم کامل بارگذاری نشده است.' });
+  const s = await st().settings();
+  const prev = video.idOf((s.content || {}).boardVideo);
+  s.content = { ...content.DEFAULT_CONTENT, ...(s.content || {}), boardVideo: next };
+  await st().saveSettings(s);
+  if (prev && prev !== id) await video.remove(st(), prev);
+  res.json({ boardVideo: next });
 }));
 
 // ---------------- وبلاگ ----------------

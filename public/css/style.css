@@ -2302,3 +2302,15 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
 .sh-row input { min-height: 40px; padding: 6px 10px; border: 1px solid #d8c6b4; border-radius: 10px; background: #fff; color: var(--ink); width: 8.5em; }
 .sh-queue { color: var(--crimson); font-weight: 700; font-size: .88rem; }
 .sms-text .any-time { font-size: .8rem; margin: 0 0 6px; color: var(--ink-muted); }
+
+/* پنل: فیلم داشبورد قیمت */
+.bv-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: start; }
+.bv-prev { aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #4c1036; display: grid; place-items: center; }
+.bv-prev video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bv-prev a { color: #f3e9dc; padding: 12px; text-align: center; }
+.bv-side { display: grid; gap: 12px; justify-items: start; }
+.bv-side > * { margin: 0; }
+.bv-side .field, .bv-side progress, #bv-msg { width: 100%; }
+.bv-side progress { height: 10px; accent-color: #4c1036; }
+.bv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .bv-row { grid-template-columns: 1fr; } .bv-prev { width: 160px; } }

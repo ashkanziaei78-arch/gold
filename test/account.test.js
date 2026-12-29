@@ -153,3 +153,47 @@ test('log out of every device', async () => {
   assert.equal((await call('c2', '/me')).status, 401);
   assert.equal((await call('c', '/me')).status, 401);
 });
+
+test('board video: chunked upload, range playback, old file cleaned up', async () => {
+  const PART = 1024 * 1024;
+  const file = Buffer.alloc(PART + 5000, 7); file.write('ftypisom', 4, 'latin1');
+  assert.equal((await call('nobody', '/admin/video', { name: 'x', size: 5000 })).status, 401);
+  if (!(jar.admin || '').includes('admin')) assert.equal((await call('admin', '/admin/login', { password: 'secret-admin' })).status, 200);
+  const upload = async (buf) => {
+    const up = (await call('admin', '/admin/video', { name: 'f.mp4', size: buf.length })).json;
+    for (let n = 0; n < up.parts; n++) {
+      const r = await call('admin', `/admin/video/${up.id}/part/${n}`, { data: buf.subarray(n * PART, (n + 1) * PART).toString('base64') });
+      if (r.status !== 200) return r;
+    }
+    return call('admin', `/admin/video/${up.id}/finish`, {});
+  };
+  assert.equal((await call('admin', '/admin/video', { name: 'big', size: 41 * PART })).status, 400);
+  assert.equal((await upload(Buffer.alloc(5000, 1))).status, 400); // فیلم نیست
+  // ناقص: پایان بدون همه تکه‌ها و استفاده از آن پذیرفته نمی‌شود
+  const half = (await call('admin', '/admin/video', { name: 'h', size: file.length })).json;
+  await call('admin', `/admin/video/${half.id}/part/0`, { data: file.subarray(0, PART).toString('base64') });
+  assert.equal((await call('admin', `/admin/video/${half.id}/finish`, {})).status, 400);
+  assert.equal((await call('admin', '/admin/board-video', { video: `/api/video/${half.id}` })).status, 400);
+
+  const { url } = (await upload(file)).json;
+  assert.equal((await call('admin', '/admin/board-video', { video: url })).status, 200);
+  const root = base.replace(/\/api$/, '');
+  assert.ok((await (await fetch(root + '/board')).text()).includes(`src="${url}"`));
+  assert.ok(Buffer.from(await (await fetch(root + url)).arrayBuffer()).equals(file));
+  const range = async (h) => { const r = await fetch(root + url, { headers: { Range: h } }); return [r.status, r.headers.get('content-range'), Buffer.from(await r.arrayBuffer())]; };
+  let [code, cr, body] = await range('bytes=0-1');
+  assert.deepEqual([code, cr, body.length], [206, `bytes 0-1/${file.length}`, 2]);
+  [code, cr, body] = await range('bytes=100-');
+  assert.deepEqual([code, cr], [206, `bytes 100-${PART - 1}/${file.length}`]);
+  assert.ok(body.equals(file.subarray(100, PART)));
+  [code, cr, body] = await range('bytes=-10');
+  assert.ok(code === 206 && body.equals(file.subarray(-10)));
+  assert.equal((await range(`bytes=${file.length}-`))[0], 416);
+  // ذخیره محتوای سایت فیلم را عوض نمی‌کند
+  await call('admin', '/admin/settings', { content: { hours: '۹ تا ۲۱' } });
+  assert.ok((await (await fetch(root + '/board')).text()).includes(url));
+  assert.equal((await call('admin', '/admin/board-video', { video: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await call('admin', '/admin/board-video', { video: '' })).status, 200);
+  assert.equal((await fetch(root + url)).status, 404);
+  assert.ok((await (await fetch(root + '/board')).text()).includes('/media/board.mp4'));
+});

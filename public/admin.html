@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=83235fe7ba">
+  <link rel="stylesheet" href="/css/style.css?v=489c137cac">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -422,12 +422,29 @@
                 <div class="field"><label for="c-mphoto">عکس مدیر</label><select id="c-mphoto" name="managerPhoto"></select></div>
               </div>
               <div class="field"><label for="c-aparat">ویدئوی بسته‌بندی و پلمب (لینک آپارات)</label><input id="c-aparat" name="aparat" class="ltr" placeholder="https://www.aparat.com/v/abc123"></div>
-              <div class="field"><label for="c-bvid">ویدئوی وسط داشبورد قیمت (لینک آپارات یا لینک مستقیم فایل mp4)</label><input id="c-bvid" name="boardVideo" class="ltr" placeholder="https://www.aparat.com/v/abc123"><small class="hint">ویدئوی عمودی (۹:۱۶) بهتر دیده می‌شود. خالی باشد، ویدئوی معرفی برند (ساخته‌شده برای سایت) پخش می‌شود.</small></div>
               <div class="field"><label for="c-tst">نظر مشتریان — فقط نظرهای واقعی؛ هر خط: نام | شهر | متن نظر</label><textarea id="c-tst" name="testimonials" rows="4" placeholder="مریم احمدی | یزد | بسته‌بندی سالم بود و کد سکه را همان روز استعلام کردم."></textarea><small class="hint">خالی باشد، بخش نظرات در سایت نمایش داده نمی‌شود.</small></div>
             </article>
             <article class="card span-2">
               <div class="card-head"><h2>قوانین و مقررات</h2><a class="btn btn-ink-outline btn-sm" href="/terms" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>مشاهده</a></div>
               <div class="field"><label for="c-terms">بندهای قوانین (هر خط یک بند؛ شماره‌گذاری خودکار است)</label><textarea id="c-terms" name="terms" rows="14" maxlength="15000"></textarea><small class="hint">فقط برای مشتریان است: مشتری جدید هنگام ثبت‌نام باید این قوانین را بپذیرد. همکاران دارای پروانه این مرحله را ندارند. اگر همه را پاک کنید، متن پیش‌فرض نمایش داده می‌شود.</small></div>
+            </article>
+            <article class="card span-2" id="bv-card">
+              <div class="card-head"><h2>فیلم داشبورد قیمت</h2><a class="btn btn-ink-outline btn-sm" href="/board" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg>مشاهده داشبورد</a></div>
+              <div class="bv-row">
+                <div class="bv-prev" id="bv-prev"></div>
+                <div class="bv-side">
+                  <p class="bv-now">فیلم فعلی: <b id="bv-now">—</b></p>
+                  <div class="bv-acts">
+                    <label class="btn btn-crimson btn-sm upload-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>بارگذاری فیلم جدید<input type="file" id="bv-up" accept="video/mp4,video/webm,video/quicktime" class="sr"></label>
+                    <button type="button" class="btn btn-ink-outline btn-sm" id="bv-reset">بازگشت به فیلم پیش‌فرض</button>
+                  </div>
+                  <progress id="bv-bar" max="100" value="0" aria-label="پیشرفت بارگذاری فیلم" hidden></progress>
+                  <p class="help">فیلم عمودی (۹:۱۶) با فرمت MP4 و حجم کمتر از ۴۰ مگابایت. فیلم بی‌صدا و تکراری پخش می‌شود و بعد از بارگذاری، همان لحظه روی داشبورد می‌آید.</p>
+                  <div class="field"><label for="bv-link">یا لینک آپارات / لینک مستقیم فیلم</label><input id="bv-link" class="ltr" placeholder="https://www.aparat.com/v/abc123"></div>
+                  <button type="button" class="btn btn-ink-outline btn-sm" id="bv-save">استفاده از این لینک</button>
+                  <div id="bv-msg" role="status"></div>
+                </div>
+              </div>
             </article>
             <article class="card span-2">
               <div class="card-head"><h2>تصاویر (عکس شعبه، فروشگاه، مدیر، وبلاگ)</h2>
@@ -586,7 +603,7 @@
   </dialog>
   <script src="/js/common.js?v=31ac778bb9"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=156e834349"></script>
+  <script src="/js/admin.js?v=3e14de4761"></script>
   <script src="/js/admin-reports.js?v=cd15374cf2"></script>
 </body>
 </html>

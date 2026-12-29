@@ -398,7 +398,7 @@
     const c = data.settings.content || {}; const f = $('#content-form');
     for (const k of ['phone', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle']) f[k].value = c[k] || (k === 'hours' ? 'پشتیبانی ۹ تا ۲۱' : '');
     f.aparat.value = c.aparat ? 'https://www.aparat.com/v/' + c.aparat : '';
-    f.boardVideo.value = c.boardVideo || '';
+    renderBoardVideo();
     f.licenses.value = c.licenses || data.defaultLicenses || '';
     f.phones.value = c.phones || data.defaultPhones || '';
     f.terms.value = c.terms || (data.defaultTerms || []).join('\n');
@@ -437,10 +437,59 @@
       try { await api(`/admin/media/${del.dataset.mdel}/delete`, { body: {} }); loadMedia(); } catch (err) { alert(err.message); }
     }
   });
+  // ---------- فیلم داشبورد قیمت ----------
+  const boardVideo = () => (data.settings.content || {}).boardVideo || '';
+  function renderBoardVideo() {
+    const v = boardVideo(); const file = !v || /^\/(media|api\/video)\//.test(v) || /\.(mp4|webm|mov)(\?|$)/i.test(v);
+    $('#bv-now').textContent = !v ? 'فیلم پیش‌فرض برند' : v.startsWith('/api/video/') ? 'فیلم بارگذاری‌شده' : file ? 'لینک فایل فیلم' : 'لینک آپارات';
+    $('#bv-prev').innerHTML = file ? `<video src="${esc(v || '/media/board.mp4')}" muted loop playsinline controls preload="metadata"></video>` : `<a href="${esc(v)}" target="_blank" rel="noopener">مشاهده در آپارات</a>`;
+    $('#bv-link').value = v.startsWith('/api/video/') ? '' : v;
+    $('#bv-reset').hidden = !v;
+  }
+  async function setBoardVideo(video, text) {
+    const r = await api('/admin/board-video', { body: { video } });
+    data.settings.content = { ...(data.settings.content || {}), boardVideo: r.boardVideo };
+    renderBoardVideo(); msg('bv-msg', text, 'ok');
+  }
+  const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('خواندن فایل ممکن نشد.')); r.readAsDataURL(blob); });
+  // پیش از قرار گرفتن روی سایت، پخش شدن فیلم در مرورگر بررسی می‌شود (فیلم HEVC آیفون در خیلی از مرورگرها پخش نمی‌شود)
+  const playable = (url) => new Promise((ok) => {
+    const v = document.createElement('video'); const end = (r) => { clearTimeout(t); v.removeAttribute('src'); v.load(); ok(r); };
+    const t = setTimeout(() => end(false), 30000);
+    v.muted = true; v.preload = 'auto'; v.onloadeddata = () => end(v.videoWidth > 0); v.onerror = () => end(false); v.src = url;
+  });
+  $('#bv-up').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; const input = e.target; const bar = $('#bv-bar'); if (!file) return;
+    input.disabled = true; bar.value = 0; bar.hidden = false; msg('bv-msg', 'در حال بارگذاری… این صفحه را نبندید.', 'info');
+    try {
+      const up = await api('/admin/video', { body: { name: file.name, size: file.size } });
+      for (let n = 0; n < up.parts; n++) {
+        const body = { data: await b64(file.slice(n * up.partSize, (n + 1) * up.partSize)) };
+        for (let tries = 0; ; tries++) {
+          try { await api(`/admin/video/${up.id}/part/${n}`, { body }); break; } catch (err) { if (tries >= 2 || err.status === 400 || err.status === 401) throw err; }
+        }
+        bar.value = Math.round(((n + 1) / up.parts) * 100);
+      }
+      const { url } = await api(`/admin/video/${up.id}/finish`, { body: {} });
+      if (!await playable(url)) throw new Error('این فیلم در مرورگر پخش نمی‌شود و روی سایت قرار نگرفت. خروجی MP4 با کدک H.264 بگیرید و دوباره بارگذاری کنید.');
+      await setBoardVideo(url, 'فیلم جدید روی داشبورد قیمت قرار گرفت.');
+    } catch (err) { msg('bv-msg', err.message); }
+    input.value = ''; input.disabled = false; bar.hidden = true;
+  });
+  $('#bv-save').addEventListener('click', async () => {
+    const v = $('#bv-link').value.trim(); if (!v) return msg('bv-msg', 'لینک فیلم را وارد کنید.');
+    try { await setBoardVideo(v, 'لینک فیلم ذخیره شد.'); } catch (err) { msg('bv-msg', err.message); }
+  });
+  $('#bv-link').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#bv-save').click(); } });
+  $('#bv-reset').addEventListener('click', async () => {
+    if (!confirm('فیلم فعلی برداشته شود و فیلم پیش‌فرض برند پخش شود؟')) return;
+    try { await setBoardVideo('', 'فیلم پیش‌فرض برگشت.'); } catch (err) { msg('bv-msg', err.message); }
+  });
+
   $('#content-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target; const body = {};
-    for (const k of ['phone', 'phones', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'licenseImage', 'aparat', 'boardVideo', 'testimonials', 'terms']) body[k] = f[k].value;
+    for (const k of ['phone', 'phones', 'address', 'hours', 'mapUrl', 'enamadId', 'enamadCode', 'aboutIntro', 'aboutHistory', 'licenses', 'managerName', 'managerTitle', 'managerPhoto', 'licenseImage', 'aparat', 'testimonials', 'terms']) body[k] = f[k].value;
     body.phone = toEn(body.phone); body.enamadId = toEn(body.enamadId);
     body.gallery = [...document.querySelectorAll('[data-gal]:checked')].map((x) => ({ id: x.dataset.gal, caption: $(`[data-cap="${x.dataset.gal}"]`).value }));
     try { await api('/admin/settings', { body: { content: body } }); msg('content-msg', 'محتوا ذخیره شد.', 'ok'); data = await api('/admin/overview'); }
