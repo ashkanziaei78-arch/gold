@@ -22,7 +22,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://*.shaparak.ir; object-src 'none'"
         },
         {
           "key": "Permissions-Policy",

@@ -546,6 +546,7 @@ router.post('/orders/:id/cancel', auth.requireUser, rateLimiter({ windowMs: 60_0
   const o = await st().get('order', req.params.id);
   if (!o || o.userId !== req.user.id) return res.status(404).json({ error: 'سفارش پیدا نشد.' });
   if (!CANCELLABLE.includes(o.status) || o.paidAt) return res.status(409).json({ error: 'این سفارش دیگر قابل لغو نیست. برای لغو با پشتیبانی تماس بگیرید.' });
+  if (o.payment && o.payment.unknown) return res.status(409).json({ error: 'نتیجه پرداخت این سفارش هنوز از بانک نرسیده است. اول «پرداخت آنلاین» را بزنید تا وضعیت مشخص شود یا با پشتیبانی تماس بگیرید.' });
   o.status = 'cancelled'; o.cancelledBy = 'customer'; o.cancelReason = cleanText(req.body.reason, 200);
   pushHistory(o, 'cancelled', 'customer');
   o.updatedAt = new Date().toISOString();
@@ -579,47 +580,68 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
   { const pb = partnerBlock(req.user); if (pb) return res.status(403).json(pb); }
   if (o.paidAt) return res.status(409).json({ error: 'این سفارش قبلاً پرداخت شده است.' });
   if (o.status !== 'confirmed') return res.status(409).json({ error: o.status === 'pending' ? 'سفارش هنوز توسط کارشناس تأیید نشده است.' : 'این سفارش قابل پرداخت نیست.' });
+  // پرداخت قبلی که پاسخ نهایی بانک برایش نرسیده: اول تکلیف همان روشن شود تا مشتری دوبار پول ندهد
+  if (o.payment && o.payment.unknown) {
+    const done = await settlePayment(req, o);
+    if (done === 'ok') return res.json({ url: payBack(o.id, 'ok') });
+    if (done === 'unknown') return res.status(502).json({ error: 'نتیجه پرداخت قبلی هنوز از بانک نرسیده است. چند دقیقه دیگر دوباره تلاش کنید.' });
+  }
   if (!quoteLeft(o)) return res.status(409).json({ error: 'مهلت پرداخت با این نرخ تمام شده است؛ مبلغ را با نرخ لحظه‌ای دوباره محاسبه کنید.', expired: true });
   const amount = payable(o);
   if (!amount) return res.status(400).json({ error: 'مبلغ سفارش مشخص نیست؛ با پشتیبانی تماس بگیرید.' });
   const c = await payment.settings(st());
-  const r = await payment.request(c, {
-    amountRial: amount * 10, mobile: o.mobile,
+  let r;
+  try {
+    r = await payment.request(c, {
+    amountRial: amount * 10,
     callbackUrl: `${siteBase(req)}/api/pay/callback?o=${encodeURIComponent(o.id)}`,
-    description: `سفارش ${notify.shortId(o)} — ${config.brandFa}`,
+    description: `Order ${notify.shortId(o)}`,
   });
-  o.payment = { authority: r.authority, amount, startedAt: new Date().toISOString(), quoteAt: o.quote.at };
+  } catch (e) { console.error('[pay]', e.message); return res.status(e.status || 502).json({ error: e.message }); }
+  o.payment = { authority: r.authority, saleOrderId: r.saleOrderId, amount, startedAt: new Date().toISOString(), quoteAt: o.quote.at };
   await st().put('order', o.id, o);
-  res.json({ url: r.url });
+  res.json({ url: r.url, form: r.form });
 }));
 
-// بازگشت از درگاه
-router.get('/pay/callback', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
-  const id = String(req.query.o || '');
-  const authority = String(req.query.Authority || '');
-  const back = (status) => res.redirect(302, `/account?pay=${status}&order=${encodeURIComponent(id)}#my-orders`);
-  const o = id && await st().get('order', id);
-  if (!o || !o.payment || !authority || o.payment.authority !== authority) return back('invalid');
-  if (o.paidAt) return back('ok');
-  if (req.query.Status !== 'OK') { o.payment.failedAt = new Date().toISOString(); await st().put('order', o.id, o); return back('failed'); }
+const payBack = (id, status) => `/account?pay=${status}&order=${encodeURIComponent(id)}#my-orders`;
+// تأیید و واریز نزد بانک و ثبت پرداخت روی سفارش؛ خروجی: ok | failed | unknown
+async function settlePayment(req, o) {
   try {
-    const v = await payment.verify(await payment.settings(st()), { amountRial: o.payment.amount * 10, authority });
-    Object.assign(o.payment, { refId: v.refId, cardPan: v.cardPan, demo: v.demo || undefined, paidAt: new Date().toISOString() });
+    const v = await payment.verify(await payment.settings(st()), o.payment);
+    Object.assign(o.payment, { refId: v.refId, demo: v.demo || undefined, paidAt: new Date().toISOString() });
+    delete o.payment.unknown; delete o.payment.error;
     o.paidAt = o.payment.paidAt; o.status = 'paid';
     pushHistory(o, 'paid', 'gateway');
     o.updatedAt = new Date().toISOString();
     await st().put('order', o.id, o);
-    await announce(o, null, 'paid');
-    await tellCustomer(req, o, 'paid');
-    return back('ok');
   } catch (e) {
     console.error('[pay]', e.message);
-    o.payment.failedAt = new Date().toISOString(); o.payment.error = e.message;
+    Object.assign(o.payment, { failedAt: new Date().toISOString(), error: e.message, unknown: e.unknown === true });
+    await st().put('order', o.id, o);
+    return e.unknown ? 'unknown' : 'failed';
+  }
+  await announce(o, null, 'paid');
+  await tellCustomer(req, o, 'paid');
+  return 'ok';
+}
+
+// بازگشت از درگاه (بانک با POST برمی‌گرداند؛ درگاه آزمایشی داخلی با GET)
+router.all('/pay/callback', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
+  const id = String(req.query.o || '');
+  const p = req.method === 'POST' ? req.body || {} : req.query;
+  const back = (status) => res.redirect(303, payBack(id, status));
+  const o = id && await st().get('order', id);
+  if (!o || !o.payment || !p.RefId || o.payment.authority !== String(p.RefId) || o.payment.saleOrderId !== String(p.SaleOrderId || '')) return back('invalid');
+  if (o.paidAt) return back('ok');
+  const ref = String(p.SaleReferenceId || '');
+  if (String(p.ResCode) !== '0' || !/^\d{1,20}$/.test(ref)) {
+    Object.assign(o.payment, { failedAt: new Date().toISOString(), error: /^\d{1,4}$/.test(p.ResCode) ? payment.bankError(p.ResCode).message : 'پاسخ نامعتبر بانک' });
     await st().put('order', o.id, o);
     return back('failed');
   }
+  Object.assign(o.payment, { saleReferenceId: ref, cardPan: String(p.CardHolderPan || '').replace(/[^\d*xX]/g, '').slice(0, 24) });
+  return back(await settlePayment(req, o));
 }));
-
 
 // ---------------- فروشگاه ----------------
 router.get('/products', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {

@@ -277,7 +277,12 @@
     fillHead(); statusLine(); fillForms(); openTab();
     await Promise.all([loadPrices(), loadOrders()]);
     const pay = qs.get('pay');
-    if (pay) { location.hash = 'orders'; msg('orders-msg', pay === 'ok' ? 'پرداخت با موفقیت انجام شد. سپاس از خرید شما.' : 'پرداخت انجام نشد یا لغو شد. اگر مبلغی از حساب شما کم شده، تا ۷۲ ساعت برمی‌گردد؛ می‌توانید دوباره پرداخت کنید.', pay === 'ok' ? 'ok' : 'error'); }
+    const PAY_MSG = {
+      ok: 'پرداخت با موفقیت انجام شد. سپاس از خرید شما.',
+      unknown: 'نتیجه پرداخت هنوز از بانک نرسیده است. چند دقیقه دیگر دوباره «پرداخت آنلاین» را بزنید؛ اول وضعیت همین پرداخت بررسی می‌شود و دوبار پول کم نمی‌شود.',
+      failed: 'پرداخت انجام نشد یا لغو شد. اگر مبلغی از حساب شما کم شده، تا ۷۲ ساعت برمی‌گردد؛ می‌توانید دوباره پرداخت کنید.',
+    };
+    if (pay) { location.hash = 'orders'; msg('orders-msg', PAY_MSG[pay] || PAY_MSG.failed, pay === 'ok' ? 'ok' : 'error'); }
     const oid = qs.get('order');
     const card = oid && document.getElementById('order-' + oid);
     if (card) {
@@ -485,7 +490,11 @@
       if (pay) {
         try {
           const r = await api(`/orders/${pay.dataset.pay}/pay`, { body: {} });
-          location.href = r.url; return;
+          if (!r.form) { location.href = r.url; return; }
+          // درگاه بانک فقط با فرم POST باز می‌شود
+          const f = document.createElement('form'); f.method = 'POST'; f.action = r.url;
+          for (const [k, v] of Object.entries(r.form)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
+          document.body.append(f); f.submit(); return;
         } catch (err) { await loadOrders(); throw err; }
       }
       if (!confirm('این سفارش لغو شود؟')) { btn.disabled = false; return; }

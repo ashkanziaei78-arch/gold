@@ -506,12 +506,13 @@
             </form>
 
             <form class="card" id="pay-form" novalidate>
-              <div class="card-head"><h2>درگاه پرداخت (زرین‌پال)</h2><span id="pay-pill"></span></div>
-              <p class="help">مرچنت ۳۶ کاراکتری را از پنل زرین‌پال ← «درگاه‌ها» بردارید. مبلغ‌ها به ریال فرستاده می‌شوند. تا وقتی مرچنت وارد نشده، مشتری دکمه پرداخت را نمی‌بیند و پیام «با پشتیبانی تماس بگیرید» نمایش داده می‌شود.</p>
-              <div class="field"><label for="pay-mid">مرچنت (Merchant ID)</label><input id="pay-mid" name="merchantId" class="ltr" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
-              <label class="check"><input type="checkbox" name="sandbox"> حالت آزمایشی زرین‌پال (Sandbox) — پرداخت واقعی انجام نمی‌شود</label>
+              <div class="card-head"><h2>درگاه پرداخت (به‌پرداخت ملت)</h2><span id="pay-pill"></span></div>
+              <p class="help">این سه مورد را شرکت به‌پرداخت ملت بعد از قرارداد درگاه می‌دهد. IP سرور و دامنه سایت هم باید نزد به‌پرداخت ثبت شده باشد. مبلغ‌ها به ریال فرستاده می‌شوند. تا وقتی اطلاعات کامل نشده، پرداخت آنلاین غیرفعال است.</p>
+              <div class="field"><label for="pay-tid">شماره ترمینال</label><input id="pay-tid" name="terminalId" class="ltr" inputmode="numeric" autocomplete="off"></div>
+              <div class="field"><label for="pay-user">نام کاربری</label><input id="pay-user" name="userName" class="ltr" autocomplete="off"></div>
+              <div class="field"><label for="pay-pass">رمز</label><input id="pay-pass" name="password" type="password" class="ltr" autocomplete="new-password"></div>
               <div id="pay-msg" aria-live="polite"></div>
-              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="pay-remove">حذف مرچنت</button><button class="btn btn-crimson">ذخیره درگاه</button></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="pay-remove">حذف اطلاعات درگاه</button><button class="btn btn-crimson">ذخیره درگاه</button></div>
             </form>
 
             <form class="card span-2" id="texts-form" novalidate>
@@ -603,7 +604,7 @@
   </dialog>
   <script src="/js/common.js?v=f1a3700085"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=3e14de4761"></script>
+  <script src="/js/admin.js?v=ca0f487d69"></script>
   <script src="/js/admin-reports.js?v=cd15374cf2"></script>
 </body>
 </html>

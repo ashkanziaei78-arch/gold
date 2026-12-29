@@ -880,7 +880,7 @@
 
   // ---------- پیامک و پرداخت ----------
   const pill = (on, text) => `<span class="source-pill ${on ? 'ok' : 'warn'}"><span class="live-dot ${on ? '' : 'off'}"></span>${text}</span>`;
-  const PAY_MODE = { live: 'وصل است', sandbox: 'حالت آزمایشی زرین‌پال', demo: 'وصل نشده (درگاه نمایشی محلی)', off: 'وصل نشده' };
+  const PAY_MODE = { live: 'اطلاعات ثبت شده', demo: 'وصل نشده (درگاه نمایشی محلی)', off: 'وصل نشده' };
   function renderIntegrations(r) {
     const sm = r.smsir; const f = $('#smsir-form');
     f.apiKey.value = ''; f.apiKey.placeholder = sm.hasKey ? `ذخیره شده (${sm.keyHint}) — برای تغییر، کلید جدید را وارد کنید` : 'کلید API پنل sms.ir';
@@ -888,10 +888,10 @@
     $('#smsir-pill').innerHTML = pill(sm.hasKey, sm.hasKey ? 'کلید ثبت شده' : 'وصل نشده');
     $('#sm-remove').hidden = !sm.hasKey;
     const p = r.payment; const g = $('#pay-form');
-    g.merchantId.value = ''; g.merchantId.placeholder = p.hasMerchant ? `ذخیره شده (${p.merchantHint}) — برای تغییر، مرچنت جدید را وارد کنید` : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
-    g.sandbox.checked = p.sandbox;
+    g.terminalId.value = p.terminalId || ''; g.userName.value = p.userName || '';
+    g.password.value = ''; g.password.placeholder = p.hasPassword ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : '';
     $('#pay-pill').innerHTML = pill(p.mode === 'live', PAY_MODE[p.mode] || p.mode);
-    $('#pay-remove').hidden = !p.hasMerchant;
+    $('#pay-remove').hidden = !p.ready;
   }
   async function loadIntegrations() {
     try { renderIntegrations(await api('/admin/integrations')); } catch (err) { msg('smsir-msg', err.message); }
@@ -914,9 +914,9 @@
   });
   $('#pay-form').addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
-    saveIntegration({ payment: { merchantId: f.merchantId.value, sandbox: f.sandbox.checked } }, 'pay-msg', 'تنظیمات درگاه ذخیره شد.');
+    saveIntegration({ payment: { terminalId: toEn(f.terminalId.value), userName: f.userName.value, password: f.password.value } }, 'pay-msg', 'تنظیمات درگاه ذخیره شد.');
   });
-  $('#pay-remove').addEventListener('click', () => { if (confirm('مرچنت حذف شود؟ پرداخت آنلاین غیرفعال می‌شود.')) saveIntegration({ payment: { removeMerchant: true } }, 'pay-msg', 'مرچنت حذف شد.'); });
+  $('#pay-remove').addEventListener('click', () => { if (confirm('اطلاعات درگاه حذف شود؟ پرداخت آنلاین غیرفعال می‌شود.')) saveIntegration({ payment: { remove: true } }, 'pay-msg', 'اطلاعات درگاه حذف شد.'); });
 
   function renderTexts() {
     const t = data.smsTexts || {};

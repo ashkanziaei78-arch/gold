@@ -51,8 +51,11 @@ module.exports = {
   // sms.ir (در پنل مدیریت هم قابل تنظیم است)
   smsirApiKey: env('SMSIR_API_KEY', ''),
   smsirLineNumber: env('SMSIR_LINE_NUMBER', ''),
-  // درگاه پرداخت زرین‌پال (در پنل مدیریت هم قابل تنظیم است)
-  zarinpalMerchantId: env('ZARINPAL_MERCHANT_ID', ''),
+  // درگاه به‌پرداخت ملت (در پنل مدیریت هم قابل تنظیم است)
+  behpardakhtTerminalId: env('BEHPARDAKHT_TERMINAL_ID', ''),
+  behpardakhtUsername: env('BEHPARDAKHT_USERNAME', ''),
+  behpardakhtPassword: env('BEHPARDAKHT_PASSWORD', ''),
+  behpardakhtUrl: env('BEHPARDAKHT_URL', 'https://bpm.shaparak.ir/pgwchannel').replace(/\/$/, ''),
   telegramBotToken: env('TELEGRAM_BOT_TOKEN', ''),
   telegramAdminChatId: env('TELEGRAM_ADMIN_CHAT_ID', ''),
 

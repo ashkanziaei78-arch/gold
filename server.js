@@ -20,7 +20,7 @@ app.use((req, res, next) => {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self), usb=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://images.unsplash.com https://trustseal.enamad.ir; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src https://www.aparat.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://*.shaparak.ir; object-src 'none'",
   });
   next();
 });
@@ -32,6 +32,7 @@ if (config.insecureSecrets) {
 app.use('/api/admin', express.json({ limit: '2mb' }));
 app.use('/api/me/license-doc', express.json({ limit: '1700kb' }));
 app.use(express.json({ limit: '200kb' }));
+app.use('/api/pay/callback', express.urlencoded({ extended: false, limit: '20kb' })); // بانک نتیجه را با فرم برمی‌گرداند
 app.use(auth.attachUser);
 
 // ریدایرکت کوتاه برای آبشده: /abshodeh

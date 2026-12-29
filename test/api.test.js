@@ -340,7 +340,7 @@ test('order flow: review → admin confirm with final amount → pay → stages;
   assert.equal(pay.status, 200);
   const u = new URL(pay.json.url);
   const cb = await fetch(base.replace(/\/api$/, '') + u.pathname + u.search, { redirect: 'manual' });
-  assert.equal(cb.status, 302);
+  assert.equal(cb.status, 303);
   assert.match(cb.headers.get('location'), /pay=ok/);
   let mine = (await call('flow', '/orders')).json.orders.find((x) => x.id === ord.id);
   assert.equal(mine.status, 'paid');
@@ -362,7 +362,7 @@ test('order flow: review → admin confirm with final amount → pay → stages;
   assert.equal((await call('buyer', `/orders/${ord2.id}/cancel`, {})).status, 404);
 
   // اتصال‌ها: کلیدها کامل برنمی‌گردند
-  const saved = await call('admin', '/admin/integrations', { smsir: { apiKey: 'abcdefghijklmnop1234', lineNumber: '3000505', otpTemplateId: '123456' }, payment: { merchantId: 'bad' } });
+  const saved = await call('admin', '/admin/integrations', { smsir: { apiKey: 'abcdefghijklmnop1234', lineNumber: '3000505', otpTemplateId: '123456' }, payment: { terminalId: 'bad', userName: 'u', password: 'p' } });
   assert.equal(saved.status, 400);
   const ok = await call('admin', '/admin/integrations', { smsir: { apiKey: 'abcdefghijklmnop1234', lineNumber: '3000505', otpTemplateId: '123456' } });
   assert.equal(ok.json.smsir.hasKey, true);
@@ -413,4 +413,83 @@ test('dashboard trading switches close buy and sell separately; coin entry uses 
   assert.equal(ov.json.coins.recent.find((c) => c.code === 'TRX0000001').year, '1404');
   const del = await fetch(base + '/admin/coins/TRX0000001', { method: 'DELETE', headers: { Cookie: jar.admin } });
   assert.equal(del.status, 200);
+});
+
+test('behpardakht: pay, forged callback, declined, lost answers, bank errors', async () => {
+  const seen = []; let on = {}; // پاسخ هر متد؛ 'drop' یعنی قطع ارتباط
+  const bank = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => { b += d; }).on('end', () => {
+      const method = /<int:(\w+)>/.exec(b)[1]; const f = Object.fromEntries([...b.matchAll(/<(\w+)>([^<]*)<\/\1>/g)].map((m) => [m[1], m[2]]));
+      seen.push({ method, ...f });
+      const r = on[method] ?? (method === 'bpPayRequest' ? '0,REF' + f.orderId : '0');
+      if (r === 'drop') return req.socket.destroy();
+      res.end(`<S:Envelope><S:Body><ns:${method}Response><return>${r}</return></ns:${method}Response></S:Body></S:Envelope>`);
+    });
+  });
+  await new Promise((r) => bank.listen(0, r));
+  const config = require('../src/config'); const oldUrl = config.behpardakhtUrl;
+  config.behpardakhtUrl = `http://127.0.0.1:${bank.address().port}/pgwchannel`;
+  try {
+    await call('admin', '/admin/login', { password: 'secret-admin' });
+    const saved = await call('admin', '/admin/integrations', { payment: { terminalId: '1234567', userName: 'shop', password: 'p<&>w' } });
+    assert.equal(saved.status, 200); assert.equal(saved.json.payment.mode, 'live');
+    assert.equal(JSON.stringify(saved.json).includes('p<&>w'), false, 'password is never returned');
+    const store = require('../src/store').get();
+    const prod = (await call('anon', '/products')).json.products.find((p) => p.price);
+    const mk = async () => {
+      const r = await call('flow', '/checkout', { items: [{ id: prod.id, qty: 1 }], fullName: 'رضا کریمی', nationalCode: '0010532129', delivery: 'post', province: 'یزد', city: 'یزد', address: 'بلوار جمهوری، کوچه ۵', plaque: '12', unit: '3', postalCode: '8916713111' });
+      assert.ok(r.json.order, JSON.stringify(r.json));
+      return (await call('admin', `/admin/orders/${r.json.order.id}/status`, { status: 'confirmed' })).json.order;
+    };
+    const back = async (o, form) => (await fetch(`${base}/pay/callback?o=${o.id}`, { method: 'POST', redirect: 'manual', body: new URLSearchParams(form) })).headers.get('location');
+    const begin = async (o) => {
+      const r = await call('flow', `/orders/${o.id}/pay`, {});
+      assert.equal(r.status, 200, JSON.stringify(r.json)); assert.match(r.json.url, /startpay\.mellat$/);
+      const { payment } = await store.get('order', o.id);
+      return { RefId: r.json.form.RefId, SaleOrderId: payment.saleOrderId, ResCode: '0', SaleReferenceId: '987654321', CardHolderPan: '610433******1234' };
+    };
+    const methods = () => seen.splice(0).map((x) => x.method);
+
+    const o = await mk(); let form = await begin(o);
+    const sent = seen.find((x) => x.method === 'bpPayRequest');
+    assert.equal(Number(sent.amount), o.payable * 10); // ریال
+    assert.equal(sent.userPassword, 'p&lt;&amp;&gt;w');
+    assert.match(sent.localDate, /^20\d{6}$/); assert.match(sent.localTime, /^\d{6}$/);
+    seen.length = 0;
+    // بازگشت جعلی: بدون شماره درست، بانک اصلاً صدا زده نمی‌شود
+    assert.match(await back(o, { ...form, RefId: 'X' }), /pay=invalid/);
+    assert.match(await back(o, { ...form, SaleOrderId: '1' }), /pay=invalid/);
+    assert.match(await back(o, { ...form, ResCode: '17' }), /pay=failed/);
+    assert.deepEqual(methods(), []);
+    // بانک تأیید نکند، سفارش پرداخت‌شده نمی‌شود
+    on = { bpVerifyRequest: '55' };
+    assert.match(await back(o, form), /pay=failed/);
+    assert.deepEqual(methods(), ['bpVerifyRequest', 'bpReversalRequest']);
+    assert.ok(!(await store.get('order', o.id)).paidAt);
+    on = {}; form = await begin(o); seen.length = 0;
+    assert.match(await back(o, form), /pay=ok/);
+    assert.deepEqual(methods(), ['bpVerifyRequest', 'bpSettleRequest']);
+    const paid = await store.get('order', o.id);
+    assert.equal(paid.status, 'paid'); assert.equal(paid.payment.refId, '987654321');
+    assert.match(await back(o, form), /pay=ok/); assert.deepEqual(methods(), []); // تکرار بازگشت
+
+    // پاسخ بانک گم شود: نه پرداخت‌شده، نه ناموفق؛ لغو بسته است و پرداخت دوباره اول همان را می‌پرسد
+    const o2 = await mk(); form = await begin(o2); seen.length = 0;
+    on = { bpVerifyRequest: 'drop', bpInquiryRequest: 'drop' };
+    assert.match(await back(o2, form), /pay=unknown/);
+    assert.ok(!methods().includes('bpReversalRequest'));
+    assert.equal((await call('flow', `/orders/${o2.id}/cancel`, {})).status, 409);
+    assert.equal((await call('flow', `/orders/${o2.id}/pay`, {})).status, 502);
+    seen.length = 0; on = { bpVerifyRequest: '43', bpSettleRequest: '45' };
+    assert.match((await call('flow', `/orders/${o2.id}/pay`, {})).json.url, /pay=ok/);
+    assert.ok(!methods().includes('bpPayRequest'));
+    assert.equal((await store.get('order', o2.id)).status, 'paid');
+
+    on = { bpPayRequest: '421' };
+    const o3 = await mk(); const r3 = await call('flow', `/orders/${o3.id}/pay`, {});
+    assert.equal(r3.status, 502); assert.match(r3.json.error, /421/);
+  } finally {
+    await call('admin', '/admin/integrations', { payment: { remove: true } });
+    config.behpardakhtUrl = oldUrl; bank.close();
+  }
 });
