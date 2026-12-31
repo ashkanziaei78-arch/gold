@@ -1,0 +1,9 @@
+[Unit]
+Description=Malek Sabet backup failure SMS
+
+[Service]
+Type=oneshot
+User=maleksabet
+Group=maleksabet
+WorkingDirectory=/opt/maleksabet/current
+ExecStart=/opt/maleksabet/current/node/bin/node scripts/backup-alert.js

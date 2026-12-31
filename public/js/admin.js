@@ -2,8 +2,8 @@
 (() => {
   const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
-  const SOURCE = { api: 'متصل به منبع قیمت', stale: 'منبع قطع است · آخرین قیمت', manual: 'قیمت دستی', none: 'بدون قیمت' };
-  const TITLES = { dashboard: 'داشبورد', reports: 'گزارش و حسابداری', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک و پرداخت', settings: 'قیمت و تنظیمات' };
+  const SOURCE = { api: 'متصل به منبع قیمت', manual: 'قیمت دستی', none: 'قیمت قطع است' };
+  const TITLES = { dashboard: 'داشبورد', reports: 'گزارش و حسابداری', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک', api: 'API قیمت', payment: 'درگاه پرداخت', admins: 'مدیران و دسترسی', settings: 'قیمت و تنظیمات' };
   const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
   const select = (opts, cur, attrs, label) => `<select class="pill-select s-${esc(cur)}" aria-label="${label}" ${attrs}>${opts.map((o) => `<option value="${o}" ${o === cur ? 'selected' : ''}>${STATUS[o]}</option>`).join('')}</select>`;
@@ -11,6 +11,8 @@
   const norm = (s) => toEn(String(s ?? '')).toLowerCase();
   const isToday = (iso) => iso && new Date(iso).toDateString() === new Date().toDateString();
   let data;
+  // دسترسی: هر مدیر فقط منوهای خودش را می‌بیند (سرور هم جداگانه بررسی می‌کند)
+  const can = (t) => t === 'dashboard' || (t === 'admins' ? data.me.owner : data.me.owner || data.me.perms.includes(t));
   const view = { order: 'pending', orderQ: '', user: 'all', userQ: '', coinQ: '' };
 
   // ---------- داشبورد ----------
@@ -180,7 +182,7 @@
       <td><span class="badge ${esc(u.status)}">${STATUS[u.status] || esc(u.status)}</span></td>
       <td>${u.role === 'admin' ? '<span class="badge admin">مدیر</span>' : '<span class="muted-s">کاربر</span>'}</td>
       <td><div class="acts">${u.type === 'licensed' && u.status !== 'approved' && u.licenseDoc ? `<button class="btn btn-crimson btn-xs" data-user="${esc(u.id)}" data-status="approved">تأیید</button>` : ''}<button class="btn btn-ink-outline btn-xs" data-file="${esc(u.id)}">پرونده</button>
-        ${u.role === 'admin' ? `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="admin">مدیر شود</button>`}</div></td></tr>`).join('')
+        ${u.role === 'admin' ? (data.me.owner ? `<button class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن مدیر</button>` : '') : ''}</div></td></tr>`).join('')
       || empty(6, data.users.length ? 'کاربری با این فیلتر نیست.' : 'هنوز کاربری ثبت‌نام نکرده است.');
   }
 
@@ -269,17 +271,12 @@
   // ---------- تنظیمات ----------
   function renderSettings() {
     const d = data; const p = d.price; const f = $('#settings-form'); const s = d.settings;
-    $('#price-source').innerHTML = `<dl class="kv-list"><dt>وضعیت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd>
-      <dt>آدرس منبع</dt><dd class="code small">${esc(p.sourceUrl)}</dd></dl>${p.error ? `<div class="msg error">${esc(p.error)}</div>` : ''}`;
-    f['licensed.buy'].value = s.margins.licensed.buy; f['licensed.sell'].value = s.margins.licensed.sell;
+    $('#price-source').innerHTML = `<dl class="kv-list"><dt>قیمت سایت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd></dl>${can('api') ? '<p class="help"><a href="#api">تنظیم API قیمت</a></p>' : ''}`;
+        f['licensed.buy'].value = s.margins.licensed.buy; f['licensed.sell'].value = s.margins.licensed.sell;
     f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
     f.notice.value = s.notice || '';
     f.telegram.value = s.telegram ? '@' + s.telegram : '';
-    const n = s.notify || {};
-    f.notifyTelegram.checked = n.telegram !== false; f.notifySms.checked = n.sms !== false;
-    f.telegramChatId.value = n.telegramChatId || ''; f.adminMobile.value = (n.adminMobiles || (n.adminMobile ? [n.adminMobile] : [])).join(', ');
-    loadNotify();
     f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
     f.useManualOnly.checked = s.useManualOnly;
@@ -580,20 +577,26 @@
 
   async function load({ keepSettings } = {}) {
     data = await api('/admin/overview');
+    document.querySelectorAll('#admin [data-tab]').forEach((a) => { a.hidden = !can(a.dataset.tab); });
+    $('#side-set').hidden = !['sms', 'api', 'payment', 'admins', 'settings'].some(can);
+    document.querySelectorAll('[data-perm]').forEach((x) => { x.hidden = !can(x.dataset.perm); });
     renderDashboard(); renderOrders(); renderUsers(); renderCoins();
-    loadProducts().catch((err) => msg('product-msg', err.message));
-    loadComments().catch((err) => msg('cm-admin-msg', err.message));
+    const go = (tab, fn, id) => { if (can(tab)) fn().catch((err) => msg(id, err.message)); };
+    go('products', loadProducts, 'product-msg'); go('comments', loadComments, 'cm-admin-msg');
+    if (data.me.owner) { loadAdmins().catch((err) => msg('adm-msg', err.message)); if (!keepSettings) loadBackup().catch(() => {}); }
     if (!keepSettings) {
-      renderSettings(); renderContent(); loadIntegrations();
-      loadMedia().catch((err) => msg('media-msg', err.message));
-      loadPosts().catch((err) => msg('post-msg', err.message));
-      loadBanners().catch((err) => msg('bn-msg', err.message));
+      if (can('settings')) renderSettings();
+      if (can('content')) { renderContent(); loadMedia().catch((err) => msg('media-msg', err.message)); }
+      if (can('sms')) renderNotify();
+      if (can('sms') || can('payment')) loadIntegrations();
+      if (can('api')) loadApi();
+      go('blog', loadPosts, 'post-msg'); go('banners', loadBanners, 'bn-msg');
     }
   }
 
   // ---------- برگه‌ها: در آدرس صفحه می‌مانند ----------
   function show(tab) {
-    if (!TITLES[tab]) tab = 'dashboard';
+    if (!TITLES[tab] || !can(tab)) tab = 'dashboard';
     document.querySelectorAll('.side-nav [data-tab], .adm-tabbar [data-tab]').forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -664,7 +667,7 @@
       if (t) { const rr = await api(`/admin/users/${t.dataset.user}/status`, { body: { status: t.dataset.status } }); toast('وضعیت ثبت شد.' + smsNote(rr.sms)); }
       else if (o) await api(`/admin/orders/${o.dataset.orderSet}/status`, { body: { status: o.dataset.status } });
       else if (r) {
-        if (r.dataset.role === 'admin' && !confirm('این کاربر به همه بخش‌های پنل مدیریت دسترسی پیدا می‌کند. ادامه می‌دهید؟')) return;
+        if (!confirm('دسترسی مدیر این کاربر برداشته شود؟')) return;
         await api(`/admin/users/${r.dataset.roleUser}/role`, { body: { role: r.dataset.role } });
       } else return;
       load({ keepSettings: true });
@@ -680,7 +683,7 @@
     try {
       const r = await api('/admin/users', { body: {
         mobile: toEn(f.mobile.value), fullName: f.fullName.value, nationalCode: toEn(f.nationalCode.value), type: f.type.value,
-        shopName: f.shopName.value, licenseNumber: toEn(f.licenseNumber.value), role: f.admin.checked ? 'admin' : undefined,
+        shopName: f.shopName.value, licenseNumber: toEn(f.licenseNumber.value), 
       } });
       msg('user-msg', `${r.user.fullName} ذخیره شد${r.user.role === 'admin' ? ' (مدیر)' : ''}.`, 'ok');
       f.reset();
@@ -869,6 +872,28 @@
       $('#notify-test').disabled = !c.telegram.ready && !c.sms.ready;
     } catch (err) { $('#notify-status').textContent = err.message; }
   }
+  const anRow = (x = {}) => `<div class="an-row field"><input name="aname" maxlength="40" aria-label="نام مدیر" placeholder="نام (اختیاری)" value="${esc(x.name || '')}"><input name="amobile" class="ltr num" inputmode="tel" aria-label="شماره موبایل مدیر" placeholder="09xxxxxxxxx" value="${esc(x.mobile || '')}"><button type="button" class="btn btn-ink-outline btn-xs" data-an-del>حذف</button></div>`;
+  function renderNotify() {
+    const n = data.settings.notify || {}; const f = $('#notify-form'); const names = n.adminNames || {};
+    const list = n.adminMobiles || (n.adminMobile ? [n.adminMobile] : []);
+    $('#an-rows').innerHTML = (list.length ? list : ['']).map((m) => anRow({ mobile: m, name: names[m] })).join('');
+    f.notifyTelegram.checked = n.telegram !== false; f.notifySms.checked = n.sms !== false; f.telegramChatId.value = n.telegramChatId || '';
+    loadNotify();
+  }
+  $('#an-add').addEventListener('click', () => {
+    if (document.querySelectorAll('.an-row').length >= 10) { msg('notify-msg', 'حداکثر ۱۰ شماره می‌توانید ثبت کنید.'); return; }
+    $('#an-rows').insertAdjacentHTML('beforeend', anRow()); $('#an-rows').lastElementChild.querySelector('[name=amobile]').focus();
+  });
+  $('#an-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-an-del]'); if (b) { b.closest('.an-row').remove(); msg('notify-msg', 'برای ثبت حذف، «ذخیره شماره‌ها» را بزنید.', 'ok'); } });
+  $('#notify-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target;
+    const admins = [...document.querySelectorAll('.an-row')].map((r) => ({ name: r.querySelector('[name=aname]').value, mobile: toEn(r.querySelector('[name=amobile]').value).trim() })).filter((x) => x.mobile);
+    try {
+      const r = await api('/admin/settings', { body: { notify: { telegram: f.notifyTelegram.checked, sms: f.notifySms.checked, telegramChatId: f.telegramChatId.value, admins } } });
+      data.settings.notify = r.settings.notify; renderNotify();
+      msg('notify-msg', admins.length ? `${fmt(r.settings.notify.adminMobiles.length)} شماره ذخیره شد.` : 'ذخیره شد؛ شماره‌ای برای پیامک مدیر ثبت نیست.', 'ok');
+    } catch (err) { msg('notify-msg', err.message); }
+  });
   $('#notify-test').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try {
@@ -878,16 +903,98 @@
     } catch (err) { msg('notify-msg', err.message); } finally { b.disabled = false; }
   });
 
+  // ---------- API قیمت ----------
+  const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td class="num">${fmt(i.buy)}</td><td class="num">${fmt(i.sell)}</td></tr>`).join('');
+  function renderApi(r) {
+    const f = $('#api-form'); const c = r.config; const st = r.status;
+    f.enabled.checked = c.enabled; f.url.value = c.url; f.header.value = c.header; f.unit.value = c.unit; f.grace.value = c.grace;
+    f.token.value = ''; f.token.placeholder = c.hasToken ? 'ذخیره شده — برای تغییر، کلید جدید را وارد کنید' : 'بدون کلید';
+    f.removeToken.checked = false; $('#api-rmtoken').hidden = !c.hasToken;
+    const text = st.source === 'api' ? (st.error ? 'قطع شده · در مهلت' : 'وصل است') : st.source === 'manual' ? 'قیمت دستی فعال است' : c.enabled ? 'قطع است' : 'خاموش';
+    $('#api-pill').innerHTML = pill(st.source === 'api' && !st.error, text);
+    $('#api-state').textContent = st.source === 'manual' ? 'در «قیمت و تنظیمات» قیمت دستی روشن است، پس API فعلاً استفاده نمی‌شود.'
+      : st.source === 'api' ? `آخرین دریافت: ${time(st.updatedAt)}${st.error ? ' · خطای فعلی: ' + st.error : ''}` : `سایت الان هیچ قیمتی نشان نمی‌دهد. ${st.error || ''}`;
+    $('#api-items').innerHTML = priceRows(r.items) || empty(3, 'قیمتی دریافت نشده است.');
+  }
+  const loadApi = async () => { try { renderApi(await api('/admin/price-api')); } catch (err) { msg('api-msg', err.message); } };
+  const apiBody = () => { const f = $('#api-form'); return { enabled: f.enabled.checked, url: f.url.value.trim(), token: f.token.value, header: f.header.value.trim(), unit: f.unit.value, grace: Number(toEn(f.grace.value) || 0), removeToken: f.removeToken.checked }; };
+  $('#api-test').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true; $('#api-test-out').innerHTML = ''; msg('api-msg', 'در حال آزمایش…', 'ok');
+    try {
+      const r = await api('/admin/price-api/test', { body: apiBody() });
+      msg('api-msg', `API پاسخ داد (${fmt(r.ms)} میلی‌ثانیه) و ${fmt(r.items.length)} قلم شناخته شد. هنوز چیزی ذخیره نشده است.`, 'ok');
+      $('#api-test-out').innerHTML = `<div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody>${priceRows(r.items)}</tbody></table></div>${r.missing.length ? `<p class="help">در پاسخ نبود: ${esc(r.missing.join('، '))}</p>` : ''}`;
+    } catch (err) { msg('api-msg', err.message); } finally { b.disabled = false; }
+  });
+  $('#api-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('#api-test-out').innerHTML = '';
+    try { const r = await api('/admin/price-api', { body: apiBody() }); renderApi(r); msg('api-msg', r.status.source === 'none' ? 'ذخیره شد، ولی الان قیمتی دریافت نمی‌شود و سایت قیمت نشان نمی‌دهد.' : 'تنظیمات API ذخیره شد.', r.status.source === 'none' ? 'error' : 'ok'); load({ keepSettings: true }); } catch (err) { msg('api-msg', err.message); }
+  });
+
+  // ---------- مدیران و دسترسی ----------
+  let adm = { perms: {}, admins: [], legacy: [] };
+  async function loadBackup() {
+    const b = await api('/admin/backup');
+    $('#bk-state').textContent = !b.nightly ? 'پشتیبان‌گیری شبانه خودکار روی سرور اختصاصی فعال می‌شود؛ تا آن موقع می‌توانید داده‌ها را دستی دانلود کنید.'
+      : b.last ? `آخرین پشتیبان شبانه: ${time(b.last.at)} · ${b.last.ok ? `موفق (${fmt(Math.max(1, Math.round(b.last.bytes / 1024)))} کیلوبایت)` : 'ناموفق'}` : 'پشتیبان‌گیری شبانه فعال است ولی هنوز اجرا نشده است.';
+  }
+  async function loadAdmins() {
+    adm = await api('/admin/admins');
+    if (!$('#perm-grid').children.length) $('#perm-grid').innerHTML = Object.entries(adm.perms).map(([k, v]) => `<label class="check"><input type="checkbox" name="perm" value="${esc(k)}"> ${esc(v)}</label>`).join('');
+    $('#adm-legacy').innerHTML = adm.legacy.length ? `<p class="help">کاربران با دسترسی کامل (ورود با کد پیامکی): ${adm.legacy.map((u) => `${esc(u.name || 'بدون نام')} <span class="num">${esc(u.mobile)}</span> <button type="button" class="btn btn-ink-outline btn-xs" data-role-user="${esc(u.id)}" data-role="user">برداشتن دسترسی</button>`).join('، ')}</p>` : '';
+    $('#adm-body').innerHTML = adm.admins.map((a) => `<tr>
+      <td><b>${esc(a.name)}</b><span class="sub">${a.lastLoginAt ? 'آخرین ورود: ' + time(a.lastLoginAt) : 'هنوز وارد نشده'}</span></td>
+      <td class="num">${esc(a.mobile)}</td>
+      <td class="perm-cell">${a.perms.length === Object.keys(adm.perms).length ? 'همه منوها' : a.perms.map((p) => esc(adm.perms[p] || p)).join('، ')}</td>
+      <td><span class="badge ${a.active ? 'approved' : 'rejected'}">${a.active ? 'فعال' : 'غیرفعال'}</span></td>
+      <td><div class="acts"><button type="button" class="btn btn-ink-outline btn-xs" data-adm-edit="${esc(a.id)}">ویرایش</button><button type="button" class="btn btn-ink-outline btn-xs" data-adm-del="${esc(a.id)}">حذف</button></div></td></tr>`).join('')
+      || empty(5, 'هنوز حساب مدیری ساخته نشده است. مدیر اصلی (شما) در این فهرست نیست.');
+  }
+  function resetAdmin() {
+    const f = $('#adm-form'); f.reset(); f.aid.value = ''; f.password.placeholder = '';
+    $('#adm-form-title').textContent = 'ساخت حساب مدیر'; $('#adm-submit').textContent = 'ساخت مدیر'; $('#adm-cancel').hidden = true;
+  }
+  $('#adm-cancel').addEventListener('click', () => { resetAdmin(); msg('adm-msg', ''); });
+  $('#adm-form').addEventListener('click', (e) => { const b = e.target.closest('[data-perm-all]'); if (b) document.querySelectorAll('#perm-grid input').forEach((i) => { i.checked = b.dataset.permAll === '1'; }); });
+  $('#adm-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target; const edit = !!f.aid.value;
+    try {
+      const { admin } = await api('/admin/admins', { body: { id: f.aid.value || undefined, name: f.name.value, mobile: toEn(f.mobile.value), password: f.password.value, active: f.active.checked, sms: f.sms.checked, perms: [...document.querySelectorAll('#perm-grid input:checked')].map((i) => i.value) } });
+      const sms = f.sms.checked; resetAdmin();
+      msg('adm-msg', edit ? `حساب «${admin.name}» ذخیره شد.` : `حساب «${admin.name}» ساخته شد. ورود: صفحه مدیریت، با شماره ${admin.mobile} و رمزی که تعیین کردید.`, 'ok');
+      loadAdmins(); if (sms) load();
+    } catch (err) { msg('adm-msg', err.message); }
+  });
+  $('#adm-body').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-adm-edit]'); const del = e.target.closest('[data-adm-del]');
+    const a = adm.admins.find((x) => x.id === (ed ? ed.dataset.admEdit : del && del.dataset.admDel)); if (!a) return;
+    if (ed) {
+      const f = $('#adm-form'); resetAdmin(); f.aid.value = a.id; f.name.value = a.name; f.mobile.value = a.mobile; f.active.checked = a.active;
+      f.password.placeholder = 'خالی = بدون تغییر';
+      document.querySelectorAll('#perm-grid input').forEach((i) => { i.checked = a.perms.includes(i.value); });
+      $('#adm-form-title').textContent = 'ویرایش: ' + a.name; $('#adm-submit').textContent = 'ذخیره تغییرات'; $('#adm-cancel').hidden = false; msg('adm-msg', '');
+      f.scrollIntoView({ block: 'start' });
+    } else if (confirm(`حساب مدیر «${a.name}» حذف شود؟ دسترسی این مدیر همان لحظه قطع می‌شود.`)) {
+      try { await api(`/admin/admins/${encodeURIComponent(a.id)}/delete`, { body: {} }); resetAdmin(); msg('adm-msg', 'حساب مدیر حذف شد.', 'ok'); loadAdmins(); } catch (err) { msg('adm-msg', err.message); }
+    }
+  });
+
   // ---------- پیامک و پرداخت ----------
   const pill = (on, text) => `<span class="source-pill ${on ? 'ok' : 'warn'}"><span class="live-dot ${on ? '' : 'off'}"></span>${text}</span>`;
   const PAY_MODE = { live: 'اطلاعات ثبت شده', demo: 'وصل نشده (درگاه نمایشی محلی)', off: 'وصل نشده' };
   function renderIntegrations(r) {
-    const sm = r.smsir; const f = $('#smsir-form');
+    if (r.smsir) renderSmsir(r.smsir);
+    if (r.payment) renderPay(r.payment);
+  }
+  function renderSmsir(sm) {
+    const f = $('#smsir-form');
     f.apiKey.value = ''; f.apiKey.placeholder = sm.hasKey ? `ذخیره شده (${sm.keyHint}) — برای تغییر، کلید جدید را وارد کنید` : 'کلید API پنل sms.ir';
-    f.lineNumber.value = sm.lineNumber || ''; f.otpTemplateId.value = sm.otpTemplateId || ''; f.adminTemplateId.value = sm.adminTemplateId || '';
+    f.lineNumber.value = sm.lineNumber || ''; f.otpTemplateId.value = sm.otpTemplateId || '';
     $('#smsir-pill').innerHTML = pill(sm.hasKey, sm.hasKey ? 'کلید ثبت شده' : 'وصل نشده');
     $('#sm-remove').hidden = !sm.hasKey;
-    const p = r.payment; const g = $('#pay-form');
+  }
+  function renderPay(p) {
+    const g = $('#pay-form');
     g.terminalId.value = p.terminalId || ''; g.userName.value = p.userName || '';
     g.password.value = ''; g.password.placeholder = p.hasPassword ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : '';
     $('#pay-pill').innerHTML = pill(p.mode === 'live', PAY_MODE[p.mode] || p.mode);
@@ -895,14 +1002,14 @@
   }
   async function loadIntegrations() {
     try { renderIntegrations(await api('/admin/integrations')); } catch (err) { msg('smsir-msg', err.message); }
-    renderTexts();
+    if (can('sms')) renderTexts();
   }
   async function saveIntegration(body, msgId, okText) {
     try { renderIntegrations(await api('/admin/integrations', { body })); msg(msgId, okText, 'ok'); } catch (err) { msg(msgId, err.message); }
   }
   $('#smsir-form').addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
-    saveIntegration({ smsir: { apiKey: f.apiKey.value, lineNumber: toEn(f.lineNumber.value), otpTemplateId: toEn(f.otpTemplateId.value), adminTemplateId: toEn(f.adminTemplateId.value) } }, 'smsir-msg', 'تنظیمات پیامک ذخیره شد.');
+    saveIntegration({ smsir: { apiKey: f.apiKey.value, lineNumber: toEn(f.lineNumber.value), otpTemplateId: toEn(f.otpTemplateId.value) } }, 'smsir-msg', 'تنظیمات پیامک ذخیره شد.');
   });
   $('#sm-remove').addEventListener('click', () => { if (confirm('کلید sms.ir حذف شود؟ پس از آن هیچ پیامکی ارسال نمی‌شود.')) saveIntegration({ smsir: { removeKey: true } }, 'smsir-msg', 'کلید حذف شد.'); });
   $('#sm-test-btn').addEventListener('click', async (e) => {
@@ -923,21 +1030,27 @@
     const h = data.smsHours || {};
     $('#sh-on').checked = !!h.on; $('#sh-from').value = h.from || '08:00'; $('#sh-to').value = h.to || '22:00';
     $('#sh-queue').textContent = h.queued ? `${fmt(h.queued)} پیامک در صف انتظار` : '';
-    const GROUPS = { account: 'پیامک‌های حساب کاربری و همکاران', order: 'پیامک‌های مراحل سفارش' };
+    const GROUPS = { admin: 'پیامک‌های مدیر سایت (به «شماره مدیرها»)', account: 'پیامک‌های حساب کاربری و همکاران', order: 'پیامک‌های مراحل سفارش' };
     $('#texts-list').innerHTML = Object.entries(GROUPS).map(([g, gt]) => {
       const items = Object.entries(t).filter(([, v]) => (v.group || 'order') === g);
       if (!items.length) return '';
       return `<h3 class="sms-group">${gt}</h3><p class="help">متغیرها: ${esc(items[0][1].vars || '')}</p>` + items.map(([k, v]) => `<fieldset class="sms-text" data-stage="${esc(k)}">
         <legend><label class="check"><input type="checkbox" name="on" ${v.on ? 'checked' : ''}> ${esc(v.title)}</label></legend>
         ${v.when ? `<p class="sms-when"><b>زمان ارسال:</b> ${esc(v.when)}</p>` : ''}
- <label class="check any-time"><input type="checkbox" name="anyTime" ${v.anyTime ? 'checked' : ''}> فوری، حتی بیرون از ساعات مجاز</label>
+        ${g === 'admin' ? '' : `<label class="check any-time"><input type="checkbox" name="anyTime" ${v.anyTime ? 'checked' : ''}> فوری، حتی بیرون از ساعات مجاز</label>`}
         <textarea name="text" rows="5" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
         <div class="sms-text-foot"><label>شناسه قالب sms.ir (اختیاری) <input name="templateId" class="ltr num" inputmode="numeric" value="${esc(v.templateId || '')}"></label>
-        <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button></div>
+        <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button>${g === 'admin' ? `<button type="button" class="btn btn-ink-outline btn-xs" data-test-text="${esc(k)}">آزمایش</button>` : ''}</div>
       </fieldset>`).join('');
     }).join('');
   }
-  $('#texts-list').addEventListener('click', (e) => {
+  $('#texts-list').addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-test-text]');
+    if (t) {
+      t.disabled = true;
+      try { const { result } = await api('/admin/notify/test', { body: { event: t.dataset.testText } }); toast(result.sms === 'ok' || result.telegram === 'ok' ? 'متن ذخیره‌شده برای مدیرها ارسال شد.' : result.sms === 'error' ? 'ارسال پیامک ناموفق بود.' : 'برای این پیامک، شماره خط یا شناسه قالب ثبت نشده است.'); } catch (err) { toast(err.message); } finally { t.disabled = false; }
+      return;
+    }
     const b = e.target.closest('[data-reset-text]'); if (!b) return;
     const k = b.dataset.resetText; b.closest('fieldset').querySelector('textarea').value = data.smsTexts[k].defaultText;
   });
@@ -945,7 +1058,7 @@
     e.preventDefault();
     const smsTexts = {};
     document.querySelectorAll('#texts-list [data-stage]').forEach((fs) => {
-      smsTexts[fs.dataset.stage] = { on: fs.querySelector('[name=on]').checked, anyTime: fs.querySelector('[name=anyTime]').checked, text: fs.querySelector('[name=text]').value, templateId: toEn(fs.querySelector('[name=templateId]').value) };
+      smsTexts[fs.dataset.stage] = { on: fs.querySelector('[name=on]').checked, anyTime: !!fs.querySelector('[name=anyTime]')?.checked, text: fs.querySelector('[name=text]').value, templateId: toEn(fs.querySelector('[name=templateId]').value) };
     });
     const smsHours = { on: $('#sh-on').checked, from: $('#sh-from').value, to: $('#sh-to').value };
     try { await api('/admin/settings', { body: { smsTexts, smsHours } }); msg('texts-msg', 'متن و ساعات ارسال پیامک‌ها ذخیره شد.', 'ok'); await load({ keepSettings: true }); renderTexts(); } catch (err) { msg('texts-msg', err.message); }
@@ -961,7 +1074,6 @@
         margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
         tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
-        notify: { telegram: f.notifyTelegram.checked, sms: f.notifySms.checked, telegramChatId: f.telegramChatId.value, adminMobiles: toEn(f.adminMobile.value) },
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');
       load();
@@ -970,7 +1082,7 @@
 
   $('#refresh-prices').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
-    try { await api('/admin/prices/refresh', { body: {} }); await load({ keepSettings: true }); renderSettings(); } catch (err) { alert(err.message); } finally { b.disabled = false; }
+    try { await api('/admin/prices/refresh', { body: {} }); await Promise.all([load({ keepSettings: true }), loadApi()]); } catch (err) { alert(err.message); } finally { b.disabled = false; }
   });
   $('#admin-logout').addEventListener('click', async () => {
     await Promise.allSettled([api('/admin/logout', { body: {} }), api('/auth/logout', { body: {} })]);
@@ -978,13 +1090,12 @@
   });
   $('#admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await api('/admin/login', { body: { password: $('#pw').value } }); location.reload(); } catch (err) { msg('login-msg', err.message); }
+    try { await api('/admin/login', { body: { mobile: toEn($('#lg-mobile').value).trim() || undefined, password: $('#pw').value } }); location.reload(); } catch (err) { msg('login-msg', err.message); }
   });
 
   load().then(async () => {
     $('#admin').hidden = false;
     show(location.hash.slice(1));
-    const s = await site().catch(() => ({}));
-    $('#who').textContent = s.user ? `${s.user.fullName || s.user.mobile} · مدیر` : 'ورود با رمز مدیر';
+    $('#who').textContent = data.me.name;
   }).catch(() => { $('#admin-login').hidden = false; });
 })();

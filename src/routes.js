@@ -12,6 +12,7 @@ const content = require('./content');
 const identity = require('./identity');
 const smsir = require('./smsir');
 const video = require('./video');
+const admins = require('./admins');
 const payment = require('./payment');
 const reports = require('./reports');
 const kyc = require('./kyc');
@@ -63,6 +64,11 @@ async function announce(order, settings, event = 'new') {
     if (Object.keys(r).length) { order.notified = { ...(order.notified || {}), [event]: r }; await st().put('order', order.id, order); }
   } catch (e) { console.error('[notify]', e.message); }
 }
+// خبرهای دیگر به مدیر (همکار جدید، ثبت‌نام، نظر، قطع API)؛ خطای آن کار اصلی را خراب نمی‌کند
+async function alertAdmin(key, vars) {
+  try { return await notify.adminAlert(key, vars, await st().settings(), await smsir.settings(st())); } catch (e) { console.error('[notify]', e.message); return {}; }
+}
+prices.onStateChange((state, info) => alertAdmin(state === 'down' ? 'admin_price_down' : 'admin_price_up', { detail: info.error || '' }));
 // نشانی پایه سایت برای لینک پیامک و بازگشت از درگاه
 const siteBase = (req) => config.siteUrl || `${req.protocol}://${req.get('host')}`;
 const payable = (o) => Math.round(o.payable || o.total || 0);
@@ -295,7 +301,7 @@ router.post('/auth/verify', rateLimiter({ windowMs: 10 * 60_000, max: 20 }), a(a
   if (otp.type === 'licensed' && user.type === 'retail') user.wantsPartner = true;
   user.lastLoginAt = new Date().toISOString();
   await st().put('user', user.id, user);
-  auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id, sv: user.sv || 0 }));
+  auth.setCookie(res, auth.COOKIE, auth.makeToken({ uid: user.id, sv: user.sv || 0, otp: !(await otpDemoOn()) }));
   res.json({ user: publicUser(user) });
 }));
 
@@ -419,8 +425,13 @@ router.post('/me/profile', auth.requireUser, a(async (req, res) => {
   const prevStatus = u.status;
   Object.assign(u, next, { updatedAt: new Date().toISOString() });
   // پیامک: درخواست همکاری تازه به صف بررسی رفت / ثبت‌نام مشتری کامل شد
-  if (u.type === 'licensed' && u.status === 'pending' && prevStatus !== 'pending') await tellUser(req, u, 'partner_submitted');
-  else if (u.type === 'retail' && prevStatus === 'incomplete' && u.status === 'active') await tellUser(req, u, 'welcome');
+  if (u.type === 'licensed' && u.status === 'pending' && prevStatus !== 'pending') {
+    await tellUser(req, u, 'partner_submitted');
+    await alertAdmin('admin_partner', { name: u.fullName, mobile: u.mobile, shop: u.shopName });
+  } else if (u.type === 'retail' && prevStatus === 'incomplete' && u.status === 'active') {
+    await tellUser(req, u, 'welcome');
+    await alertAdmin('admin_user', { name: u.fullName, mobile: u.mobile });
+  }
   await st().put('user', u.id, u);
   res.json({ user: publicUser(u) });
 }));
@@ -606,6 +617,7 @@ router.post('/orders/:id/pay', auth.requireUser, rateLimiter({ windowMs: 60_000,
 const payBack = (id, status) => `/account?pay=${status}&order=${encodeURIComponent(id)}#my-orders`;
 // تأیید و واریز نزد بانک و ثبت پرداخت روی سفارش؛ خروجی: ok | failed | unknown
 async function settlePayment(req, o) {
+  const wasUnknown = o.payment.unknown === true;
   try {
     const v = await payment.verify(await payment.settings(st()), o.payment);
     Object.assign(o.payment, { refId: v.refId, demo: v.demo || undefined, paidAt: new Date().toISOString() });
@@ -618,7 +630,8 @@ async function settlePayment(req, o) {
     console.error('[pay]', e.message);
     Object.assign(o.payment, { failedAt: new Date().toISOString(), error: e.message, unknown: e.unknown === true });
     await st().put('order', o.id, o);
-    return e.unknown ? 'unknown' : 'failed';
+    if (e.unknown) { if (!wasUnknown) await announce(o, null, 'pay_unknown'); return 'unknown'; }
+    return 'failed';
   }
   await announce(o, null, 'paid');
   await tellCustomer(req, o, 'paid');
@@ -684,6 +697,7 @@ router.post('/products/:id/comments', rateLimiter({ windowMs: 10 * 60_000, max: 
   if (rating && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'امتیاز باید بین ۱ تا ۵ باشد.' });
   const c = { id: st().id('cm'), productId: p.id, productTitle: p.title, productUrl: p.url, name, text, rating: rating || null, status: 'pending', userId: req.user ? req.user.id : null, createdAt: new Date().toISOString() };
   await st().put('comment', c.id, c);
+  await alertAdmin('admin_comment', { name, detail: p.title });
   res.json({ ok: true });
 }));
 
@@ -791,9 +805,12 @@ router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, ma
 // ---------------- مدیریت ----------------
 router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), a(async (req, res) => {
   if (await auth.adminLoginBlocked(req.ip)) return res.status(429).json({ error: 'به‌خاطر تلاش‌های ناموفق زیاد، ورود مدیر ۱۵ دقیقه قفل شد.' });
-  if (!auth.checkAdminPassword(req.body && req.body.password)) { await auth.adminLoginFailed(req.ip); return res.status(401).json({ error: 'رمز عبور اشتباه است.' }); }
+  const b = req.body || {};
+  // با موبایل: حساب مدیر ساخته‌شده در پنل. بدون موبایل: رمز مدیر اصلی
+  const acc = b.mobile ? await admins.login(st(), b.mobile, b.password) : null;
+  if (b.mobile ? !acc : !auth.checkAdminPassword(b.password)) { await auth.adminLoginFailed(req.ip); return res.status(401).json({ error: b.mobile ? 'شماره موبایل یا رمز اشتباه است.' : 'رمز عبور اشتباه است.' }); }
   await auth.adminLoginOk(req.ip);
-  auth.setCookie(res, auth.ADMIN_COOKIE, auth.adminToken(), 12 * 3600 * 1000);
+  auth.setCookie(res, auth.ADMIN_COOKIE, acc ? auth.accountToken(acc) : auth.adminToken(), 12 * 3600 * 1000);
   res.json({ ok: true });
 }));
 router.post('/admin/logout', (req, res) => { auth.setCookie(res, auth.ADMIN_COOKIE, '', 0); res.json({ ok: true }); });
@@ -816,22 +833,62 @@ router.get('/cron/sms-queue', rateLimiter({ windowMs: 60_000, max: 3 }), a(async
   res.set('Cache-Control', 'no-store').json({ sent: await flushSmsQueue() });
 }));
 
-router.use('/admin', auth.requireAdmin);
+router.use('/admin', admins.guard);
+
+// ---------------- مدیران و دسترسی‌ها (فقط مدیر اصلی) ----------------
+router.get('/admin/admins', a(async (req, res) => {
+  const legacy = await st().findBy('user', 'role', 'admin');
+  res.json({ perms: admins.PERMS, admins: (await st().list('admin')).map(admins.publicView), legacy: legacy.map((u) => ({ id: u.id, name: u.fullName || '', mobile: u.mobile })) });
+}));
+router.post('/admin/admins', a(async (req, res) => {
+  let acc;
+  try { acc = await admins.save(st(), req.body || {}); } catch (e) { if (!e.status) throw e; return res.status(e.status).json({ error: e.message }); }
+  // شماره مدیر تازه به گیرندگان پیامک‌های مدیر هم اضافه می‌شود
+  if (req.body.sms === true) {
+    const s = await st().settings(); const n = s.notify || {};
+    const list = n.adminMobiles || (n.adminMobile ? [n.adminMobile] : []);
+    if (!list.includes(acc.mobile) && list.length < MAX_ALERT_MOBILES) {
+      s.notify = { ...n, adminMobiles: [...list, acc.mobile], adminNames: { ...(n.adminNames || {}), [acc.mobile]: acc.name } };
+      await st().saveSettings(s);
+    }
+  }
+  res.json({ admin: admins.publicView(acc) });
+}));
+router.post('/admin/admins/:id/delete', a(async (req, res) => {
+  if (!(await st().get('admin', req.params.id))) return res.status(404).json({ error: 'این مدیر پیدا نشد.' });
+  await st().del('admin', req.params.id);
+  res.json({ ok: true });
+}));
+
+// هر مدیر فقط تنظیمات منوهای خودش را می‌بیند
+const MAX_ALERT_MOBILES = 10;
+function settingsFor(admin, s) {
+  if (admin.owner) return s;
+  const out = { tradingOpen: s.tradingOpen, buyOpen: s.buyOpen, sellOpen: s.sellOpen, useManualOnly: s.useManualOnly };
+  if (admins.can(admin, 'settings')) for (const k of ['margins', 'manualPrices', 'notice', 'retailOrderCap', 'branches', 'telegram']) out[k] = s[k];
+  if (admins.can(admin, 'content')) out.content = s.content;
+  if (admins.can(admin, 'sms')) Object.assign(out, { notify: s.notify, smsTexts: s.smsTexts, smsHours: s.smsHours });
+  return out;
+}
 
 router.get('/admin/overview', a(async (req, res) => {
   const [r, users, orders, total, recent] = await Promise.all([
     prices.getBasePrices(), st().list('user', { limit: 500 }), st().list('order', { limit: 300 }),
     st().count('coin'), st().list('coin', { limit: 100 }),
   ]);
+  const can = (...p) => admins.can(req.admin, ...p);
+  const texts = can('sms') ? notify.smsTexts(r.settings) : {};
+  if (texts.admin_new_order && !texts.admin_new_order.templateId) texts.admin_new_order.templateId = (await smsir.settings(st())).adminTemplateId;
   res.json({
-    settings: r.settings,
-    smsTexts: notify.smsTexts(r.settings),
-    smsHours: { ...notify.quietCfg(r.settings), queued: await st().count('smsq') },
+    me: { owner: req.admin.owner, name: req.admin.name, perms: req.admin.owner ? Object.keys(admins.PERMS) : req.admin.perms },
+    settings: settingsFor(req.admin, r.settings),
+    smsTexts: texts,
+    smsHours: can('sms') ? { ...notify.quietCfg(r.settings), queued: await st().count('smsq') } : {},
     defaultTerms: content.DEFAULT_TERMS, defaultLicenses: content.DEFAULT_LICENSES, defaultPhones: content.DEFAULT_PHONES,
-    users: users.map(publicUser),
-    orders,
-    coins: { total, recent },
-    price: { source: r.source, updatedAt: r.updatedAt, error: r.error, base: r.base, sourceUrl: config.priceSourceUrl },
+    users: can('users') ? users.map(publicUser) : [],
+    orders: can('orders') ? orders : [],
+    coins: can('coins') ? { total, recent } : { total: 0, recent: [] },
+    price: { source: r.source, updatedAt: r.updatedAt, error: can('api', 'settings') ? r.error : null, base: r.base },
     items: prices.ITEMS.map(({ key, title, group }) => ({ key, title, group })),
     coinTypes: COIN_TYPES,
   });
@@ -847,6 +904,7 @@ router.post('/admin/users', a(async (req, res) => {
   if (fullName.length < 3) return res.status(400).json({ error: 'نام و نام خانوادگی را کامل وارد کنید.' });
   const nationalCode = toEnDigits(b.nationalCode || '').trim();
   if (nationalCode && !isValidNationalCode(nationalCode)) return res.status(400).json({ error: 'کد ملی معتبر نیست.' });
+  if (b.role === 'admin' && !req.admin.owner) return res.status(403).json({ error: 'فقط مدیر اصلی می‌تواند مدیر تعریف کند.' });
   const now = new Date().toISOString();
   const u = (await st().findOne('user', 'mobile', mobile)) || { id: st().id('u'), mobile, createdAt: now };
   Object.assign(u, { type, fullName, status: type === 'licensed' ? 'approved' : 'active', role: b.role === 'admin' ? 'admin' : (u.role || 'user'), updatedAt: now });
@@ -1134,6 +1192,7 @@ router.post('/admin/trading', a(async (req, res) => {
 const BOARD_VIDEO_ERR = 'فیلم داشبورد: لینک آپارات یا لینک مستقیم فایل فیلم (با https://) وارد کنید.';
 const boardVideoOk = (v) => !v || !!content.aparatId(v) || !!video.idOf(v) || /^(https:\/\/[^\s"'<>]+|\/media\/[\w.-]+)$/.test(v);
 router.post('/admin/settings', a(async (req, res) => {
+  if (!admins.checkSettings(req.admin, req.body)) return res.status(403).json({ error: 'حساب شما به این بخش دسترسی ندارد.' });
   const s = await st().settings();
   const b = req.body || {};
   const pct = (v, d) => { const n = Number(toEnDigits(v)); return Number.isFinite(n) && n >= 0 && n <= 20 ? n : d; };
@@ -1173,15 +1232,20 @@ router.post('/admin/settings', a(async (req, res) => {
     const chat = cleanText(toEnDigits(n.telegramChatId ?? cur.telegramChatId ?? ''), 40).replace(/\s/g, '');
     if (chat && !/^(-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/.test(chat)) return res.status(400).json({ error: 'شناسه گفتگوی تلگرام معتبر نیست (عدد، مثل 123456789 یا -100...، یا @نام‌کانال).' });
     // چند شماره: با ویرگول، فاصله یا خط جدا
-    const raw = n.adminMobiles !== undefined ? n.adminMobiles : n.adminMobile;
+    // admins: [{ name, mobile }] از فهرست پنل؛ شکل قدیمی: رشته‌ای از شماره‌ها
+    const names = {};
+    const raw = Array.isArray(n.admins) ? n.admins.map((x) => x && x.mobile) : n.adminMobiles !== undefined ? n.adminMobiles : n.adminMobile !== undefined ? n.adminMobile : cur.adminMobiles;
     const parts = (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,،;]+/)).map((x) => String(x).trim()).filter(Boolean);
     const mobiles = [];
-    for (const m of parts.slice(0, 5)) {
+    for (const m of parts.slice(0, MAX_ALERT_MOBILES)) {
       const v = normalizeMobile(m);
       if (!v) return res.status(400).json({ error: `شماره موبایل «${m}» معتبر نیست.` });
       if (!mobiles.includes(v)) mobiles.push(v);
     }
+    if (Array.isArray(n.admins)) for (const x of n.admins) { const v = normalizeMobile(x && x.mobile); const nm = cleanText(x && x.name, 40); if (v && nm) names[v] = nm; }
+    else for (const m of mobiles) if (cur.adminNames && cur.adminNames[m]) names[m] = cur.adminNames[m];
     s.notify = { telegram: n.telegram !== false, sms: n.sms !== false, telegramChatId: chat, adminMobiles: mobiles };
+    if (Object.keys(names).length) s.notify.adminNames = names;
   }
   // محتوای سایت: تماس، ساعت کاری، اینماد، درباره ما، نظرات مشتریان
   if (b.content && typeof b.content === 'object') {
@@ -1218,6 +1282,7 @@ router.post('/admin/settings', a(async (req, res) => {
       out[k] = { on: v.on !== false, anyTime: v.anyTime === true, text: text && text !== notify.DEFAULT_TEXTS[k] ? text : '', templateId: String(v.templateId || '').replace(/[^\d]/g, '').slice(0, 12) };
     }
     s.smsTexts = { ...(s.smsTexts || {}), ...out };
+    if (out.admin_new_order) await smsir.save(st(), { adminTemplateId: '' }); // شناسه قالب حالا در همان ردیف نگه داشته می‌شود
   }
   // ساعات مجاز ارسال پیامک
   if (b.smsHours && typeof b.smsHours === 'object') {
@@ -1229,7 +1294,7 @@ router.post('/admin/settings', a(async (req, res) => {
   }
   if (b.retailOrderCap !== undefined) s.retailOrderCap = parseNumber(b.retailOrderCap) || s.retailOrderCap;
   await st().saveSettings(s);
-  res.json({ settings: s });
+  res.json({ settings: settingsFor(req.admin, s) });
 }));
 
 router.get('/admin/notify', a(async (req, res) => {
@@ -1237,16 +1302,19 @@ router.get('/admin/notify', a(async (req, res) => {
 }));
 
 // اتصال‌ها: پنل پیامک sms.ir و درگاه پرداخت — کلیدها فقط ذخیره می‌شوند و کامل برنمی‌گردند
-router.get('/admin/integrations', a(async (req, res) => {
-  res.json({ smsir: smsir.publicView(await smsir.settings(st())), payment: payment.publicView(await payment.settings(st())) });
-}));
+const integrationsFor = async (admin) => ({
+  smsir: admins.can(admin, 'sms') ? smsir.publicView(await smsir.settings(st())) : undefined,
+  payment: admins.can(admin, 'payment') ? payment.publicView(await payment.settings(st())) : undefined,
+});
+router.get('/admin/integrations', a(async (req, res) => { res.json(await integrationsFor(req.admin)); }));
 router.post('/admin/integrations', a(async (req, res) => {
   const b = req.body || {};
+  if ((b.smsir && !admins.can(req.admin, 'sms')) || (b.payment && !admins.can(req.admin, 'payment'))) return res.status(403).json({ error: 'حساب شما به این بخش دسترسی ندارد.' });
   try {
     if (b.smsir && typeof b.smsir === 'object') await smsir.save(st(), b.smsir);
     if (b.payment && typeof b.payment === 'object') await payment.save(st(), b.payment);
   } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
-  res.json({ smsir: smsir.publicView(await smsir.settings(st())), payment: payment.publicView(await payment.settings(st())) });
+  res.json(await integrationsFor(req.admin));
 }));
 router.post('/admin/integrations/sms-test', rateLimiter({ windowMs: 60_000, max: 5 }), a(async (req, res) => {
   const c = await smsir.settings(st());
@@ -1270,9 +1338,9 @@ router.post('/admin/notify/test', rateLimiter({ windowMs: 60_000, max: 5 }), a(a
   const smsCfg = await smsir.settings(st());
   const ch = notify.channels(s, smsCfg);
   if (!ch.telegram.ready && !ch.sms.ready) return res.status(400).json({ error: 'هنوز هیچ کانالی وصل نشده است.' });
-  const sample = { id: 'o_test', kind: 'shop', fullName: 'سفارش آزمایشی', customerType: 'retail', mobile: '09120000000',
-    lines: [{ title: 'شمش طلا ۱۰۰ سوتی', qty: 1, total: 0 }], total: 0, delivery: 'pickup', note: 'این یک پیام آزمایشی است.' };
-  res.json({ result: await notify.toAdmin(sample, s, smsCfg, { force: true }) });
+  const event = notify.ADMIN_EVENTS.includes(req.body.event) ? req.body.event : 'admin_new_order';
+  const sample = { name: 'مشتری آزمایشی', mobile: '09120000000', order: 'TEST', amount: '۰', items: 'شمش طلا ۱۰۰ سوتی × ۱', shop: 'طلافروشی آزمایشی', detail: 'پیام آزمایشی' };
+  res.json({ result: await notify.adminAlert(event, sample, s, smsCfg, { force: true }) });
 }));
 
 // ---------------- رسانه (تصاویر درباره ما، گالری، وبلاگ) ----------------
@@ -1367,7 +1435,7 @@ router.post('/admin/ledger', rateLimiter({ windowMs: 60_000, max: 60 }), a(async
   let e;
   try { e = reports.cleanEntry(b, prev); } catch (err) { return res.status(err.status || 400).json({ error: err.message }); }
   const now = new Date().toISOString();
-  if (!prev) Object.assign(e, { id: st().id('l'), createdAt: now, by: req.user ? req.user.fullName || req.user.mobile : 'مدیر' });
+  if (!prev) Object.assign(e, { id: st().id('l'), createdAt: now, by: req.admin.name });
   e.updatedAt = now;
   await st().put('ledger', e.id, e);
   res.json({ entry: e });
@@ -1388,9 +1456,41 @@ router.get('/admin/export/:kind', rateLimiter({ windowMs: 60_000, max: 20 }), a(
   res.send(csv);
 }));
 
+// ---------------- API قیمت ----------------
+const priceApiView = async () => {
+  const r = await prices.getBasePrices();
+  return { config: prices.apiView(await prices.apiConfig(true)), status: { source: r.source, updatedAt: r.updatedAt, error: r.error }, items: prices.ITEMS.filter((i) => r.base[i.key]).map((i) => ({ title: i.title, ...r.base[i.key] })) };
+};
+router.get('/admin/price-api', a(async (req, res) => { res.json(await priceApiView()); }));
+router.post('/admin/price-api', a(async (req, res) => {
+  try { await prices.saveApi(req.body || {}); } catch (e) { if (!e.status) throw e; return res.status(e.status).json({ error: e.message }); }
+  res.json(await priceApiView());
+}));
+router.post('/admin/price-api/test', rateLimiter({ windowMs: 60_000, max: 15 }), a(async (req, res) => {
+  try { res.json(await prices.testApi(req.body || {})); } catch (e) { res.status(e.status || 502).json({ error: 'پاسخ API پذیرفته نشد: ' + e.message + (e.cause?.code ? ` (${e.cause.code})` : '') }); }
+}));
+
 router.post('/admin/prices/refresh', a(async (req, res) => {
   const r = await prices.getBasePrices({ force: true });
   res.json({ source: r.source, error: r.error, base: r.base });
 }));
 
+// ---------------- نسخه پشتیبان (فقط مدیر اصلی) ----------------
+router.get('/admin/backup', a(async (req, res) => {
+  let last = null;
+  if (config.backupDir) { try { last = JSON.parse(await require('fs').promises.readFile(require('path').join(config.backupDir, 'last.json'), 'utf8')); } catch { /* هنوز پشتیبانی گرفته نشده */ } }
+  res.json({ nightly: !!config.backupDir, last });
+}));
+// هر خط یک رکورد JSON؛ خط آخر تعداد را دارد تا فایل ناقص شناخته شود (scripts/data-import.js)
+router.get('/admin/backup/download', rateLimiter({ windowMs: 10 * 60_000, max: 5 }), a(async (req, res) => {
+  res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="maleksabet-data-${new Date().toISOString().slice(0, 10)}.jsonl"` });
+  let n = 0;
+  try {
+    for await (const r of st().export()) { n++; if (!res.write(JSON.stringify(r) + '\n')) await new Promise((ok) => { res.once('drain', ok); res.once('close', ok); }); if (res.destroyed) return; }
+    res.end(JSON.stringify({ end: true, count: n }) + '\n');
+  } catch (e) { console.error('[backup]', e.message); res.destroy(); }
+}));
+
+// کارهای دوره‌ای روی سرور اختصاصی (server.js هر دقیقه صدا می‌زند): صف پیامک و پایش API قیمت، حتی بدون بازدیدکننده
+router.tick = async () => { await flushSmsQueue(); await prices.getBasePrices(); };
 module.exports = router;

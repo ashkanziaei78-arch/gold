@@ -60,6 +60,16 @@ app.use((err, req, res, _next) => {
 });
 
 if (require.main === module) {
-  app.listen(config.port, () => console.log(`${config.brandFa} روی http://localhost:${config.port} اجرا شد`));
+  const server = app.listen(config.port, config.host || undefined, () => console.log(`${config.brandFa} روی http://localhost:${config.port} اجرا شد`));
+  // سرور اختصاصی: هر دقیقه صف پیامک فرستاده و API قیمت پایش می‌شود (روی Vercel این کار با زمان‌بندی خودش است)
+  if (config.onServer) {
+    let busy = false;
+    setInterval(async () => {
+      if (busy) return; busy = true;
+      try { await routes.tick(); } catch (e) { console.error('[tick]', e.message); } finally { busy = false; }
+    }, 60_000).unref();
+  }
+  const stop = () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 8000).unref(); };
+  process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 module.exports = app;

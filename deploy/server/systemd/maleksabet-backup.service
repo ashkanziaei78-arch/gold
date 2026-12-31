@@ -1,0 +1,10 @@
+[Unit]
+Description=Malek Sabet nightly backup
+After=postgresql.service
+OnFailure=maleksabet-backup-alert.service
+
+[Service]
+Type=oneshot
+User=maleksabet
+Group=maleksabet
+ExecStart=/opt/maleksabet/current/deploy/server/backup.sh

@@ -2317,3 +2317,17 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
 .bv-side progress { height: 10px; accent-color: #4c1036; }
 .bv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .bv-row { grid-template-columns: 1fr; } .bv-prev { width: 160px; } }
+
+/* ---------- پنل: شماره مدیرها، API قیمت، دسترسی مدیران ---------- */
+.an-rows { display: grid; gap: 8px; margin-bottom: 10px; }
+.an-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; max-width: 640px; }
+.an-opts { display: grid; gap: 0 20px; margin-top: 16px; max-width: 640px; }
+.perm-set { border: 1px solid #dbcfc1; border-radius: 12px; padding: 10px 14px 4px; margin: 0 0 14px; }
+.perm-set legend { padding: 0 6px; font-weight: 700; }
+.perm-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 16px; }
+.perm-cell { max-width: 340px; font-size: .86rem; line-height: 1.9; }
+#api-test-out { margin-bottom: 14px; }
+.an-row.field { margin: 0; }
+.admin-body .shell { color-scheme: light; }
+.admin-body .shell .field .hint { color: var(--ink-muted); }

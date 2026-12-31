@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=1778b95754">
+  <link rel="stylesheet" href="/css/style.css?v=2094e761da">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -42,6 +42,8 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8"/><path d="M8 12h5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v4a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V8Z"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
   </svg>
 
@@ -51,11 +53,11 @@
       <a class="brand login-brand" href="/" aria-label="ملک ثابت"><svg class="logo-sign" viewBox="0 0 303.87 239.74" aria-hidden="true"><use href="/img/brand/sprite.svg#sign"/></svg><span class="logo-words"><svg class="logo-fa" viewBox="0 0 496.71 98.01" aria-hidden="true"><use href="/img/brand/sprite.svg#wordmark-fa"/></svg></span></a>
       <h1>ورود به پنل مدیریت</h1>
       <form id="admin-login-form">
-        <div class="field"><label for="pw">رمز عبور مدیر</label><input id="pw" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="lg-mobile">شماره موبایل</label><input id="lg-mobile" class="ltr num" type="tel" inputmode="tel" autocomplete="username" placeholder="09xxxxxxxxx" aria-describedby="lg-help"><small class="hint" id="lg-help">مدیر اصلی این خانه را خالی بگذارد و فقط رمز را وارد کند.</small></div>
+        <div class="field"><label for="pw">رمز عبور</label><input id="pw" type="password" autocomplete="current-password" required></div>
         <button class="btn btn-crimson btn-block">ورود</button>
       </form>
       <div id="login-msg"></div>
-      <p class="login-alt">مدیری که با شماره موبایل تعریف شده، از <a href="/account">ورود با موبایل</a> وارد شود و دوباره به این صفحه بیاید.</p>
     </section>
   </main>
 
@@ -75,8 +77,11 @@
         <a href="#content" data-tab="content"><svg class="ic" aria-hidden="true"><use href="#i-layout"/></svg><span>محتوای سایت</span></a>
         <a href="#blog" data-tab="blog"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>وبلاگ</span></a>
         <a href="#coins" data-tab="coins"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg><span>بارکد و کد سکه‌ها</span></a>
-        <p class="side-label">تنظیمات</p>
-        <a href="#sms" data-tab="sms"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>پیامک و پرداخت</span></a>
+        <p class="side-label" id="side-set">تنظیمات</p>
+        <a href="#sms" data-tab="sms"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg><span>پیامک</span></a>
+        <a href="#api" data-tab="api"><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg><span>API قیمت</span></a>
+        <a href="#payment" data-tab="payment"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>درگاه پرداخت</span></a>
+        <a href="#admins" data-tab="admins"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>مدیران و دسترسی</span></a>
         <a href="#settings" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>قیمت و تنظیمات</span></a>
       </nav>
       <div class="side-foot">
@@ -107,7 +112,7 @@
       <div class="content">
         <!-- داشبورد -->
         <section data-pane="dashboard">
-          <article class="trade-panel" id="trade-panel" aria-labelledby="trade-title">
+          <article class="trade-panel" id="trade-panel" data-perm="settings" aria-labelledby="trade-title">
             <div class="trade-main">
               <h2 id="trade-title">وضعیت معاملات سایت</h2>
               <p id="trade-state" class="trade-state">—</p>
@@ -119,22 +124,22 @@
             </div>
           </article>
           <div class="kpis">
-            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>سفارش‌های در انتظار</h2><p class="kv num" id="k-pending">—</p><p class="ks" id="k-pending-sub"></p></article>
-            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>فروش امروز (تومان)</h2><p class="kv num" id="k-today">—</p><p class="ks" id="k-today-sub"></p></article>
-            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>همکاران منتظر تأیید</h2><p class="kv num" id="k-lic">—</p><p class="ks" id="k-lic-sub"></p></article>
-            <article class="kpi"><h2><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg>سکه‌های ثبت‌شده</h2><p class="kv num" id="k-coins">—</p><p class="ks" id="k-coins-sub"></p></article>
+            <article class="kpi" data-perm="orders"><h2><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>سفارش‌های در انتظار</h2><p class="kv num" id="k-pending">—</p><p class="ks" id="k-pending-sub"></p></article>
+            <article class="kpi" data-perm="orders"><h2><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>فروش امروز (تومان)</h2><p class="kv num" id="k-today">—</p><p class="ks" id="k-today-sub"></p></article>
+            <article class="kpi" data-perm="users"><h2><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>همکاران منتظر تأیید</h2><p class="kv num" id="k-lic">—</p><p class="ks" id="k-lic-sub"></p></article>
+            <article class="kpi" data-perm="coins"><h2><svg class="ic" aria-hidden="true"><use href="#i-coins"/></svg>سکه‌های ثبت‌شده</h2><p class="kv num" id="k-coins">—</p><p class="ks" id="k-coins-sub"></p></article>
           </div>
           <div class="dash-grid">
-            <article class="card span-2 dash-trend-card">
+            <article class="card span-2 dash-trend-card" data-perm="reports">
               <div class="card-head"><h2>فروش و خرید قطعی ۱۴ روز اخیر</h2><a href="#reports">گزارش کامل و خروجی اکسل</a></div>
               <div class="dash-mini" id="dash-mini"></div>
               <div class="chart" id="dash-trend"></div>
             </article>
-            <article class="card">
+            <article class="card" data-perm="orders">
               <div class="card-head"><h2>سفارش‌های منتظر تأیید</h2><a href="#orders">همه سفارش‌ها</a></div>
               <ul class="todo" id="todo-orders"></ul>
             </article>
-            <article class="card">
+            <article class="card" data-perm="users">
               <div class="card-head"><h2>پروانه‌های منتظر بررسی</h2><a href="#users">همه کاربران</a></div>
               <ul class="todo" id="todo-users"></ul>
             </article>
@@ -255,8 +260,7 @@
                 <div class="field"><label for="u-shop">واحد صنفی</label><input id="u-shop" name="shopName"></div>
                 <div class="field"><label for="u-lic">شماره پروانه</label><input id="u-lic" name="licenseNumber" class="ltr num"></div>
               </div>
-              <label class="check"><input type="checkbox" name="admin"> دسترسی مدیر داشته باشد</label>
-              <button class="btn btn-crimson">افزودن کاربر</button>
+                            <button class="btn btn-crimson">افزودن کاربر</button>
             </form>
             <div id="user-msg"></div>
           </details>
@@ -488,14 +492,28 @@
 
         <section data-pane="sms" hidden>
           <div class="settings">
-            <form class="card" id="smsir-form" novalidate>
+            <form class="card span-2" id="notify-form" novalidate>
+              <div class="card-head"><h2>شماره مدیرها</h2><button type="button" class="btn btn-ink-outline btn-sm" id="notify-test">ارسال پیامک آزمایشی</button></div>
+              <p class="help">خبرهای سایت (سفارش جدید، پرداخت، همکار جدید، قطع شدن قیمت و…) به همه این شماره‌ها پیامک می‌شود؛ حداکثر ۱۰ شماره. متن و روشن یا خاموش بودن هر خبر پایین همین صفحه است.</p>
+              <div id="notify-status" class="notify-status"></div>
+              <div id="an-rows" class="an-rows"></div>
+              <button type="button" class="btn btn-ink-outline btn-sm" id="an-add"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>افزودن شماره</button>
+              <div class="an-opts">
+                <label class="check"><input type="checkbox" name="notifySms" checked> ارسال پیامک به مدیرها</label>
+                <label class="check"><input type="checkbox" name="notifyTelegram" checked> ارسال به تلگرام هم</label>
+                <div class="field"><label for="n-chat">شناسه گفتگو یا کانال تلگرام (اختیاری)</label><input id="n-chat" name="telegramChatId" class="ltr" placeholder="123456789 یا -100xxxxxxxxxx"></div>
+              </div>
+              <div id="notify-msg" aria-live="polite"></div>
+              <div class="save-bar"><button class="btn btn-crimson">ذخیره شماره‌ها</button></div>
+            </form>
+
+            <form class="card span-2" id="smsir-form" novalidate>
               <div class="card-head"><h2>پنل پیامک sms.ir</h2><span id="smsir-pill"></span></div>
               <p class="help">کلید API را از پنل sms.ir ← «برنامه‌نویسان» ← «لیست کلیدهای API» بسازید. کلید فقط ذخیره می‌شود و دوباره نمایش داده نمی‌شود.</p>
               <div class="field"><label for="sm-key">کلید API</label><input id="sm-key" name="apiKey" class="ltr" autocomplete="off" placeholder="برای تغییر، کلید جدید را وارد کنید"></div>
-              <div class="grid3">
+              <div class="grid2">
                 <div class="field"><label for="sm-line">شماره خط (برای متن‌های قابل ویرایش)</label><input id="sm-line" name="lineNumber" class="ltr num" inputmode="numeric" placeholder="30007732..."></div>
                 <div class="field"><label for="sm-otp">شناسه قالب کد ورود (پارامتر CODE)</label><input id="sm-otp" name="otpTemplateId" class="ltr num" inputmode="numeric" placeholder="اختیاری"></div>
-                <div class="field"><label for="sm-admin">شناسه قالب خبر سفارش به مدیر (ORDER, NAME, AMOUNT)</label><input id="sm-admin" name="adminTemplateId" class="ltr num" inputmode="numeric" placeholder="اختیاری"></div>
               </div>
               <div class="grid2">
                 <div class="field"><label for="sm-test">شماره برای پیامک آزمایشی</label><input id="sm-test" name="testMobile" class="ltr num" inputmode="tel" placeholder="09xxxxxxxxx"></div>
@@ -505,21 +523,11 @@
               <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="sm-remove">حذف کلید</button><button class="btn btn-crimson">ذخیره پنل پیامک</button></div>
             </form>
 
-            <form class="card" id="pay-form" novalidate>
-              <div class="card-head"><h2>درگاه پرداخت (به‌پرداخت ملت)</h2><span id="pay-pill"></span></div>
-              <p class="help">این سه مورد را شرکت به‌پرداخت ملت بعد از قرارداد درگاه می‌دهد. IP سرور و دامنه سایت هم باید نزد به‌پرداخت ثبت شده باشد. مبلغ‌ها به ریال فرستاده می‌شوند. تا وقتی اطلاعات کامل نشده، پرداخت آنلاین غیرفعال است.</p>
-              <div class="field"><label for="pay-tid">شماره ترمینال</label><input id="pay-tid" name="terminalId" class="ltr" inputmode="numeric" autocomplete="off"></div>
-              <div class="field"><label for="pay-user">نام کاربری</label><input id="pay-user" name="userName" class="ltr" autocomplete="off"></div>
-              <div class="field"><label for="pay-pass">رمز</label><input id="pay-pass" name="password" type="password" class="ltr" autocomplete="new-password"></div>
-              <div id="pay-msg" aria-live="polite"></div>
-              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="pay-remove">حذف اطلاعات درگاه</button><button class="btn btn-crimson">ذخیره درگاه</button></div>
-            </form>
-
             <form class="card span-2" id="texts-form" novalidate>
               <div class="card-head"><h2>قوانین، زمان و متن پیامک‌ها</h2></div>
               <div class="sms-rules">
                 <p><b>قوانین ارسال:</b> هر پیامک فقط در لحظه‌ای که در ستون «زمان ارسال» آمده فرستاده می‌شود. با خاموش کردن تیک هر ردیف، آن پیامک دیگر ارسال نمی‌شود. کد ورود همیشه فرستاده می‌شود و خاموش‌شدنی نیست.</p>
-                <p><b>روش ارسال:</b> متن آزاد با «شماره خط» فرستاده می‌شود. اگر برای ردیفی «شناسه قالب» sms.ir وارد کنید، پیامک با قالب تأییدشده فرستاده می‌شود و متن این صفحه استفاده نمی‌شود. پارامترهای قالب سفارش: NAME, ORDER, AMOUNT, LINK, TRACKING — قالب حساب: NAME, SHOP, REASON, LINK.</p>
+                <p><b>روش ارسال:</b> متن آزاد با «شماره خط» فرستاده می‌شود. اگر برای ردیفی «شناسه قالب» sms.ir وارد کنید، پیامک با قالب تأییدشده فرستاده می‌شود و متن این صفحه استفاده نمی‌شود. پارامترهای قالب مدیر: ORDER, NAME, AMOUNT, MOBILE, DETAIL — قالب سفارش: NAME, ORDER, AMOUNT, LINK, TRACKING — قالب حساب: NAME, SHOP, REASON, LINK.</p>
                 <p><b>بدون پنل پیامک:</b> تا وقتی کلید sms.ir و شماره خط ذخیره نشده باشد، هیچ‌کدام از این پیامک‌ها ارسال نمی‌شود.</p>
               </div>
               <fieldset class="sms-hours">
@@ -530,7 +538,7 @@
                   <label>تا ساعت <input type="time" id="sh-to" class="ltr num" value="22:00" step="300"></label>
                   <span class="sh-queue" id="sh-queue"></span>
                 </div>
-                <p class="help">کد ورود و خبر سفارش به مدیر همیشه فوری ارسال می‌شوند. برای پیامکی که باید همیشه فوری برود (مثلاً لینک پرداخت)، در همان ردیف تیک «فوری، حتی بیرون از ساعات مجاز» را بزنید.</p>
+                <p class="help">کد ورود و پیامک‌های مدیر همیشه فوری ارسال می‌شوند. برای پیامکی که باید همیشه فوری برود (مثلاً لینک پرداخت)، در همان ردیف تیک «فوری، حتی بیرون از ساعات مجاز» را بزنید.</p>
               </fieldset>
               <div id="texts-list" class="sms-texts"></div>
               <div id="texts-msg" aria-live="polite"></div>
@@ -538,13 +546,89 @@
             </form>
           </div>
         </section>
+        <!-- API قیمت -->
+        <section data-pane="api" hidden>
+          <div class="settings">
+            <form class="card span-2" id="api-form" novalidate>
+              <div class="card-head"><h2>دریافت قیمت از API</h2><span id="api-pill"></span></div>
+              <p class="help">سایت قیمت را فقط از این نشانی می‌گیرد. اگر API خاموش باشد یا پاسخ ندهد، هیچ قیمتی نمایش داده نمی‌شود و خرید و فروش هم انجام نمی‌شود.</p>
+              <label class="check"><input type="checkbox" name="enabled"> دریافت قیمت از API روشن باشد</label>
+              <div class="field"><label for="api-url">نشانی API</label><input id="api-url" name="url" class="ltr" type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/api/prices"></div>
+              <div class="grid2">
+                <div class="field"><label for="api-token">کلید یا توکن API (اگر لازم است)</label><input id="api-token" name="token" class="ltr" autocomplete="off"></div>
+                <div class="field"><label for="api-header">نام هدر کلید</label><input id="api-header" name="header" class="ltr" autocomplete="off" placeholder="Authorization"></div>
+                <div class="field"><label for="api-unit">واحد قیمت در API</label><select id="api-unit" name="unit"><option value="toman">تومان</option><option value="rial">ریال</option></select></div>
+                <div class="field"><label for="api-grace">مهلت قطعی (دقیقه)</label><input id="api-grace" name="grace" class="ltr num" inputmode="numeric" aria-describedby="api-grace-h"><small class="hint" id="api-grace-h">اگر API قطع شود، آخرین قیمت حداکثر همین مدت می‌ماند و بعد حذف می‌شود. صفر یعنی حداکثر حدود یک دقیقه.</small></div>
+              </div>
+              <label class="check" id="api-rmtoken" hidden><input type="checkbox" name="removeToken"> کلید ذخیره‌شده حذف شود</label>
+              <div id="api-msg" aria-live="polite"></div>
+              <div id="api-test-out"></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="api-test">آزمایش بدون ذخیره</button><button class="btn btn-crimson">ذخیره API</button></div>
+            </form>
+            <article class="card span-2">
+              <div class="card-head"><h2>قیمت‌های دریافت‌شده</h2><button type="button" class="btn btn-ink-outline btn-sm" id="refresh-prices"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>دریافت دوباره</button></div>
+              <p class="help" id="api-state"></p>
+              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody id="api-items"></tbody></table></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- درگاه پرداخت -->
+        <section data-pane="payment" hidden>
+          <div class="settings">
+            <form class="card span-2" id="pay-form" novalidate>
+              <div class="card-head"><h2>درگاه پرداخت (به‌پرداخت ملت)</h2><span id="pay-pill"></span></div>
+              <p class="help">این سه مورد را شرکت به‌پرداخت ملت بعد از قرارداد درگاه می‌دهد. IP سرور و دامنه سایت هم باید نزد به‌پرداخت ثبت شده باشد. مبلغ‌ها به ریال فرستاده می‌شوند. تا وقتی اطلاعات کامل نشده، پرداخت آنلاین غیرفعال است.</p>
+              <div class="field"><label for="pay-tid">شماره ترمینال</label><input id="pay-tid" name="terminalId" class="ltr" inputmode="numeric" autocomplete="off"></div>
+              <div class="field"><label for="pay-user">نام کاربری</label><input id="pay-user" name="userName" class="ltr" autocomplete="off"></div>
+              <div class="field"><label for="pay-pass">رمز</label><input id="pay-pass" name="password" type="password" class="ltr" autocomplete="new-password"></div>
+              <div id="pay-msg" aria-live="polite"></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="pay-remove">حذف اطلاعات درگاه</button><button class="btn btn-crimson">ذخیره درگاه</button></div>
+            </form>
+          </div>
+        </section>
+
+        <!-- مدیران و دسترسی -->
+        <section data-pane="admins" hidden>
+          <div class="settings">
+            <form class="card span-2" id="adm-form" novalidate>
+              <div class="card-head"><h2 id="adm-form-title">ساخت حساب مدیر</h2></div>
+              <p class="help">مدیر جدید در همین صفحه ورود، با شماره موبایل و رمز خودش وارد می‌شود و فقط منوهایی را که اینجا انتخاب می‌کنید می‌بیند.</p>
+              <input type="hidden" name="aid">
+              <div class="grid3">
+                <div class="field"><label for="adm-name">نام و نام خانوادگی</label><input id="adm-name" name="name" maxlength="60" autocomplete="off"></div>
+                <div class="field"><label for="adm-mobile">شماره موبایل</label><input id="adm-mobile" name="mobile" class="ltr num" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxxx"></div>
+                <div class="field"><label for="adm-pass">رمز (حداقل ۸ حرف)</label><input id="adm-pass" name="password" type="password" class="ltr" autocomplete="new-password"></div>
+              </div>
+              <fieldset class="perm-set"><legend>منوهای مجاز</legend>
+                <div class="perm-tools"><button type="button" class="btn btn-ink-outline btn-xs" data-perm-all="1">انتخاب همه</button><button type="button" class="btn btn-ink-outline btn-xs" data-perm-all="0">هیچ‌کدام</button></div>
+                <div class="perm-grid" id="perm-grid"></div>
+              </fieldset>
+              <label class="check"><input type="checkbox" name="active" checked> حساب فعال باشد</label>
+              <label class="check"><input type="checkbox" name="sms"> پیامک‌های مدیر برای این شماره هم فرستاده شود</label>
+              <div id="adm-msg" aria-live="polite"></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="adm-cancel" hidden>انصراف از ویرایش</button><button class="btn btn-crimson" id="adm-submit">ساخت مدیر</button></div>
+            </form>
+            <article class="card span-2">
+              <div class="card-head"><h2>مدیران سایت</h2></div>
+              <div id="adm-legacy"></div>
+              <div class="table-wrap"><table class="dtable stack s-admins"><thead><tr><th>نام</th><th>موبایل</th><th>دسترسی</th><th>وضعیت</th><th><span class="sr">اقدام</span></th></tr></thead><tbody id="adm-body"></tbody></table></div>
+            </article>
+            <article class="card span-2">
+              <div class="card-head"><h2>نسخه پشتیبان</h2><a class="btn btn-ink-outline btn-sm" href="/api/admin/backup/download" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>دانلود همه داده‌ها</a></div>
+              <p class="help" id="bk-state"></p>
+              <p class="help">فایل شامل سفارش‌ها، کاربران، مدارک و محصولات است؛ آن را جای امن نگه دارید. کلید پیامک، درگاه و API در فایل نیست. برای انتقال به سرور جدید از همین فایل استفاده می‌شود.</p>
+            </article>
+          </div>
+        </section>
+
         <section data-pane="settings" hidden>
           <form id="settings-form" class="settings">
             <article class="card">
-              <div class="card-head"><h2>منبع قیمت</h2><button type="button" class="btn btn-ink-outline btn-sm" id="refresh-prices"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>دریافت دوباره</button></div>
+              <div class="card-head"><h2>معاملات و روش قیمت</h2></div>
               <div id="price-source"></div>
               <label class="check"><input type="checkbox" name="tradingOpen"> معاملات باز است</label>
-              <label class="check"><input type="checkbox" name="useManualOnly"> فقط از قیمت دستی استفاده شود</label>
+              <label class="check"><input type="checkbox" name="useManualOnly"> قیمت دستی جای API استفاده شود</label>
             </article>
             <article class="card">
               <div class="card-head"><h2>حاشیه سود</h2></div>
@@ -566,20 +650,8 @@
               </div>
             </article>
             <article class="card span-2">
-              <div class="card-head"><h2>خبر سفارش جدید به مدیر</h2><button type="button" class="btn btn-ink-outline btn-sm" id="notify-test">ارسال پیام آزمایشی</button></div>
-              <p class="help">هر سفارش جدید، پرداخت و لغو سفارش برای شما فرستاده می‌شود. پیامک از طریق پنل sms.ir (برگه «پیامک و پرداخت») ارسال می‌شود.</p>
-              <div id="notify-status" class="notify-status"></div>
-              <div class="grid2">
-                <div class="field"><label class="check"><input type="checkbox" name="notifyTelegram" checked> ارسال به تلگرام</label>
-                  <label for="n-chat">شناسه گفتگو یا کانال تلگرام مدیر</label><input id="n-chat" name="telegramChatId" class="ltr" placeholder="123456789 یا -100xxxxxxxxxx"></div>
-                <div class="field"><label class="check"><input type="checkbox" name="notifySms" checked> ارسال پیامک</label>
-                  <label for="n-mobile">شماره موبایل‌های دریافت پیامک سفارش جدید (حداکثر ۵؛ با فاصله یا ویرگول)</label><input id="n-mobile" name="adminMobile" class="ltr num" inputmode="tel" placeholder="09131531331, 09121134962"></div>
-              </div>
-              <div id="notify-msg"></div>
-            </article>
-            <article class="card span-2">
               <div class="card-head"><h2>قیمت دستی (تومان)</h2></div>
-              <p class="help">اگر منبع قطع شود یا «فقط قیمت دستی» روشن باشد، این قیمت‌ها نمایش داده می‌شوند. خانه خالی یعنی آن قلم قیمت دستی ندارد.</p>
+              <p class="help">این قیمت‌ها فقط وقتی نمایش داده می‌شوند که تیک «قیمت دستی جای API استفاده شود» را بزنید. با قطع شدن API خودبه‌خود استفاده نمی‌شوند.</p>
               <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید</th><th>فروش</th></tr></thead><tbody id="manual"></tbody></table></div>
             </article>
             <div class="save-bar span-2"><span id="settings-msg"></span><button class="btn btn-crimson">ذخیره تنظیمات</button></div>
@@ -604,7 +676,7 @@
   </dialog>
   <script src="/js/common.js?v=f1a3700085"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=ca0f487d69"></script>
-  <script src="/js/admin-reports.js?v=cd15374cf2"></script>
+  <script src="/js/admin.js?v=a28692af03"></script>
+  <script src="/js/admin-reports.js?v=0ee1a0df39"></script>
 </body>
 </html>

@@ -106,18 +106,71 @@ function parseJson(obj) {
   return out;
 }
 
+// ---------- تنظیمات API قیمت (پنل مدیریت ← «API قیمت»؛ پیش‌فرض از متغیرهای محیطی) ----------
+const API_ID = 'priceapi';
+let cfgCache = { at: 0, cfg: null };
+async function apiConfig(fresh = false) {
+  if (!fresh && cfgCache.cfg && Date.now() - cfgCache.at < 30_000) return cfgCache.cfg;
+  const s = (await store.get().get('secret', API_ID)) || {};
+  const own = !!s.url;
+  const cfg = {
+    enabled: s.enabled !== false,
+    url: s.url || config.priceSourceUrl,
+    token: own ? s.token || '' : config.priceSourceToken,
+    header: s.header || 'Authorization',
+    unit: (own ? s.unit : config.priceSourceUnit) === 'rial' ? 'rial' : 'toman',
+    grace: Number.isInteger(s.grace) ? s.grace : 2, // دقیقه
+  };
+  cfgCache = { at: Date.now(), cfg };
+  return cfg;
+}
+const apiView = (c) => ({ enabled: c.enabled, url: c.url, header: c.header, hasToken: !!c.token, unit: c.unit, grace: c.grace });
+const bad = (m) => Object.assign(new Error(m), { status: 400 });
+// سرور نباید به نشانی‌های داخلی خودش درخواست بزند
+function checkUrl(v) {
+  let u; try { u = new URL(String(v || '').trim()); } catch { throw bad('نشانی API معتبر نیست (باید با https:// شروع شود).'); }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) throw bad('نشانی API معتبر نیست (باید با https:// شروع شود).');
+  const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (config.onServer && (!h.includes('.') || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localhost') || /^(0|10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h) || h.includes(':'))) throw bad('نشانی داخلی پذیرفته نمی‌شود.');
+  return u.toString().slice(0, 500);
+}
+/** ترکیب ورودی فرم با تنظیم فعلی؛ توکن خالی یعنی همان قبلی، مگر دامنه عوض شده باشد */
+async function draftConfig(b) {
+  const cur = await apiConfig(true);
+  const url = checkUrl(b.url || cur.url);
+  const header = String(b.header || cur.header).trim();
+  if (!/^[A-Za-z][A-Za-z0-9-]{1,39}$/.test(header) || /^(host|cookie|content-.*|connection|transfer-encoding)$/i.test(header)) throw bad('نام هدر کلید معتبر نیست (مثال: Authorization یا X-API-Key).');
+  let token = typeof b.token === 'string' ? b.token.trim() : '';
+  if (token && !/^[\x21-\x7e ]{1,500}$/.test(token)) throw bad('کلید API فقط می‌تواند حروف انگلیسی و عدد باشد.');
+  if (!token && b.removeToken !== true && new URL(url).host === new URL(cur.url).host) token = cur.token;
+  const grace = Number(b.grace ?? cur.grace);
+  if (!Number.isInteger(grace) || grace < 0 || grace > 30) throw bad('مهلت قطعی باید بین ۰ تا ۳۰ دقیقه باشد.');
+  return { enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled, url, header, token, unit: (b.unit || cur.unit) === 'rial' ? 'rial' : 'toman', grace };
+}
+async function saveApi(b) {
+  const next = await draftConfig(b);
+  await store.get().put('secret', API_ID, next);
+  cfgCache = { at: 0, cfg: null }; cache = { at: 0, okAt: 0, base: null, error: null };
+  return next;
+}
+async function testApi(b) {
+  const cfg = await draftConfig(b); const t = Date.now();
+  const base = await fetchSourceOnce(cfg);
+  return { ms: Date.now() - t, items: ITEMS.filter((i) => base[i.key]).map((i) => ({ title: i.title, ...base[i.key] })), missing: ITEMS.filter((i) => !base[i.key]).map((i) => i.title) };
+}
+
 // یک بار تلاش مجدد، چون سایت منبع گاهی پاسخ نمی‌دهد
-async function fetchSource() {
-  try { return await fetchSourceOnce(); } catch (e) {
+async function fetchSource(cfg) {
+  try { return await fetchSourceOnce(cfg); } catch (e) {
     await new Promise((r) => setTimeout(r, 400));
-    return fetchSourceOnce();
+    return fetchSourceOnce(cfg);
   }
 }
 
-async function fetchSourceOnce() {
+async function fetchSourceOnce(cfg) {
   const headers = { 'User-Agent': 'Mozilla/5.0 (compatible; MalekSabetCoin/1.0)', Accept: 'application/json, text/html;q=0.9', 'X-Requested-With': 'XMLHttpRequest' };
-  if (config.priceSourceToken) headers.Authorization = 'Bearer ' + config.priceSourceToken;
-  const res = await fetch(config.priceSourceUrl, { headers, signal: AbortSignal.timeout(10000) });
+  if (cfg.token) headers[cfg.header] = /^authorization$/i.test(cfg.header) && !cfg.token.includes(' ') ? 'Bearer ' + cfg.token : cfg.token;
+  const res = await fetch(cfg.url, { headers, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const body = await res.text();
   // پاسخ بیش از حد بزرگ یا تودرتو (تا ۲ مگابایت) پردازش نمی‌شود تا پارسر HTML گیر نکند
@@ -129,7 +182,7 @@ async function fetchSourceOnce() {
     parsed = parseHtml(body);
   }
   if (!Object.keys(parsed).length) throw new Error('هیچ نرخی در پاسخ منبع پیدا نشد');
-  const k = config.priceSourceUnit === 'rial' ? 10 : 1;
+  const k = cfg.unit === 'rial' ? 10 : 1;
   for (const [key, v] of Object.entries(parsed)) {
     const it = ITEMS.find((i) => i.key === key);
     if (it.unit === 'usd' || key === 'usd') { if (key === 'usd') { v.buy /= k; v.sell /= k; } continue; }
@@ -139,7 +192,31 @@ async function fetchSourceOnce() {
   return parsed;
 }
 
-let cache = { at: 0, base: null, source: null, error: null };
+let cache = { at: 0, okAt: 0, base: null, error: null };
+
+// ---------- هشدار قطع و وصل شدن API به مدیر ----------
+// وضعیت در پایگاه داده است تا هر قطعی فقط یک پیام داشته باشد؛ قطعی کوتاه (کمتر از ۳ دقیقه) پیام ندارد
+const DOWN_AFTER_MS = 3 * 60_000;
+let onState = null; let lastOk = null;
+async function trackState(ok, error, cfg) {
+  if (ok && lastOk === true) return;
+  try {
+    const st = store.get(); const s = (await st.get('pricestate', 'main')) || {};
+    const now = Date.now();
+    if (ok) {
+      lastOk = true;
+      if (s.failSince) await st.put('pricestate', 'main', {});
+      if (s.down && onState) await onState('up', { since: s.failSince });
+    } else {
+      lastOk = false;
+      if (!s.failSince) await st.put('pricestate', 'main', { failSince: now });
+      else if (!s.down && now - s.failSince >= Math.max(DOWN_AFTER_MS, cfg.grace * 60_000)) {
+        await st.put('pricestate', 'main', { ...s, down: true });
+        if (onState) await onState('down', { since: s.failSince, error });
+      }
+    }
+  } catch (e) { console.warn('[prices] state', e.message); }
+}
 
 // ---------- جهت تغییر قیمت (فلش سبز/قرمز) ----------
 // آخرین میانگین خرید و فروش هر قلم در رکورد pricehist/last نگه داشته می‌شود؛
@@ -176,24 +253,29 @@ async function getChanges() {
   return out;
 }
 
+// قانون: API کار نکند، سایت قیمت نمی‌دهد (و خرید و فروش بسته می‌شود). نرخ قبلی فقط در مهلت کوتاه «grace» معتبر است.
+// قیمت دستی فقط وقتی استفاده می‌شود که مدیر آگاهانه «فقط قیمت دستی» را روشن کرده باشد.
 async function getBasePrices({ force = false } = {}) {
   const s = await store.get().settings();
-  const manual = s.manualPrices || {};
-  if (s.useManualOnly) return { base: manual, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
-
-  const fresh = Date.now() - cache.at < config.priceCacheSeconds * 1000;
-  if (!force && cache.base && fresh) return { base: { ...manual, ...cache.base }, source: cache.source, updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
+  if (s.useManualOnly) return { base: s.manualPrices || {}, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
+  const cfg = await apiConfig(force);
+  const none = (error) => ({ base: {}, source: 'none', updatedAt: null, error, settings: s });
+  if (!cfg.enabled) return none('دریافت قیمت از API خاموش است.');
+  const live = () => ({ base: cache.base, source: 'api', updatedAt: new Date(cache.okAt).toISOString(), error: cache.error, settings: s });
+  const usable = () => cache.base && Date.now() - cache.okAt <= Math.max(config.priceCacheSeconds * 1000, cfg.grace * 60_000);
+  if (!force && Date.now() - cache.at < (cache.error ? 15 : config.priceCacheSeconds) * 1000) return usable() ? live() : none(cache.error);
   try {
-    const base = await fetchSource();
-    cache = { at: Date.now(), base, source: 'api', error: null };
-    await trackChanges({ ...manual, ...base });
-    return { base: { ...manual, ...base }, source: 'api', updatedAt: new Date(cache.at).toISOString(), error: null, settings: s };
+    const base = await fetchSource(cfg);
+    cache = { at: Date.now(), okAt: Date.now(), base, error: null };
+    await trackChanges(base);
+    await trackState(true, null, cfg);
+    return live();
   } catch (e) {
-    console.warn('[prices] دریافت از منبع ناموفق:', config.priceSourceUrl, e.message, e.cause?.code || e.cause?.message || '');
-    cache.error = e.message + (e.cause?.code ? ' (' + e.cause.code + ')' : '');
-    cache.at = Date.now() - (config.priceCacheSeconds - 15) * 1000; // ۱۵ ثانیه بعد دوباره تلاش شود
-    if (cache.base) return { base: { ...manual, ...cache.base }, source: 'stale', updatedAt: null, error: e.message, settings: s };
-    return { base: manual, source: Object.keys(manual).length ? 'manual' : 'none', updatedAt: s.manualUpdatedAt || null, error: e.message, settings: s };
+    const error = e.message + (e.cause?.code ? ' (' + e.cause.code + ')' : '');
+    console.warn('[prices] دریافت از API ناموفق:', new URL(cfg.url).host, error);
+    cache = { ...cache, at: Date.now(), error }; // ۱۵ ثانیه بعد دوباره تلاش شود
+    await trackState(false, error, cfg);
+    return usable() ? live() : none(error);
   }
 }
 
@@ -218,4 +300,4 @@ function applyMargins(base, tier, settings) {
   });
 }
 
-module.exports = { ITEMS, getBasePrices, trackChanges, getChanges, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => (cache = { at: 0, base: null }) };
+module.exports = { ITEMS, getBasePrices, apiConfig, apiView, saveApi, testApi, onStateChange: (fn) => { onState = fn; }, trackChanges, getChanges, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => { cache = { at: 0, okAt: 0, base: null, error: null }; cfgCache = { at: 0, cfg: null }; lastOk = null; } };

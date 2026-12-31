@@ -96,19 +96,27 @@ async function attachUser(req, _res, next) {
     const a = readToken(c[ADMIN_COOKIE]);
     // مدیر: ورود با رمز اصلی یا کاربری که نقش admin دارد
     // توکن مدیر به اثر انگشت رمز فعلی بسته است: با تغییر ADMIN_PASSWORD همه نشست‌های قبلی باطل می‌شوند
-    req.isAdmin = !!(a && a.admin && a.pw === adminFp()) || !!(req.user && req.user.role === 'admin');
+    // p.otp: ورود با کد واقعی؛ با کد نمایشی ۰۰۰۰ هیچ‌کس مدیر نمی‌شود
+    req.admin = null;
+    if (a && a.admin && a.pw === adminFp()) req.admin = { owner: true, name: 'مدیر اصلی', perms: [] };
+    else if (a && a.aid) {
+      const acc = await store.get().get('admin', a.aid);
+      if (acc && acc.active !== false && (acc.v || 0) === a.v) req.admin = { id: acc.id, owner: false, name: acc.name, mobile: acc.mobile, perms: acc.perms || [] };
+    }
+    if (!req.admin && req.user && req.user.role === 'admin' && p.otp === true) req.admin = { owner: true, name: req.user.fullName || req.user.mobile, perms: [] };
+    req.isAdmin = !!req.admin;
     next();
   } catch (e) { next(e); }
 }
 
 const requireUser = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'ابتدا وارد حساب کاربری شوید.' }));
-const requireAdmin = (req, res, next) => (req.isAdmin ? next() : res.status(401).json({ error: 'دسترسی مدیر لازم است.' }));
 
 /** سطح قیمت کاربر: فقط همکاران تأییدشده قیمت همکاری می‌بینند */
 const tierOf = (user) => (user && user.type === 'licensed' && user.status === 'approved' && user.licenseDoc ? 'licensed' : 'retail');
 
 const adminFp = () => sign('admin-pw:' + config.adminPassword).slice(0, 16);
 const adminToken = () => makeToken({ admin: true, pw: adminFp() });
+const accountToken = (acc) => makeToken({ aid: acc.id, v: acc.v || 0 });
 
 // قفل ورود مدیر در پایگاه داده: ۵ تلاش ناموفق برای هر IP و ۴۰ تلاش در کل، در هر ۱۵ دقیقه
 const LOCK_MS = 15 * 60_000;
@@ -132,4 +140,4 @@ function checkAdminPassword(pw) {
   return crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { adminToken, adminLoginBlocked, adminLoginFailed, adminLoginOk, COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, requireAdmin, tierOf, checkAdminPassword };
+module.exports = { adminToken, accountToken, adminLoginBlocked, adminLoginFailed, adminLoginOk, COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, tierOf, checkAdminPassword };

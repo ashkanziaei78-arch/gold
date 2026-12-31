@@ -1,6 +1,6 @@
 'use strict';
 // لایه ذخیره‌سازی با دو پیاده‌سازی:
-//  - PostgreSQL (Neon) وقتی DATABASE_URL تنظیم شده باشد (لازم برای Vercel)
+//  - PostgreSQL وقتی DATABASE_URL تنظیم شده باشد: Neon (برای Vercel) یا PostgreSQL معمولی (سرور اختصاصی)
 //  - فایل JSON محلی برای توسعه
 // هر رکورد: (kind, id) → data (JSON)
 const fs = require('fs');
@@ -52,6 +52,14 @@ class FileBackend {
   async list(kind, { limit = 1000 } = {}) { return Object.values(this._bucket(kind)).sort(byNewest).slice(0, limit).map((x) => structuredClone(x)); }
   async findBy(kind, field, value, { limit = 1000 } = {}) { return (await this.list(kind, { limit: Infinity })).filter((x) => x[field] === value).slice(0, limit); }
   async count(kind) { return Object.keys(this._bucket(kind)).length; }
+  // خروجی و ورودی کامل داده (پشتیبان و انتقال به سرور دیگر)؛ صفحه‌به‌صفحه با کلید (kind, id)
+  async dump(after = ['', ''], limit = 20) {
+    const out = [];
+    for (const kind of Object.keys(this.data)) for (const [id, data] of Object.entries(this.data[kind])) out.push({ kind, id, data, created_at: data.createdAt || new Date(0).toISOString() });
+    const key = (r) => r.kind + '\u0000' + r.id; const from = after.join('\u0000');
+    return out.filter((r) => key(r) > from).sort((x, y) => (key(x) < key(y) ? -1 : 1)).slice(0, limit);
+  }
+  async load(r) { await this.put(r.kind, r.id, r.data); }
   async incr(kind, id, field, extra = {}) {
     const x = this._bucket(kind)[id];
     if (!x) return null;
@@ -63,11 +71,21 @@ class FileBackend {
   }
 }
 
-// ---------------- PostgreSQL (Neon) ----------------
+// ---------------- PostgreSQL ----------------
+// Neon با HTTP و PostgreSQL معمولی با pg؛ هر دو به یک شکل صدا زده می‌شوند: sql`... ${x} ...` → ردیف‌ها
+function connect(url) {
+  let host = ''; try { host = new URL(url).hostname; } catch { /* رشته اتصال سوکت */ }
+  if (/\.neon\.tech$/i.test(host)) return require('@neondatabase/serverless').neon(url);
+  const { Pool } = require('pg');
+  const pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000 });
+  pool.on('error', (e) => console.error('[db]', e.message)); // قطع اتصال بیکار نباید برنامه را ببندد
+  const sql = async (parts, ...vals) => (await pool.query(parts.reduce((s, p, i) => s + '$' + i + p), vals)).rows;
+  sql.end = () => pool.end();
+  return sql;
+}
 class PgBackend {
   constructor(url) {
-    const { neon } = require('@neondatabase/serverless');
-    this.sql = neon(url);
+    this.sql = connect(url);
     this.ready = null;
   }
   init() {
@@ -93,6 +111,16 @@ class PgBackend {
     await this.init();
     return (await this.sql`SELECT data FROM records WHERE kind=${kind} AND data->>${field} = ${String(value)} ORDER BY created_at DESC LIMIT ${limit}`).map((r) => r.data);
   }
+  async dump(after = ['', ''], limit = 20) {
+    await this.init();
+    return this.sql`SELECT kind, id, data, created_at FROM records WHERE (kind COLLATE "C", id COLLATE "C") > (${after[0]}, ${after[1]}) ORDER BY kind COLLATE "C", id COLLATE "C" LIMIT ${limit}`;
+  }
+  async load(r) {
+    await this.init();
+    await this.sql`INSERT INTO records (kind, id, data, created_at) VALUES (${r.kind}, ${r.id}, ${JSON.stringify(r.data)}::jsonb, ${r.created_at}::timestamptz)
+      ON CONFLICT (kind, id) DO UPDATE SET data = EXCLUDED.data, created_at = EXCLUDED.created_at`;
+  }
+  async close() { if (this.sql.end) await this.sql.end(); }
   async count(kind) { await this.init(); return Number((await this.sql`SELECT count(*)::int AS n FROM records WHERE kind=${kind}`)[0].n); }
   // افزایش اتمیک یک شمارنده؛ مقدار قبلی رکورد را برمی‌گرداند
   async incr(kind, id, field, extra = {}) {
@@ -104,6 +132,9 @@ class PgBackend {
   }
 }
 
+// کد ورود، قفل‌ها و صف پیامک موقتی‌اند؛ کلید پیامک، درگاه و API در فایل خروجی نمی‌آید
+const NO_EXPORT = ['otp', 'otpq', 'lock', 'smsq', 'secret', 'pricestate'];
+
 class Store {
   constructor(backend) { this.b = backend; }
   id(prefix) { return prefix + '_' + crypto.randomBytes(6).toString('hex'); }
@@ -114,6 +145,18 @@ class Store {
   findBy(...a) { return this.b.findBy(...a); }
   count(...a) { return this.b.count(...a); }
   incr(...a) { return this.b.incr(...a); }
+  /** همه رکوردها جز داده‌های موقت و کلیدهای محرمانه */
+  async *export() {
+    let after = ['', ''];
+    for (;;) {
+      const rows = await this.b.dump(after);
+      if (!rows.length) return;
+      for (const r of rows) if (!NO_EXPORT.includes(r.kind)) yield { kind: r.kind, id: r.id, created_at: r.created_at, data: r.data };
+      const last = rows[rows.length - 1]; after = [last.kind, last.id];
+    }
+  }
+  load(r) { return this.b.load(r); }
+  async close() { if (this.b.close) await this.b.close(); }
   async findOne(kind, field, value) { return (await this.b.findBy(kind, field, value, { limit: 1 }))[0] || null; }
   async settings() {
     const s = (await this.b.get('setting', 'main')) || {};
@@ -127,4 +170,4 @@ function create() {
   if (config.databaseUrl) return new Store(new PgBackend(config.databaseUrl));
   return new Store(new FileBackend(config.dataDir));
 }
-module.exports = { get: () => (instance ||= create()), DEFAULT_SETTINGS };
+module.exports = { NO_EXPORT, get: () => (instance ||= create()), DEFAULT_SETTINGS };

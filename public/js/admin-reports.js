@@ -229,7 +229,7 @@
   const dash = document.querySelector('[data-pane="dashboard"]');
   let dashRep = null;
   async function loadDash() {
-    if (!$('#dash-trend')) return;
+    if (!$('#dash-trend') || $('#dash-trend').closest('[hidden]')) return;
     try {
       const to = tehranToday();
       dashRep = await api(`/admin/reports?from=${addDays(to, -13)}&to=${to}`);
@@ -237,7 +237,8 @@
     } catch (err) { $('#dash-trend').innerHTML = `<p class="empty-s">${esc(err.message)}</p>`; }
   }
   function drawDash() {
-    if (!dashRep) return; const k = dashRep.kpi;
+    if (!dashRep) return;
+    const k = dashRep.kpi;
     $('#dash-mini').innerHTML = `<span><small>فروش</small><b class="num">${short(k.sales)}</b></span><span><small>خرید از مشتری</small><b class="num">${short(k.purchases)}</b></span><span><small>سفارش</small><b class="num">${fmt(k.ordersCreated)}</b></span><span><small>نرخ لغو</small><b class="num">${pct(k.cancelRate)}</b></span>`;
     bars($('#dash-trend'), dashRep.series, [{ k: 'sales', cls: 'b-sales', t: 'فروش' }, { k: 'purchases', cls: 'b-buys', t: 'خرید' }], 'day');
   }

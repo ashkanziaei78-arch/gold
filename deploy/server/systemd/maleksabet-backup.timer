@@ -1,0 +1,9 @@
+[Unit]
+Description=Malek Sabet nightly backup at 03:20 Tehran time
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 Asia/Tehran
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -20,6 +20,8 @@ const onServer = !!process.env.VERCEL || env('NODE_ENV', 'development') === 'pro
 module.exports = {
   onServer,
   port: Number(env('PORT', 3000)),
+  host: env('HOST', ''),                     // روی سرور اختصاصی 127.0.0.1 (پشت nginx)
+  backupDir: env('BACKUP_DIR', ''),          // پوشه پشتیبان شبانه سرور اختصاصی
   isProd: env('NODE_ENV', 'development') === 'production' || env('VERCEL_ENV', '') === 'production',
   brandFa: env('BRAND_FA', 'ملک ثابت کوین'),
   brandEn: env('BRAND_EN', 'Malek Sabet Gold & Coin'),

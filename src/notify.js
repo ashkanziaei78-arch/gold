@@ -21,7 +21,8 @@ function channels(settings = {}, smsCfg = {}) {
   const n = settings.notify || {};
   const chatId = n.telegramChatId || config.telegramAdminChatId;
   const mobiles = adminMobiles(settings);
-  const smsReady = smsir.canSend(smsCfg, 'admin');
+  const t = smsTexts(settings);
+  const smsReady = Boolean(smsCfg.apiKey && (smsCfg.lineNumber || smsCfg.adminTemplateId || ADMIN_EVENTS.some((k) => t[k].templateId)));
   return {
     telegram: { ready: Boolean(config.telegramBotToken && chatId), hasToken: Boolean(config.telegramBotToken), chatId: chatId || '', enabled: n.telegram !== false },
     sms: { ready: Boolean(smsReady && mobiles.length), hasKey: smsReady, mobiles, mobile: mobiles[0] || '', enabled: n.sms !== false },
@@ -54,30 +55,42 @@ async function sendTelegram(chatId, text) {
   if (!res.ok) throw new Error('telegram ' + res.status);
 }
 
-/** پیام به مدیر(ها). event: new | paid | cancelled */
-async function toAdmin(order, settings, smsCfg, { event = 'new', force = false } = {}) {
-  const ch = channels(settings, smsCfg);
-  const title = { new: '🛒 سفارش جدید', paid: '✅ پرداخت شد', cancelled: '❌ لغو توسط مشتری' }[event];
-  const result = {};
-  const jobs = [];
+/**
+ * خبر به مدیرها با متن آماده همان رویداد (key یکی از ADMIN_EVENTS). همیشه فوری است.
+ * force: برای آزمایش، حتی اگر رویداد خاموش باشد. telegramText: متن کامل‌تر تلگرام (اختیاری)
+ */
+async function adminAlert(key, vars, settings, smsCfg, { force = false, telegramText = '' } = {}) {
+  const row = smsTexts(settings)[key]; const ch = channels(settings, smsCfg);
+  const result = {}; const jobs = [];
+  if (!row.on && !force) return result;
+  const v = { name: '—', mobile: '—', order: '—', amount: '—', items: '—', shop: '—', detail: '—', ...vars, brand: config.brandFa };
+  v.time = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
+  const text = fill(row.text, v);
   if (ch.telegram.ready && (ch.telegram.enabled || force)) {
-    jobs.push(sendTelegram(ch.telegram.chatId, orderText(order, title)).then(() => { result.telegram = 'ok'; }, (e) => { result.telegram = 'error'; console.error('[notify]', e.message); }));
+    jobs.push(sendTelegram(ch.telegram.chatId, telegramText || text).then(() => { result.telegram = 'ok'; }, (e) => { result.telegram = 'error'; console.error('[notify]', e.message); }));
   }
-  if (ch.sms.ready && (ch.sms.enabled || force)) {
-    const text = `${config.brandFa}\n${title}\nشماره ${shortId(order)} — ${order.fullName || order.mobile}\nمبلغ ${fa(order.payable || order.total)} تومان`;
-    // قالب sms.ir برای مدیر: پارامترهای ORDER و NAME و AMOUNT (رویداد در متن قالب نیست؛ فقط سفارش جدید با قالب فرستاده می‌شود)
-    const useTemplate = event === 'new';
-    const c = useTemplate ? smsCfg : { ...smsCfg, adminTemplateId: '' };
-    if (useTemplate || smsCfg.lineNumber) {
-      for (const m of ch.sms.mobiles) {
-        jobs.push(smsir.send(c, 'admin', m, { params: { ORDER: shortId(order), NAME: order.fullName || order.mobile, AMOUNT: fa(order.payable || order.total) }, text })
-          .then(() => { result.sms = result.sms === 'error' ? 'error' : 'ok'; }, (e) => { result.sms = 'error'; console.error('[notify]', e.message); }));
-      }
+  const templateId = row.templateId || (key === 'admin_new_order' ? smsCfg.adminTemplateId : '');
+  if (smsCfg.apiKey && (templateId || smsCfg.lineNumber) && (ch.sms.enabled || force)) {
+    const params = { ORDER: v.order, NAME: v.name, AMOUNT: v.amount, MOBILE: v.mobile, DETAIL: v.detail };
+    for (const m of ch.sms.mobiles) {
+      jobs.push(smsir.send({ ...smsCfg, adminTemplateId: templateId }, 'admin', m, { params, text })
+        .then(() => { result.sms = result.sms === 'error' ? 'error' : 'ok'; }, (e) => { result.sms = 'error'; console.error('[notify]', e.message); }));
     }
   }
-  if (!jobs.length) console.log('[notify] کانال خبررسانی مدیر تنظیم نشده؛ سفارش', order.id, event);
+  if (!jobs.length) console.log('[notify] کانال خبررسانی مدیر تنظیم نشده؛', key);
   await Promise.all(jobs);
   return result;
+}
+
+/** خبر سفارش به مدیر. event: new | paid | cancelled | pay_unknown */
+const ORDER_ALERT = { new: ['admin_new_order', '🛒 سفارش جدید'], paid: ['admin_paid', '✅ پرداخت شد'], cancelled: ['admin_cancelled', '❌ لغو توسط مشتری'], pay_unknown: ['admin_pay_unknown', '⚠️ نتیجه پرداخت نامعلوم'] };
+function orderVars(o) {
+  const items = o.lines && o.lines.length ? o.lines.map((l) => `${l.title} × ${fa(l.qty)}`).join('، ') : `${o.side === 'sell' ? 'فروش به مجموعه' : 'خرید'} ${o.itemTitle || ''} × ${fa(o.qty)}`;
+  return { name: o.fullName || o.mobile, mobile: o.mobile, order: shortId(o), amount: fa(o.payable || o.total), items: items.slice(0, 200), detail: items.slice(0, 100) };
+}
+function toAdmin(order, settings, smsCfg, { event = 'new', force = false } = {}) {
+  const [key, title] = ORDER_ALERT[event];
+  return adminAlert(key, orderVars(order), settings, smsCfg, { force, telegramText: orderText(order, title) });
 }
 
 // ---------- پیامک‌های مرحله‌ای به مشتری (متن در پنل مدیریت قابل تغییر است) ----------
@@ -130,7 +143,24 @@ const VARS = {
   order: '{name} نام، {order} شماره سفارش، {amount} مبلغ، {link} نشانی حساب کاربری، {tracking} کد رهگیری، {brand} نام مجموعه',
   account: '{name} نام، {shop} نام واحد صنفی، {reason} دلیل رد، {link} نشانی حساب کاربری، {brand} نام مجموعه',
 };
-const ALL_KEYS = [...STAGES, ...ACCOUNT_EVENTS];
+// ---------- پیامک‌های مدیر سایت (به شماره‌های ثبت‌شده در پنل ← پیامک) ----------
+const ADMIN_ROWS = {
+  // کلید: [عنوان، زمان ارسال، متن آماده، پیش‌فرض روشن]
+  admin_new_order: ['سفارش جدید', 'بلافاصله پس از ثبت هر سفارش', 'سفارش جدید {order}\n{name} - {mobile}\n{items}\nمبلغ: {amount} تومان\n{brand}', true],
+  admin_paid: ['پرداخت سفارش', 'بلافاصله پس از پرداخت موفق مشتری', 'سفارش {order} پرداخت شد.\n{name} - {mobile}\nمبلغ: {amount} تومان\n{brand}', true],
+  admin_cancelled: ['لغو سفارش توسط مشتری', 'وقتی مشتری سفارشش را لغو می‌کند', 'سفارش {order} توسط مشتری لغو شد.\n{name} - {mobile}\n{brand}', true],
+  admin_pay_unknown: ['پرداخت با نتیجه نامعلوم', 'وقتی مشتری پرداخت کرده ولی پاسخ نهایی بانک نرسیده است', 'نتیجه پرداخت سفارش {order} از بانک نرسید. لطفاً در پنل به‌پرداخت بررسی کنید.\n{name} - {mobile}\nمبلغ: {amount} تومان\n{brand}', true],
+  admin_partner: ['درخواست همکاری جدید', 'وقتی همکار پروانه‌اش را برای بررسی می‌فرستد', 'درخواست همکاری جدید منتظر بررسی است.\n{shop}\n{name} - {mobile}\n{brand}', true],
+  admin_user: ['ثبت‌نام مشتری جدید', 'وقتی مشتری ثبت‌نامش را کامل می‌کند', 'مشتری جدید ثبت‌نام کرد: {name} - {mobile}\n{brand}', false],
+  admin_comment: ['نظر جدید محصول', 'وقتی نظری برای تأیید ثبت می‌شود', 'نظر جدید منتظر تأیید است.\n{name} برای «{detail}»\n{brand}', false],
+  admin_price_down: ['قطع شدن API قیمت', 'وقتی API قیمت چند دقیقه پاسخ ندهد (سایت قیمت نشان نمی‌دهد)', 'هشدار: API قیمت قطع است و سایت فعلاً قیمت نمی‌دهد.\n{time}\n{brand}', true],
+  admin_price_up: ['وصل شدن دوباره API قیمت', 'وقتی API قیمت بعد از قطعی دوباره پاسخ بدهد', 'API قیمت دوباره وصل شد و قیمت‌ها نمایش داده می‌شوند.\n{time}\n{brand}', true],
+  admin_backup_failed: ['ناموفق بودن پشتیبان‌گیری شبانه', 'اگر پشتیبان‌گیری شبانه سرور انجام نشود', 'هشدار: پشتیبان‌گیری شبانه سایت انجام نشد. سرور را بررسی کنید.\n{time}\n{brand}', true],
+};
+const ADMIN_EVENTS = Object.keys(ADMIN_ROWS);
+for (const [k, [title, when, text, on]] of Object.entries(ADMIN_ROWS)) { STAGE_TITLE[k] = title; WHEN[k] = when; DEFAULT_TEXTS[k] = text; DEFAULT_ON[k] = on; }
+VARS.admin = '{order} شماره سفارش، {name} نام مشتری، {mobile} موبایل مشتری، {amount} مبلغ، {items} اقلام، {shop} نام واحد صنفی، {detail} توضیح، {time} زمان، {brand} نام مجموعه';
+const ALL_KEYS = [...ADMIN_EVENTS, ...STAGES, ...ACCOUNT_EVENTS];
 
 /** مراحل هر سفارش به ترتیب */
 function flowOf(o) {
@@ -143,7 +173,7 @@ function smsTexts(settings = {}) {
   const out = {};
   for (const k of ALL_KEYS) {
     const c = cur[k] || {};
-    const group = STAGES.includes(k) ? 'order' : 'account';
+    const group = STAGES.includes(k) ? 'order' : ADMIN_EVENTS.includes(k) ? 'admin' : 'account';
     out[k] = { title: STAGE_TITLE[k], group, when: WHEN[k], vars: VARS[group], on: typeof c.on === 'boolean' ? c.on : DEFAULT_ON[k], anyTime: c.anyTime === true, text: c.text || DEFAULT_TEXTS[k], templateId: c.templateId || '', defaultText: DEFAULT_TEXTS[k] };
   }
   return out;
@@ -248,4 +278,4 @@ async function toUser(user, event, settings, smsCfg, { link = '', reason = '' } 
   }
 }
 
-module.exports = { quietCfg, allowedNow, nextAllowed, flushQueue, toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };
+module.exports = { adminAlert, ADMIN_EVENTS, quietCfg, allowedNow, nextAllowed, flushQueue, toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };
