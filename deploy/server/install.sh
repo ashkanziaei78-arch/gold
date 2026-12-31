@@ -83,6 +83,9 @@ ls -1d "$BASE"/releases/* | sort -r | tail -n +4 | xargs -r rm -rf
 echo "== ۶) nginx"
 SITE=/etc/nginx/sites-available/maleksabet
 if [ ! -f "$SITE" ]; then sed "s/__DOMAIN__/$DOMAIN/g; s/__PORT__/$PORT/g" "$REL/deploy/server/nginx.conf" > "$SITE"; fi
+# سرور بدون IPv6: خط [::] باعث خطای nginx می‌شود. صفحه پیش‌فرض nginx هم لازم نیست (فقط لینک آن برداشته می‌شود)
+[ -e /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' "$SITE"
+[ ! -L /etc/nginx/sites-enabled/default ] || rm /etc/nginx/sites-enabled/default
 ln -sfn "$SITE" /etc/nginx/sites-enabled/maleksabet
 nginx -t
 systemctl enable nginx; systemctl reload-or-restart nginx
