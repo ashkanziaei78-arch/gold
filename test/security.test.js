@@ -42,11 +42,14 @@ test('OTP: wrong guesses are capped per code', async () => {
   assert.equal((await call('g', '/auth/verify', { mobile: '09121112233', code: '0000' })).status, 400);
 });
 
-test('admin: lockout after repeated failures; reports and ledger need admin', async () => {
+test('admin: wrong passwords are slowed but never lock the owner out; reports and ledger need admin', async () => {
   for (const p of ['/admin/reports', '/admin/export/orders', '/admin/overview']) assert.equal((await call('anon', p)).status, 401, p);
   assert.equal((await call('anon', '/admin/ledger', { type: 'income', amount: 1, date: '2026-01-01', title: 'x' })).status, 401);
-  for (let i = 0; i < 5; i++) assert.equal((await call('bad', '/admin/login', { password: 'nope' + i })).status, 401);
-  assert.equal((await call('bad', '/admin/login', { password: 'secret-admin' })).status, 429);
+  const t = Date.now();
+  const bad = await Promise.all(Array.from({ length: 12 }, (_, i) => call('bad' + i, '/admin/login', { password: 'nope' + i })));
+  assert.ok(bad.every((x) => x.status === 401)); assert.ok(Date.now() - t >= 1400);
+  assert.match((await call('bad', '/admin/login', { password: 'سثزقثف' })).json.error, /کیبورد/);
+  assert.equal((await call('bad', '/admin/login', { password: 'secret-admin' })).status, 200);
 });
 
 test('admin token is tied to the current password', async () => {
@@ -58,9 +61,6 @@ test('admin token is tied to the current password', async () => {
 });
 
 test('ledger entries, report totals and CSV export (formula-safe)', async () => {
-  // قفل IP آزمون قبلی را دور بزنیم: ورود از کاربر دیگر با همان IP قفل است، پس قفل را پاک می‌کنیم
-  await require('../src/store').get().del('lock', 'admin:::ffff:127.0.0.1');
-  await require('../src/store').get().del('lock', 'admin:127.0.0.1');
   const lg = await call('adm', '/admin/login', { password: 'secret-admin' });
   assert.equal(lg.status, 200);
   const ck = lg.res.headers.getSetCookie().join(';');

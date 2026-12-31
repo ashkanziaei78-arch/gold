@@ -1148,6 +1148,7 @@
     await Promise.allSettled([api('/admin/logout', { body: {} }), api('/auth/logout', { body: {} })]);
     location.href = '/';
   });
+  $('#pw-show').addEventListener('change', (e) => { $('#pw').type = e.target.checked ? 'text' : 'password'; });
   $('#admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await api('/admin/login', { body: { mobile: toEn($('#lg-mobile').value).trim() || undefined, password: $('#pw').value } }); location.reload(); } catch (err) { msg('login-msg', err.message); }

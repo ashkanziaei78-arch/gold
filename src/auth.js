@@ -118,26 +118,10 @@ const adminFp = () => sign('admin-pw:' + config.adminPassword).slice(0, 16);
 const adminToken = () => makeToken({ admin: true, pw: adminFp() });
 const accountToken = (acc) => makeToken({ aid: acc.id, v: acc.v || 0 });
 
-// قفل ورود مدیر در پایگاه داده: ۵ تلاش ناموفق برای هر IP و ۴۰ تلاش در کل، در هر ۱۵ دقیقه
-const LOCK_MS = 15 * 60_000;
-async function adminLoginBlocked(ip) {
-  const s = store.get(); const now = Date.now();
-  const [x, all] = await Promise.all([s.get('lock', 'admin:' + ip), s.get('lock', 'admin:*')]);
-  return (x && x.reset > now && x.n >= 5) || (all && all.reset > now && all.n >= 40);
-}
-async function adminLoginFailed(ip) {
-  const s = store.get(); const now = Date.now();
-  for (const id of ['admin:' + ip, 'admin:*']) {
-    const x = await s.get('lock', id);
-    await s.put('lock', id, x && x.reset > now ? { ...x, n: x.n + 1 } : { n: 1, reset: now + LOCK_MS });
-  }
-}
-async function adminLoginOk(ip) { await store.get().del('lock', 'admin:' + ip); }
-
 function checkAdminPassword(pw) {
   const a = Buffer.from(sign(String(pw || '')));
   const b = Buffer.from(sign(config.adminPassword));
   return crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { adminToken, accountToken, adminLoginBlocked, adminLoginFailed, adminLoginOk, COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, tierOf, checkAdminPassword };
+module.exports = { adminToken, accountToken, COOKIE, ADMIN_COOKIE, makeToken, readToken, setCookie, createOtp, verifyOtp, attachUser, requireUser, tierOf, checkAdminPassword };

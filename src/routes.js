@@ -813,13 +813,20 @@ router.post('/checkout', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 
 router.post('/shop/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(checkout)); // نام قدیمی
 
 // ---------------- مدیریت ----------------
-router.post('/admin/login', rateLimiter({ windowMs: 15 * 60_000, max: 10 }), a(async (req, res) => {
-  if (await auth.adminLoginBlocked(req.ip)) return res.status(429).json({ error: 'به‌خاطر تلاش‌های ناموفق زیاد، ورود مدیر ۱۵ دقیقه قفل شد.' });
-  const b = req.body || {};
+// قفل ۱۵ دقیقه‌ای به خواست مدیر برداشته شد؛ رمز درست همیشه همان لحظه پذیرفته می‌شود.
+// برای کند کردن ربات‌ها: پاسخ رمز غلط با مکث می‌آید و هر IP در دقیقه ۳۰ تلاش دارد
+router.post('/admin/login', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
+  const b = req.body || {}; const pw = String(b.password || '');
+  // کیبورد فارسی رقم‌ها را ۱۲۳ می‌نویسد؛ همان رمز با رقم انگلیسی هم امتحان می‌شود
+  const tries = [...new Set([pw, toEnDigits(pw)])];
   // با موبایل: حساب مدیر ساخته‌شده در پنل. بدون موبایل: رمز مدیر اصلی
-  const acc = b.mobile ? await admins.login(st(), b.mobile, b.password) : null;
-  if (b.mobile ? !acc : !auth.checkAdminPassword(b.password)) { await auth.adminLoginFailed(req.ip); return res.status(401).json({ error: b.mobile ? 'شماره موبایل یا رمز اشتباه است.' : 'رمز عبور اشتباه است.' }); }
-  await auth.adminLoginOk(req.ip);
+  let acc = null; let ok = false;
+  for (const t of tries) { if (b.mobile) { acc = await admins.login(st(), b.mobile, t); ok = !!acc; } else ok = auth.checkAdminPassword(t); if (ok) break; }
+  if (!ok) {
+    await new Promise((r) => { setTimeout(r, 1500); });
+    const fa = /[\u0600-\u06EF\u06FA-\u06FF]/.test(pw) ? ' کیبورد شما روی فارسی است؛ آن را انگلیسی (EN) کنید و دوباره بنویسید.' : '';
+    return res.status(401).json({ error: (b.mobile ? 'شماره موبایل یا رمز اشتباه است.' : 'رمز عبور اشتباه است.') + fa });
+  }
   auth.setCookie(res, auth.ADMIN_COOKIE, acc ? auth.accountToken(acc) : auth.adminToken(), 12 * 3600 * 1000);
   res.json({ ok: true });
 }));
