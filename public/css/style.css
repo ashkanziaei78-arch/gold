@@ -2356,3 +2356,13 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
 .tier-note .tier.licensed { background: #6b1a4d; color: #f7f1ea; }
 #pd-buy #q-plus, #pd-buy #q-minus { color: #f7f1ea; }
 #steps [aria-current] :is(b, i, .num, .n) { color: #f7f1ea; }
+.fx { margin-bottom: 18px; }
+.fx .field { margin-bottom: 8px; }
+.fx textarea { font-size: 1rem; line-height: 1.9; }
+.fx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-chips[hidden] { display: none; }
+.fx-out { margin: 10px 0 0; font-weight: 700; color: var(--ink); }
+.fx-out.err { color: #a3152c; }
+#formula-card { margin: 16px 0; }
+.fx-chips .btn, .fx textarea { font-family: Dana, Tahoma, sans-serif; }
+.fx-chips [data-ins="×"], .fx-chips [data-ins="÷"] { font-family: Tahoma, Arial, sans-serif; font-size: 1.05rem; }

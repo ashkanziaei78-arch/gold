@@ -21,6 +21,7 @@ const RULES = [
   [/^\/coins(\/|$)/, ['coins']],
   [/^\/products$/, ['products', 'banners'], 'GET'],
   [/^\/products(\/|$)/, ['products']],
+  [/^\/formulas(\/|$)/, ['products']],
   [/^\/comments(\/|$)/, ['comments']],
   [/^\/banners$/, ['banners']],
   [/^\/media$/, ['content', 'banners', 'blog']],

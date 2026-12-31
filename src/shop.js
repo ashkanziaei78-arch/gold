@@ -3,8 +3,9 @@
 // قیمت هر محصول یا ثابت است (fixed) یا از نرخ لحظه‌ای طلای ۲۴ عیار × وزن × (۱ + اجرت٪) حساب می‌شود (gold).
 const prices = require('./prices');
 const content = require('./content');
+const formula = require('./formula');
 
-const CATEGORIES = { coin: 'سکه', bar: 'شمش', melted: 'طلای آب‌شده', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
+const CATEGORIES = { coin: 'سکه', elizabeth: 'سکه الیزابت', bar: 'شمش', melted: 'طلای آب‌شده', medal: 'مدال و پلاک', gift: 'هدیه', other: 'سایر' };
 
 // سکه‌هایی که قیمتشان مستقیم از نرخ لحظه‌ای همان سکه می‌آید (priceMode: 'item')
 const COIN_KEYS = { emami: 'سکه امامی', bahar: 'سکه بهار آزادی', nim: 'نیم سکه', rob: 'ربع سکه', gerami: 'سکه گرمی' };
@@ -34,7 +35,8 @@ function gold24Rate(items) {
   return g18 && g18.sell ? g18.sell * 1000 / 750 : null;
 }
 
-function priceOf(p, rate, items = []) {
+function priceOf(p, rate, items = [], shared = {}) {
+  if (p.priceMode === 'formula') return formula.price(p, items, shared);
   if (p.priceMode === 'fixed') return p.price > 0 ? Math.round(p.price) : null;
   if (p.priceMode === 'item') {
     const it = items.find((i) => i.key === p.priceKey);
@@ -81,21 +83,23 @@ async function pricedProducts(st, { all = false, deal = false, tier = 'retail' }
   const r = await prices.getBasePrices({ deal });
   const items = r.source === 'none' ? [] : prices.applyMargins(r.base, tier, r.settings);
   const rate = items.length ? gold24Rate(items) : null;
+  const shared = formula.sharedOf(r.settings);
   return list
     .filter((p) => all || p.active)
     .sort((x, y) => (x.sort || 0) - (y.sort || 0) || String(x.createdAt).localeCompare(String(y.createdAt)))
-    .map((p) => publicProduct(p, priceOf(p, rate, items), all));
+    .map((p) => publicProduct(p, priceOf(p, rate, items, shared), all));
 }
 
 function publicProduct(p, unitPrice, withAdmin) {
   const out = {
-    id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', premium: p.priceMode === 'fixed' ? null : (Number(p.premium) || 0), priceKey: p.priceMode === 'item' ? p.priceKey : null, category: p.category, categoryTitle: CATEGORIES[p.category] || '',
+    id: p.id, slug: p.slug, url: '/product/' + p.slug, title: p.title, subtitle: p.subtitle || '', description: p.description || '', chart: p.priceMode === 'item' ? p.priceKey : p.priceMode === 'gold' ? 'gold24' : '', category: p.category, categoryTitle: CATEGORIES[p.category] || '',
     weight: p.weight, inStock: p.inStock !== false, price: unitPrice,
     image: p.image ? `/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt || p.createdAt || '')}` : null,
     gallery: (p.gallery || []).map((k) => `/api/products/${p.id}~${k}/image`),
     features: (p.features || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
   };
-  if (withAdmin) Object.assign(out, { galleryKeys: p.gallery || [], featuresText: p.features || '', active: p.active !== false, priceMode: p.priceMode, fixedPrice: p.price || 0, sort: p.sort || 0 });
+  // روش محاسبه (فرمول، اجرت، عیار، نرخ مبنا) فقط برای مدیر
+  if (withAdmin) Object.assign(out, { priceKey: p.priceMode === 'item' ? p.priceKey : null, galleryKeys: p.gallery || [], featuresText: p.features || '', active: p.active !== false, priceMode: p.priceMode, premium: Number(p.premium) || 0, formulaKey: p.formulaKey || null, formula: p.formula || '', purity: p.purity || null, extra: p.extra || 0, fixedPrice: p.price || 0, sort: p.sort || 0 });
   return out;
 }
 

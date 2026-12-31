@@ -82,13 +82,45 @@ test('partner sees and pays the partner price in the shop; customer and guest th
   const waiting = await mk('zu2', { nationalCode: '0010532129', type: 'licensed', status: 'pending', licenseDoc: true });
   const customer = await mk('zu3', { nationalCode: '0067749828', type: 'retail', status: 'active' });
   const as = async (c, p, body) => (await fetch(base + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Cookie: c }, body: body ? JSON.stringify(body) : undefined })).json();
-  const price = async (c) => { const p = (await as(c, '/products')).products.find((x) => x.priceKey === 'emami'); assert.equal((await as(c, '/products/' + p.id)).product.price, p.price); return p; };
+  const price = async (c) => { const p = (await as(c, '/products')).products.find((x) => x.slug === 'sekke-emami'); assert.equal((await as(c, '/products/' + p.id)).product.price, p.price); return p; };
   const pp = await price(partner);
   assert.equal(pp.price, 259570000); assert.equal((await as(partner, '/prices')).items.find((i) => i.key === 'emami').sell, 259570000);
   for (const c of [customer, waiting, '']) assert.equal((await price(c)).price, 262140000);
   const order = { items: [{ id: pp.id, qty: 2 }], delivery: 'pickup' };
   assert.equal((await as(partner, '/checkout', order)).order.total, 519140000);
   assert.equal((await as(customer, '/checkout', order)).order.total, 524280000);
+  await call('/admin/price-api', { type: 'zaryar', zPct: {} });
+});
+
+test('formula products: shared and own formulas, live per tier, validation and preview', async () => {
+  await call('/admin/price-api', { type: 'zaryar', zPct: { retail: { sell: 2 }, licensed: { sell: 1 } } });
+  const A = '/admin/products'; const base1 = { title: 'سکه الیزابت آزمایشی', category: 'elizabeth', priceMode: 'formula', formulaKey: 'elizabeth', weight: 8 };
+  assert.match((await call(A, base1)).json.error, /عیار/);
+  assert.equal((await call(A, { ...base1, purity: '۹۰۰', premium: 3 })).status, 200);
+  assert.equal((await call(A, { title: 'شمش اختصاصی', category: 'bar', priceMode: 'formula', formulaKey: 'custom', formula: 'alert(1)', weight: 1 })).status, 400);
+  assert.equal((await call(A, { title: 'شمش اختصاصی', category: 'bar', priceMode: 'formula', formulaKey: 'custom', formula: 'آبشده × وزن + سود', weight: 2, extra: '50000' })).status, 200);
+  const list = async (c) => (await (await fetch(base + '/products', { headers: { Cookie: c } })).json()).products;
+  const { makeToken, COOKIE } = require('../src/auth'); const partner = `${COOKIE}=${makeToken({ uid: 'zu1' })}`;
+  const std = (z) => Math.round(z / 4.3318 * 900 / 750 * 8 * 1.03 / 1000) * 1000;
+  const get = async (c, t) => (await list(c)).find((p) => p.title === t);
+  const e = await get('', 'سکه الیزابت آزمایشی'); assert.equal(e.price, std(112200000)); assert.equal(e.categoryTitle, 'سکه الیزابت'); assert.equal(e.formula, undefined);
+  assert.equal((await get(partner, 'سکه الیزابت آزمایشی')).price, std(111100000));
+  // روش محاسبه به مشتری و همکار داده نمی‌شود
+  for (const c of ['', partner]) for (const u of ['/api/products', '/api/products/' + e.id, e.url, '/api/orders', '/blog', '/blog/kharid-shemsh-tala-kochak', '/blog/sot-mesghal-geram']) {
+    const html = await (await fetch(base.replace('/api', '') + u, { headers: { Cookie: c } })).text();
+    assert.ok(!/formula|"premium"|"priceKey"|"purity"|"extra"|zPct|فرمول|4\.3318|اجرت بسته|ضربدر|قیمت‌گذاری<\/dt>/.test(html), u);
+  }
+  assert.equal((await get('', 'شمش اختصاصی')).price, 224450000);
+  assert.equal((await call('/admin/formulas', { bar: 'آبشده', elizabeth: 'آبشده +' })).status, 400);
+  assert.deepEqual((await call('/admin/formulas', { bar: 'طلا۲۴ × وزن', elizabeth: 'آبشده × 2' })).json.missing, []);
+  assert.equal((await get('', 'سکه الیزابت آزمایشی')).price, 224400000);
+  const pv = (await call('/admin/formulas/preview', { formula: 'طلا۱۸ × وزن', weight: 2, rates: { gold18: 25000000, abshodeh: 1 } })).json;
+  assert.equal(pv.retail, 50000000); assert.deepEqual(pv.trial, ['طلا۱۸']);
+  assert.deepEqual((await call('/admin/formulas/preview', { formula: 'طلا۱۸ × وزن' })).json.noRate, ['طلا۱۸']);
+  assert.equal((await call('/admin/formulas/preview', { formula: 'آبشده', rates: { abshodeh: 5000 } })).json.retail, 112200000); // نرخ زنده مقدم است
+  assert.equal((await fetch(base + '/admin/formulas', { method: 'POST' })).status, 401);
+  const o = await (await fetch(base + '/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: partner }, body: JSON.stringify({ items: [{ id: e.id, qty: 1 }], delivery: 'pickup' }) })).json();
+  assert.equal(o.order.total, 222200000);
   await call('/admin/price-api', { type: 'zaryar', zPct: {} });
 });
 

@@ -66,7 +66,6 @@ router.get('/product/:slug', a(async (req, res) => {
   const descLines = (p.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const specs = [];
   if (p.weight) specs.push(['وزن', weightLabel(p.weight)]);
-  if (p.premium !== null && p.premium !== undefined) specs.push(['قیمت‌گذاری', `${p.priceKey ? `نرخ لحظه‌ای ${shop.ITEM_KEYS[p.priceKey] || ''}` : 'نرخ روز طلای ۲۴ عیار'}${p.premium ? ` + ${fa(p.premium, 2)}٪ ${p.priceKey ? 'کارمزد' : 'اجرت'}` : ''}`]);
   specs.push(['دسته', p.categoryTitle || 'محصول']);
   specs.push(['وضعیت', p.inStock ? 'موجود' : 'ناموجود']);
   const trail = [['/', 'خانه'], ['/shop', 'محصولات'], [p.url, p.title]];
@@ -89,10 +88,10 @@ router.get('/product/:slug', a(async (req, res) => {
   const DEFAULT_FEAT = {
     coin: ['بسته‌بندی پلمب‌شده', 'اصالت‌سنجی با کد اختصاصی', 'قیمت بر اساس نرخ لحظه‌ای بازار', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
     melted: ['قیمت بر اساس نرخ لحظه‌ای آب‌شده', 'هر عدد معادل یک مثقال', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
-    bar: ['قیمت بر اساس نرخ روز طلای ۲۴ عیار', 'مناسب پس‌انداز و هدیه', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
+    bar: ['قیمت بر اساس نرخ روز طلا', 'مناسب پس‌انداز و هدیه', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران'],
   };
   const features = p.features && p.features.length ? p.features : (DEFAULT_FEAT[p.category] || ['قیمت روز و شفاف', 'تحویل حضوری در یزد', 'ارسال به سراسر ایران']);
-  const chartItem = p.priceKey || (p.premium !== null && p.premium !== undefined ? 'gold24' : '');
+  const chartItem = p.chart || '';
   const check = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   const ic = (d) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const lead = descLines[0] || '';

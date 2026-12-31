@@ -89,7 +89,8 @@ function toBase(items, cfg) {
   const k = cfg.zUnit === 'rial' ? 10 : 1; const base = {};
   for (const [id, key] of Object.entries(cfg.zMap)) {
     const i = items[id]; if (!ok(i)) continue;
-    base[key] = { buy: Math.round(Math.min(i.buy, i.sell) / k), sell: Math.round(Math.max(i.buy, i.sell) / k) };
+    const n = (v) => (key === 'ons' ? Math.round(v * 100) / 100 : Math.round(v / k)); // انس به دلار است و ریال/تومان ندارد
+    base[key] = { buy: n(Math.min(i.buy, i.sell)), sell: n(Math.max(i.buy, i.sell)) };
   }
   return base;
 }

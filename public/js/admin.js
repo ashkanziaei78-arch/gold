@@ -113,12 +113,13 @@
     renderProducts();
   }
   function renderProducts() {
+    renderFormulas();
     const f = $('#product-form');
     if (!f.category.options.length) f.category.innerHTML = Object.entries(products.categories).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
     $('#products-body').innerHTML = products.products.map((p) => `<tr>
       <td><div class="p-cell">${p.image ? `<img src="${esc(p.image)}" alt="" width="44" height="44">` : '<span class="p-noimg" aria-hidden="true"></span>'}<div><b>${esc(p.title)}</b><span class="sub">${esc(p.categoryTitle)}${p.subtitle ? ' · ' + esc(p.subtitle) : ''}</span><a class="sub ltr slug-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></div></div></td>
       <td class="num">${p.weight ? fmt3(p.weight) + ' گرم' : '—'}</td>
-      <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : p.priceMode === 'item' ? `نرخ ${esc(f.priceKey.querySelector(`option[value="${p.priceKey}"]`)?.textContent || 'سکه')} + ${fmt3(p.premium)}٪` : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
+      <td class="num strong">${p.price ? fmt(p.price) : '—'}<span class="sub">${p.priceMode === 'fixed' ? 'قیمت ثابت' : p.priceMode === 'item' ? `نرخ ${esc(f.priceKey.querySelector(`option[value="${p.priceKey}"]`)?.textContent || 'سکه')} + ${fmt3(p.premium)}٪` : p.priceMode === 'formula' ? `فرمول ${{ bar: 'شمش', elizabeth: 'الیزابت' }[p.formulaKey] || 'اختصاصی'}` : `نرخ طلا + ${fmt3(p.premium)}٪`}</span></td>
       <td>${p.active ? (p.inStock ? '<span class="badge approved">در سایت</span>' : '<span class="badge pending">ناموجود</span>') : '<span class="badge rejected">پنهان</span>'}</td>
       <td><div class="acts"><button class="btn btn-ink-outline btn-xs" data-p-edit="${esc(p.id)}">ویرایش</button><button class="btn btn-ink-outline btn-xs" data-p-del="${esc(p.id)}">حذف</button></div></td></tr>`).join('')
       || empty(5, 'هنوز محصولی ثبت نشده است. از «افزودن محصول» شروع کنید.');
@@ -134,6 +135,8 @@
   function syncMode() {
     const mode = $('#product-form').priceMode.value;
     document.querySelectorAll('#product-form [data-mode]').forEach((el) => { el.hidden = !el.dataset.mode.split(' ').includes(mode); });
+    const pf = $('#product-form'); pf.formula.closest('.fx').querySelector('.field').hidden = pf.formulaKey.value !== 'custom'; pf.querySelector('.fx-chips').hidden = pf.formulaKey.value !== 'custom';
+    if (mode === 'formula') fxPreview(pf.querySelector('.fx'));
   }
   function resetProductForm() {
     const f = $('#product-form'); f.reset(); f.pid.value = ''; pImage = undefined;
@@ -146,6 +149,7 @@
     const f = $('#product-form');
     f.pid.value = p.id; f.pslug.value = p.slug || ''; f.ptitle.value = p.title; f.subtitle.value = p.subtitle || ''; f.description.value = p.description || ''; f.category.value = p.category;
     f.weight.value = p.weight || ''; f.priceMode.value = p.priceMode || 'gold'; if (p.priceKey) f.priceKey.value = p.priceKey; f.premium.value = p.premium || 0; f.price.value = p.fixedPrice || '';
+    f.formulaKey.value = p.formulaKey || 'bar'; f.formula.value = p.formula || ''; f.purity.value = p.purity || ''; f.extra.value = p.extra || 0;
     f.features.value = p.featuresText || ''; pGallery = [...(p.galleryKeys || [])]; renderGallery();
     f.sort.value = p.sort || 0; f.inStock.checked = p.inStock; f.active.checked = p.active; f.image.value = ''; pImage = undefined;
     $('#p-preview').hidden = !p.image; if (p.image) $('#p-preview-img').src = p.image;
@@ -682,9 +686,59 @@
     } catch (err) { msg('user-msg', err.message); }
   });
 
+  // ---------- فرمول محاسبه ----------
+  function renderFormulas() {
+    const f = $('#formula-form'); if (!f.bar.value) f.bar.value = products.formulas.bar; if (!f.elizabeth.value) f.elizabeth.value = products.formulas.elizabeth; // نوشته ذخیره‌نشده مدیر پاک نشود
+    if (!f.rateKey.options.length) {
+      f.rateKey.innerHTML = products.vars.filter((v) => v.rate).map((v) => `<option value="${esc(v.key)}">${esc(v.name)} (${esc(v.hint)})</option>`).join('');
+      const chips = products.vars.map((v) => `<button type="button" class="btn btn-ink-outline btn-xs" data-ins="${esc(v.name)}" title="${esc(v.hint)}">${esc(v.name)}</button>`).join('') + ['+', '-', '×', '÷', '(', ')', '٪'].map((o) => `<button type="button" class="btn btn-ink-outline btn-xs" data-ins="${o}">${o}</button>`).join('');
+      document.querySelectorAll('.fx-chips').forEach((x) => { x.innerHTML = chips; });
+    }
+    document.querySelectorAll('#formula-form .fx').forEach(fxPreview);
+  }
+  const fxTimer = {}; let fxSeq = 0;
+  function fxPreview(box) {
+    const k = box.dataset.fx; clearTimeout(fxTimer[k]);
+    fxTimer[k] = setTimeout(async () => {
+      const s = $('#formula-form'); const pf = $('#product-form'); const own = k === 'custom'; const src = own ? pf : s;
+      if (own && pf.priceMode.value !== 'formula') return;
+      const text = !own ? s[k].value : pf.formulaKey.value === 'custom' ? pf.formula.value : products.formulas[pf.formulaKey.value];
+      const out = box.querySelector('.fx-out'); const seq = String(++fxSeq); out.dataset.seq = seq;
+      const show = (t, err) => { if (out.dataset.seq === seq) { out.textContent = t; out.classList.toggle('err', !!err); } };
+      try {
+        const r = await api('/admin/formulas/preview', { body: { formula: text, weight: toEn(src.weight.value), purity: toEn(src.purity.value), premium: toEn(src.premium.value), extra: toEn(src.extra.value), rates: { [s.rateKey.value]: toEn(s.rateVal.value) } } });
+        const pre = own && pf.formulaKey.value !== 'custom' ? text + ' — ' : '';
+        if (r.noField.length) show(pre + `برای محاسبه، «${r.noField.join('» و «')}» را وارد کنید.`);
+        else if (r.noRate.length) show(pre + `نرخ «${r.noRate.join('» و «')}» الان از زریار نمی‌آید؛ تا نیاید محصول قیمت ندارد. برای امتحان، در بخش «فرمول محاسبه شمش و الیزابت» نرخ فرضی بنویسید.`);
+        else if (!r.retail) show(pre + 'نتیجه فرمول صفر، منفی یا نامعتبر است.', true);
+        else show(`${pre}قیمت مشتری: ${fmt(r.retail)} تومان · قیمت همکار: ${fmt(r.licensed)} تومان${r.trial.length ? ` (با نرخ فرضی ${r.trial.join('، ')})` : ''}`);
+      } catch (err) { show(err.message, true); }
+    }, 350);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ins]'); if (!b) return;
+    const box = b.closest('.fx'); const t = box.querySelector('textarea'); const at = t.selectionStart ?? t.value.length;
+    const ins = ` ${b.dataset.ins} `; t.value = (t.value.slice(0, at) + ins + t.value.slice(t.selectionEnd ?? at)).replace(/ {2,}/g, ' ');
+    t.focus(); const pos = Math.min(t.value.length, at + ins.length); t.setSelectionRange(pos, pos); fxPreview(box);
+  });
+  $('#formula-form').addEventListener('input', () => { document.querySelectorAll('.fx').forEach(fxPreview); });
+  $('#formula-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target;
+    try {
+      const r = await api('/admin/formulas', { body: { bar: f.bar.value, elizabeth: f.elizabeth.value } });
+      await loadProducts();
+      msg('formula-msg', r.missing.length ? `ذخیره شد، ولی این محصولات تا تکمیل مشخصات قیمت ندارند: ${r.missing.map((m) => `${m.title} (${m.fields.join('، ')})`).join('؛ ')}` : 'فرمول‌ها ذخیره شد.', r.missing.length ? 'error' : 'ok');
+    } catch (err) { msg('formula-msg', err.message); }
+  });
+
   // ---------- رویدادهای فروشگاه ----------
+  $('#product-form').addEventListener('input', (e) => { if (e.currentTarget.priceMode.value === 'formula' && ['formula', 'weight', 'purity', 'premium', 'extra'].includes(e.target.name)) fxPreview(e.currentTarget.querySelector('.fx')); });
   $('#product-form').addEventListener('change', async (e) => {
-    if (e.target.name === 'priceMode') syncMode();
+    if (e.target.name === 'category' && !e.currentTarget.pid.value && ['bar', 'elizabeth'].includes(e.target.value)) { const f = e.currentTarget; f.priceMode.value = 'formula'; f.formulaKey.value = e.target.value; syncMode(); }
+    if (['priceMode', 'formulaKey'].includes(e.target.name)) {
+      const f = e.currentTarget; if (f.formulaKey.value === 'custom' && !f.formula.value.trim()) f.formula.value = products.formulas.bar;
+      syncMode();
+    }
     if (e.target.name === 'image' && e.target.files[0]) {
       try { pImage = await shrink(e.target.files[0]); $('#p-preview-img').src = pImage; $('#p-preview').hidden = false; msg('product-msg', ''); }
       catch (err) { e.target.value = ''; msg('product-msg', err.message); }
@@ -715,7 +769,7 @@
     const f = e.target;
     const body = {
       id: f.pid.value || undefined, slug: f.pslug.value.trim(), title: f.ptitle.value, subtitle: f.subtitle.value, description: f.description.value, features: f.features.value, gallery: pGallery, category: f.category.value,
-      weight: toEn(f.weight.value), priceMode: f.priceMode.value, priceKey: f.priceKey.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value),
+      weight: toEn(f.weight.value), priceMode: f.priceMode.value, priceKey: f.priceKey.value, premium: toEn(f.premium.value || '0'), price: toEn(f.price.value), formulaKey: f.formulaKey.value, formula: f.formula.value, purity: toEn(f.purity.value), extra: toEn(f.extra.value),
       sort: toEn(f.sort.value || '0'), inStock: f.inStock.checked, active: f.active.checked,
     };
     if (pImage !== undefined) body.image = pImage;

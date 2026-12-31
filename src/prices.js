@@ -214,7 +214,8 @@ async function testApi(b) {
     const z = Object.entries(raw).map(([id, i]) => {
       let key = cfg.zMap[id] || ''; const guess = !key && matchItem(i.title);
       if (guess && !used.has(guess.key)) { key = guess.key; used.add(key); }
-      return { id, title: i.title, buy: Math.round(i.buy / k), sell: Math.round(i.sell / k), open: i.open, usable: zaryar.ok(i), key, saved: !!cfg.zMap[id] };
+      const d = key === 'ons' ? 1 : k;
+      return { id, title: i.title, buy: Math.round(i.buy / d), sell: Math.round(i.sell / d), open: i.open, usable: zaryar.ok(i), key, saved: !!cfg.zMap[id] };
     });
     return { ms: Date.now() - t, zaryar: z, targets: ITEMS.map(({ key, title }) => ({ key, title })) };
   }

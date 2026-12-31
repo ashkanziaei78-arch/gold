@@ -7,6 +7,7 @@ const sms = require('./sms');
 const prices = require('./prices');
 const market = require('./market');
 const shop = require('./shop');
+const formula = require('./formula');
 const notify = require('./notify');
 const content = require('./content');
 const identity = require('./identity');
@@ -1060,7 +1061,41 @@ router.post('/admin/coins/:code/status', a(async (req, res) => {
 
 // ---------------- مدیریت فروشگاه ----------------
 router.get('/admin/products', a(async (req, res) => {
-  res.json({ products: await shop.pricedProducts(st(), { all: true }), categories: shop.CATEGORIES });
+  const list = await shop.pricedProducts(st(), { all: true });
+  // مدیری که فقط منوی بنرها را دارد، فهرست را بدون روش محاسبه می‌گیرد
+  if (!admins.can(req.admin, 'products')) return res.json({ products: list.map(({ id, title, url, slug, active }) => ({ id, title, url, slug, active })), categories: shop.CATEGORIES });
+  res.json({ products: list, categories: shop.CATEGORIES, formulas: formula.sharedOf(await st().settings()), vars: formula.VARS.map(({ key, name, hint, rate }) => ({ key, name, hint, rate: !!rate })) });
+}));
+
+// ---- فرمول قیمت: فرمول مشترک شمش و الیزابت + پیش‌نمایش
+router.post('/admin/formulas', a(async (req, res) => {
+  const next = {};
+  for (const k of Object.keys(formula.SHARED)) {
+    const text = cleanText((req.body || {})[k], 300);
+    try { formula.compile(text); } catch (e) { return res.status(400).json({ error: `${formula.SHARED[k].title} — ${e.message}` }); }
+    next[k] = text;
+  }
+  const s = await st().settings(); s.formulas = next; await st().saveSettings(s);
+  // محصولاتی که با فرمول تازه مشخصاتشان کم است، قیمت نمی‌گیرند
+  const missing = (await st().list('product', { limit: 500 })).filter((p) => p.priceMode === 'formula' && next[p.formulaKey])
+    .map((p) => ({ title: p.title, fields: formula.lacking(formula.compile(next[p.formulaKey]), p) })).filter((x) => x.fields.length);
+  res.json({ formulas: next, missing });
+}));
+router.post('/admin/formulas/preview', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
+  const b = req.body || {}; const n = (v) => parseNumber(v) || 0;
+  let c; try { c = formula.compile(cleanText(b.formula, 300)); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const p = { weight: n(b.weight), purity: n(b.purity), premium: n(b.premium), extra: n(b.extra) };
+  const r = await prices.getBasePrices(); const trial = [];
+  const out = {}; const live = {};
+  for (const tier of ['retail', 'licensed']) {
+    live[tier] = formula.rates(r.source === 'none' ? [] : prices.applyMargins(r.base, tier, r.settings));
+    // نرخ فرضی فقط جای نرخی را می‌گیرد که الان از منبع نمی‌آید
+    for (const v of formula.VARS) if (v.rate && !live[tier][v.key] && n(b.rates?.[v.key]) > 0) { live[tier][v.key] = n(b.rates[v.key]); if (c.uses.includes(v.key) && !trial.includes(v.name)) trial.push(v.name); }
+    const x = c.run({ ...live[tier], ...formula.fields(p) });
+    out[tier] = x ? Math.round(x / 1000) * 1000 : null;
+  }
+  const noRate = formula.VARS.filter((v) => v.rate && c.uses.includes(v.key) && !live.retail[v.key]).map((v) => v.name);
+  res.json({ ...out, trial, noRate, noField: formula.lacking(c, p) });
 }));
 
 router.post('/admin/products', a(async (req, res) => {
@@ -1070,7 +1105,7 @@ router.post('/admin/products', a(async (req, res) => {
   const title = cleanText(b.title, 80);
   if (title.length < 3) return res.status(400).json({ error: 'نام محصول را وارد کنید.' });
   const weight = parseNumber(b.weight);
-  const priceMode = ['fixed', 'item'].includes(b.priceMode) ? b.priceMode : 'gold';
+  const priceMode = ['fixed', 'item', 'formula'].includes(b.priceMode) ? b.priceMode : 'gold';
   const priceKey = priceMode === 'item' ? String(b.priceKey || '') : null;
   if (priceMode === 'item' && !shop.ITEM_KEYS[priceKey]) return res.status(400).json({ error: 'نرخ مبنای قیمت را انتخاب کنید.' });
   const price = parseNumber(b.price) || 0;
@@ -1078,6 +1113,17 @@ router.post('/admin/products', a(async (req, res) => {
   if (priceMode === 'gold' && !(weight > 0 && weight <= 1000)) return res.status(400).json({ error: 'برای قیمت‌گذاری با نرخ طلا، وزن (گرم) را وارد کنید.' });
   if (priceMode === 'fixed' && !(price > 0)) return res.status(400).json({ error: 'قیمت ثابت را به تومان وارد کنید.' });
   if (!Number.isFinite(premium) || premium < 0 || premium > 200) return res.status(400).json({ error: 'اجرت باید بین ۰ تا ۲۰۰ درصد باشد.' });
+  const purity = parseNumber(b.purity) || null; const extra = parseNumber(b.extra) || 0;
+  let formulaKey = null; let formulaText = '';
+  if (priceMode === 'formula') {
+    if (purity && !(purity > 0 && purity <= 1000)) return res.status(400).json({ error: 'عیار باید بین ۱ تا ۱۰۰۰ باشد (مثال: ۹۹۵).' });
+    if (extra < 0 || extra > 1e12 || !Number.isFinite(extra)) return res.status(400).json({ error: 'سود ثابت معتبر نیست.' });
+    formulaKey = formula.SHARED[b.formulaKey] ? b.formulaKey : 'custom';
+    if (formulaKey === 'custom') formulaText = cleanText(b.formula, 300);
+    let c; try { c = formula.compile(formulaKey === 'custom' ? formulaText : formula.sharedOf(await st().settings())[formulaKey]); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const need = formula.lacking(c, { weight, purity });
+    if (need.length) return res.status(400).json({ error: `این فرمول به «${need.join('» و «')}» نیاز دارد؛ آن را وارد کنید.` });
+  }
   // نشانی خوانا: دستی یا ساخته‌شده از نام؛ یکتا
   const others = (await st().list('product', { limit: 500 })).filter((x) => x.id !== p.id);
   const wantedSlug = content.cleanSlug(b.slug) || p.slug || content.slugify(title) || 'product';
@@ -1086,7 +1132,7 @@ router.post('/admin/products', a(async (req, res) => {
   Object.assign(p, {
     slug, title, subtitle: cleanText(b.subtitle, 80), description: cleanText(b.description, 1500), category: shop.CATEGORIES[b.category] ? b.category : 'bar',
     features: cleanText(b.features, 800),
-    weight: weight || null, priceMode, priceKey, price, premium, inStock: b.inStock !== false, active: b.active !== false,
+    weight: weight || null, priceMode, priceKey, price, premium, purity, extra, formulaKey, formula: formulaText, inStock: b.inStock !== false, active: b.active !== false,
     sort: Number.isFinite(Number(toEnDigits(b.sort))) ? Number(toEnDigits(b.sort)) : 0, updatedAt: now,
   });
   if (typeof b.image === 'string') {

@@ -92,3 +92,13 @@ test('order stages and editable customer sms texts', () => {
 test('CSS/JS links carry the current content version (run npm run stamp after editing assets)', () => {
   assert.deepEqual(require('../scripts/stamp')(true), []);
 });
+
+test('price formula: safe parser, Persian names and digits, clear errors', () => {
+  const F = require('../src/formula'); const v = { abshodeh: 110000000, gold18: 25000000, weight: 2, purity: 995, premium: 5, extra: 100000 };
+  const run = (t) => F.compile(t).run(v);
+  assert.equal(run('آبشده + 2 × 3 - (4 - 1)'), 110000003); assert.equal(run('آب‌شده ÷ ۲٫۵'), 44000000); assert.equal(run('طلای ۱۸ * وزن'), 50000000);
+  assert.equal(run('طلا۱۸ × (۱ + اجرت٪) + سود'), 26350000); assert.equal(run('طلا۱۸ - 1,000,000'), 24000000); assert.equal(run('-طلا۱۸'), null); assert.equal(run('طلا۱۸ / 0'), null);
+  assert.equal(run('امامی'), null); // نرخ نیامده یعنی بدون قیمت
+  const std = F.compile(F.SHARED.bar.text).run(v); assert.ok(Math.abs(std - (110000000 / 4.3318 * 995 / 750 * 2 * 1.05 + 100000)) < 1);
+  for (const t of ['', 'process.exit(1)', 'constructor', 'آبشده +', '(آبشده', 'آبشده)', 'آبشده 2', '4 5 × آبشده', '5 + 5', 'آبشده × × 2', 'طلا۱۸ عیار', '('.repeat(301)]) assert.throws(() => F.compile(t), /فرمول/, t);
+});
