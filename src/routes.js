@@ -79,7 +79,7 @@ const orderLink = (req) => `${siteBase(req)}/account`;
 const PAY_WINDOW_MS = 5 * 60_000;
 async function liveTotal(o) {
   if (o.kind === 'shop') {
-    const products = await shop.pricedProducts(st());
+    const products = await shop.pricedProducts(st(), { deal: true });
     let total = 0; const lines = [];
     for (const l of o.lines || []) {
       const p = products.find((x) => x.id === l.productId);
@@ -88,7 +88,7 @@ async function liveTotal(o) {
     }
     return { total, lines };
   }
-  const r = await prices.getBasePrices();
+  const r = await prices.getBasePrices({ deal: true });
   const item = r.source !== 'none' && prices.applyMargins(r.base, o.tier, r.settings).find((i) => i.key === o.item);
   const unit = item && (o.side === 'sell' ? item.buy : item.sell);
   if (!unit) { const e = new Error('قیمت لحظه‌ای در دسترس نیست؛ چند دقیقه بعد دوباره تلاش کنید.'); e.status = 503; throw e; }
@@ -520,7 +520,7 @@ router.get('/me/license-doc', auth.requireUser, a(async (req, res) => sendDoc(re
 // ---------------- سفارش‌ها ----------------
 router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10 }), a(async (req, res) => {
   const u = req.user;
-  const r = await prices.getBasePrices();
+  const r = await prices.getBasePrices({ deal: true });
   const side = req.body.side === 'sell' ? 'sell' : 'buy';
   const closed = tradeClosed(r.settings, side);
   if (closed) return res.status(423).json({ error: closed });
@@ -528,10 +528,10 @@ router.post('/orders', auth.requireUser, rateLimiter({ windowMs: 60_000, max: 10
   { const pb = partnerBlock(u); if (pb) return res.status(403).json(pb); }
   if (side === 'sell' && !(u.bank && u.bank.sheba)) return res.status(400).json({ error: 'برای فروش، ابتدا شماره شبای حساب بانکی خودتان را در «حساب بانکی» ثبت کنید تا مبلغ به آن واریز شود.', field: 'bank' });
   const tier = auth.tierOf(u);
+  if (r.source === 'none') return res.status(503).json({ error: 'قیمت لحظه‌ای در دسترس نیست.' });
   const list = prices.applyMargins(r.base, tier, r.settings);
   const item = list.find((i) => i.key === req.body.item && i.group !== 'market');
   if (!item) return res.status(400).json({ error: 'قلم انتخاب‌شده معتبر نیست یا قیمت آن موجود نیست.' });
-  if (r.source === 'none') return res.status(503).json({ error: 'قیمت لحظه‌ای در دسترس نیست.' });
   const qty = parseNumber(req.body.qty);
   const isCoin = item.group === 'coin';
   if (!qty || qty <= 0 || (isCoin && !Number.isInteger(qty)) || qty > 100000) return res.status(400).json({ error: isCoin ? 'تعداد سکه باید عدد صحیح باشد.' : 'مقدار (گرم) معتبر نیست.' });
@@ -768,7 +768,7 @@ async function checkout(req, res) {
     shipping = { province, city, address, plaque, unit, postalCode, phone };
   }
 
-  const products = await shop.pricedProducts(st());
+  const products = await shop.pricedProducts(st(), { deal: true });
   const lines = [];
   for (const w of want) {
     const p = products.find((x) => x.id === w.id);
@@ -1466,7 +1466,7 @@ router.get('/admin/export/:kind', rateLimiter({ windowMs: 60_000, max: 20 }), a(
 // ---------------- API قیمت ----------------
 const priceApiView = async () => {
   const r = await prices.getBasePrices();
-  return { config: prices.apiView(await prices.apiConfig(true)), status: { source: r.source, updatedAt: r.updatedAt, error: r.error }, items: prices.ITEMS.filter((i) => r.base[i.key]).map((i) => ({ title: i.title, ...r.base[i.key] })) };
+  return { config: prices.apiView(await prices.apiConfig(true)), status: { source: r.source, updatedAt: r.updatedAt, error: r.error }, items: prices.ITEMS.filter((i) => r.base[i.key]).map((i) => ({ title: i.title, ...r.base[i.key], ...Object.fromEntries(['retail', 'licensed'].map((t) => { const x = prices.applyMargins(r.base, t, r.settings).find((y) => y.key === i.key); return [t, { buy: x.buy, sell: x.sell }]; })) })) };
 };
 router.get('/admin/price-api', a(async (req, res) => { res.json(await priceApiView()); }));
 router.post('/admin/price-api', a(async (req, res) => {

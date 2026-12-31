@@ -16,7 +16,15 @@ const ERR = {
 };
 const RELOGIN = [401, 462, 464];
 // خطاهایی که با تلاش سریع درست نمی‌شوند: مکث بیشتر (ثانیه)
-const WAIT = { 460: 300, 461: 300, 463: 300, 465: 120, 466: 120, 467: 300, 468: 120, 469: 1800, 471: 300 };
+const WAIT = { 460: 300, 461: 300, 463: 300, 465: 120, 466: 120, 467: 300, 468: 120, 471: 300 };
+const TEHRAN = 3.5 * 3600_000; const DAY = 86400_000;
+/** زمان مجاز تلاش بعدی. ۴۶۹ (سقف روزانه): توقف تا روز بعد به وقت تهران؛ ۴۷۰ (فاصله کم): سرعت نصف می‌شود */
+function nextAt(rec, cfg) {
+  if (!rec.error) return rec.at + cfg.interval * 1000;
+  if (rec.code === 469) return (Math.floor((rec.at + TEHRAN) / DAY) + 1) * DAY - TEHRAN + 60_000;
+  if (rec.code === 470) return rec.at + cfg.interval * 2000;
+  return rec.at + Math.max(cfg.interval, WAIT[rec.code] || 15) * 1000;
+}
 
 /** کلیدهای پاسخ زریار گاهی Data و گاهی data است؛ همه با حروف کوچک خوانده می‌شوند */
 const low = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v])) : {});
@@ -99,8 +107,7 @@ async function writeLive(rec) { local = { at: Date.now(), rec }; await store.get
 /** آخرین وضعیت؛ اگر وقتش رسیده باشد از زریار تازه می‌شود */
 async function live(cfg, { force = false } = {}) {
   const rec = await readLive(cfg);
-  const gap = rec.error ? (WAIT[rec.code] || Math.max(15, cfg.interval)) : cfg.interval;
-  if (!force && Date.now() - rec.at < gap * 1000) return rec;
+  if (!force && Date.now() < nextAt(rec, cfg)) return rec;
   return (running ||= (async () => {
     // پیش از درخواست علامت زده می‌شود تا نمونه‌های دیگر هم‌زمان درخواست نفرستند
     await writeLive({ ...rec, at: Date.now() });
@@ -138,4 +145,4 @@ async function push(cfg, body) {
   return 'updated';
 }
 
-module.exports = { live, push, toBase, fetchItems, ok, _clear: () => { local = { at: 0, rec: null }; } };
+module.exports = { live, push, toBase, fetchItems, ok, nextAt, _clear: () => { local = { at: 0, rec: null }; } };

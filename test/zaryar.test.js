@@ -57,9 +57,12 @@ test('site shows only open, positive, mapped items in toman', async () => {
   const p = (await call('/prices', null, false)).json;
   assert.equal(p.source, 'api'); assert.deepEqual(p.items.map((i) => i.key).sort(), ['abshodeh', 'emami']);
   const e = p.items.find((i) => i.key === 'emami'); assert.equal(e.buy, 255000000); assert.equal(e.sell, 257000000); // دقیقاً مثل زریار
-  await call('/admin/price-api', { type: 'zaryar', zExact: false });
-  assert.notEqual((await call('/prices', null, false)).json.items.find((i) => i.key === 'emami').sell, 257000000); // با حاشیه سود
-  await call('/admin/price-api', { type: 'zaryar', zExact: true });
+  const emami = async () => (await call('/admin/price-api')).json.items.find((x) => x.title.includes('امامی'));
+  assert.equal((await call('/admin/price-api', { type: 'zaryar', zPct: { retail: { sell: 25 } } })).status, 400);
+  assert.equal((await call('/admin/price-api', { type: 'zaryar', zPct: { retail: { sell: '۱٫۵', buy: 1 }, licensed: { sell: '0.3', buy: '' } } })).status, 200);
+  assert.deepEqual(await emami(), { title: 'سکه امامی', buy: 255000000, sell: 257000000, retail: { buy: 252450000, sell: 260855000 }, licensed: { buy: 255000000, sell: 257771000 } });
+  assert.equal((await call('/prices', null, false)).json.items.find((x) => x.key === 'emami').sell, 260855000);
+  await call('/admin/price-api', { type: 'zaryar', zPct: {} });
 });
 
 test('one token and one request per interval; expired token logs in once', async () => {
@@ -74,6 +77,10 @@ test('one token and one request per interval; expired token logs in once', async
 test('failure: last price only within grace, then nothing; daily cap is not hammered', async () => {
   z.fail = { Message: 'x', Code: 469 }; await age(40);
   assert.equal((await call('/prices', null, false)).json.items.length, 2);
+  assert.equal((await require('../src/prices').getBasePrices({ deal: true })).source, 'none'); // قیمت مهلت قطعی فقط نمایشی است
+  const { nextAt } = require('../src/zaryar'); const at = Date.parse('2026-12-31T10:00:00Z');
+  assert.equal(new Date(nextAt({ error: 'x', code: 469, at }, { interval: 30 })).toISOString(), '2026-12-31T20:31:00.000Z'); // بامداد فردا به وقت تهران
+  assert.equal(nextAt({ error: 'x', code: 470, at }, { interval: 30 }) - at, 60000);
   const g = z.gets; await age(200);
   const p = (await call('/prices', null, false)).json; assert.equal(p.source, 'none'); assert.deepEqual(p.items, []); assert.equal(z.gets, g);
   assert.match((await call('/admin/price-api')).json.status.error, /سقف روزانه/);

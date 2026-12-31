@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=24d09d7443">
+  <link rel="stylesheet" href="/css/style.css?v=d6c7619423">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -565,7 +565,14 @@
                   <div class="field"><label for="z-unit">واحد پول در زریار</label><select id="z-unit" name="zUnit"><option value="">انتخاب کنید</option><option value="rial">ریال</option><option value="toman">تومان</option></select><small class="hint">در مستندات زریار روشن نیست؛ حتماً بپرسید.</small></div>
                   <div class="field"><label for="z-int">فاصله درخواست‌ها (ثانیه)</label><input id="z-int" name="interval" class="ltr num" inputmode="numeric" aria-describedby="z-int-h"><small class="hint" id="z-int-h"></small></div>
                 </div>
-                <label class="check"><input type="checkbox" name="zExact"> قیمت خرید و فروش دقیقاً مثل زریار باشد (حاشیه سود سایت اضافه نشود؛ مشتری و همکار یک قیمت می‌بینند)</label>
+                <h3 class="sms-group">درصد همکار و مشتری</h3>
+                <p class="help">درصد مستقیم روی قیمت زریار حساب می‌شود: قیمت فروش به همین اندازه بالاتر و قیمت خرید به همین اندازه پایین‌تر. صفر یعنی دقیقاً همان قیمت زریار.</p>
+                <div class="grid2">
+                  <div class="field"><label for="zp-retail-sell">مشتری · فروش به مشتری (٪)</label><input id="zp-retail-sell" name="retail.sell" class="ltr num" inputmode="decimal" placeholder="0"></div>
+                  <div class="field"><label for="zp-retail-buy">مشتری · خرید از مشتری (٪)</label><input id="zp-retail-buy" name="retail.buy" class="ltr num" inputmode="decimal" placeholder="0"></div>
+                  <div class="field"><label for="zp-licensed-sell">همکار · فروش به همکار (٪)</label><input id="zp-licensed-sell" name="licensed.sell" class="ltr num" inputmode="decimal" placeholder="0"></div>
+                  <div class="field"><label for="zp-licensed-buy">همکار · خرید از همکار (٪)</label><input id="zp-licensed-buy" name="licensed.buy" class="ltr num" inputmode="decimal" placeholder="0"></div>
+                </div>
                 <div id="z-map"></div>
                 <details class="z-hook" id="z-hook" hidden>
                   <summary>وب‌هوک: دریافت فوری تغییر قیمت (اختیاری)</summary>
@@ -581,7 +588,7 @@
             <article class="card span-2">
               <div class="card-head"><h2>قیمت‌های دریافت‌شده</h2><button type="button" class="btn btn-ink-outline btn-sm" id="refresh-prices"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>دریافت دوباره</button></div>
               <p class="help" id="api-state"></p>
-              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody id="api-items"></tbody></table></div>
+              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>زریار</th><th>قیمت مشتری</th><th>قیمت همکار</th></tr></thead><tbody id="api-items"></tbody></table></div>
             </article>
           </div>
         </section>
@@ -643,14 +650,8 @@
               <label class="check"><input type="checkbox" name="tradingOpen"> معاملات باز است</label>
             </article>
             <article class="card">
-              <div class="card-head"><h2>حاشیه سود</h2></div>
-              <p class="help">درصد نسبت به میانگین خرید و فروش زریار. تا وقتی در «API قیمت» تیک «دقیقاً مثل زریار» روشن است، این حاشیه‌ها اعمال نمی‌شوند.</p>
-              <div class="grid2">
-                <div class="field"><label for="m-lb">همکاران · خرید از آن‌ها</label><input id="m-lb" name="licensed.buy" class="ltr num"></div>
-                <div class="field"><label for="m-ls">همکاران · فروش به آن‌ها</label><input id="m-ls" name="licensed.sell" class="ltr num"></div>
-                <div class="field"><label for="m-rb">مشتریان · خرید از آن‌ها</label><input id="m-rb" name="retail.buy" class="ltr num"></div>
-                <div class="field"><label for="m-rs">مشتریان · فروش به آن‌ها</label><input id="m-rs" name="retail.sell" class="ltr num"></div>
-              </div>
+              <div class="card-head"><h2>سقف سفارش</h2></div>
+              <p class="help">درصد همکار و مشتری در منوی «API قیمت» تنظیم می‌شود.</p>
               <div class="field"><label for="cap">سقف هر سفارش آنلاین مشتریان (تومان)</label><input id="cap" name="retailOrderCap" class="ltr num"></div>
             </article>
             <article class="card span-2">
@@ -683,7 +684,7 @@
   </dialog>
   <script src="/js/common.js?v=f1a3700085"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=cbf27eea63"></script>
+  <script src="/js/admin.js?v=0537d0e456"></script>
   <script src="/js/admin-reports.js?v=0ee1a0df39"></script>
 </body>
 </html>

@@ -2345,3 +2345,10 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
   #z-map .z-pick select { width: 100%; }
 }
 .admin-body #settings-form .card a { color: var(--crimson); }
+@media (max-width: 640px) {
+  .dtable:has(#api-items) thead { display: none; }
+  #api-items tr:has(th) { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid #dbcfc1; }
+  #api-items tr:has(th) th { grid-column: 1 / -1; }
+  #api-items tr:has(th) :is(th, td) { border: 0; padding: 4px; font-size: .82rem; }
+  #api-items td[data-l]::before { content: attr(data-l); display: block; font-weight: 700; color: var(--crimson); }
+}

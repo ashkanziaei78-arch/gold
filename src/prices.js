@@ -110,6 +110,8 @@ function parseJson(obj) {
 
 // ---------- تنظیمات API قیمت (پنل مدیریت ← «API قیمت»؛ پیش‌فرض از متغیرهای محیطی) ----------
 const API_ID = 'priceapi';
+// درصد روی قیمت زریار؛ صفر یعنی دقیقاً همان قیمت زریار
+const ZERO_PCT = { licensed: { buy: 0, sell: 0 }, retail: { buy: 0, sell: 0 } };
 let cfgCache = { at: 0, cfg: null };
 async function apiConfig(fresh = false) {
   if (!fresh && cfgCache.cfg && Date.now() - cfgCache.at < 30_000) return cfgCache.cfg;
@@ -125,14 +127,14 @@ async function apiConfig(fresh = false) {
     // زریار
     // روی سایت واقعی تنها منبع قیمت زریار است؛ منبع عمومی فقط برای توسعه و آزمون محلی مانده
     type: config.onServer || s.type === 'zaryar' ? 'zaryar' : 'generic',
-    zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {}, zExact: s.zExact !== false,
+    zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {}, zPct: s.zPct || ZERO_PCT,
     interval: s.interval || 60, hookKey: s.hookKey || '', hookIps: s.hookIps || [],
   };
   cfgCache = { at: Date.now(), cfg };
   return cfg;
 }
 const apiView = (c) => ({ enabled: c.enabled, url: c.url, header: c.header, hasToken: !!c.token, unit: c.unit, grace: c.grace,
-  type: c.type, zBase: c.zBase, zUser: c.zUser, hasPass: !!c.zPass, zUnit: c.zUnit, zMap: c.zMap, zExact: c.zExact, interval: c.interval, hookKey: c.hookKey, hookIps: c.hookIps });
+  type: c.type, zBase: c.zBase, zUser: c.zUser, hasPass: !!c.zPass, zUnit: c.zUnit, zMap: c.zMap, zPct: c.zPct, interval: c.interval, hookKey: c.hookKey, hookIps: c.hookIps });
 const bad = (m) => Object.assign(new Error(m), { status: 400 });
 // سرور نباید به نشانی‌های داخلی خودش درخواست بزند
 function checkUrl(v) {
@@ -153,7 +155,18 @@ function zaryarDraft(b, cur, next) {
   if (!next.zUser || !next.zPass) throw bad('نام کاربری و رمز API زریار را وارد کنید (با تغییر آدرس یا کاربر، رمز باید دوباره وارد شود).');
   next.zUnit = b.zUnit ?? cur.zUnit;
   if (!['rial', 'toman'].includes(next.zUnit)) throw bad('واحد پول زریار را انتخاب کنید: ریال یا تومان.');
-  if (typeof b.zExact === 'boolean') next.zExact = b.zExact;
+  if (b.zPct && typeof b.zPct === 'object') {
+    next.zPct = {};
+    for (const tier of ['licensed', 'retail']) {
+      next.zPct[tier] = {};
+      for (const side of ['buy', 'sell']) {
+        const raw = String(b.zPct[tier]?.[side] ?? '').trim().replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,،/]/g, '.');
+        const n = raw === '' ? 0 : Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > 20) throw bad('درصد همکار و مشتری باید عددی بین ۰ تا ۲۰ باشد (مثلاً ۰.۵).');
+        next.zPct[tier][side] = Math.round(n * 1000) / 1000;
+      }
+    }
+  }
   next.interval = Number(b.interval ?? cur.interval);
   if (!Number.isInteger(next.interval) || next.interval < 10 || next.interval > 900) throw bad('فاصله درخواست‌ها باید بین ۱۰ تا ۹۰۰ ثانیه باشد.');
   if (b.zMap && typeof b.zMap === 'object') {
@@ -303,16 +316,17 @@ async function getChanges() {
   return out;
 }
 
-async function zaryarPrices(cfg, settings, none, force) {
+async function zaryarPrices(cfg, settings, none, force, deal) {
   const rec = await zaryar.live(cfg, { force });
   const okAt = rec.okAt || 0;
   // مغازه بسته خرابی نیست و پیامک «قطع شدن» ندارد
   await trackState(!rec.error || rec.closed, rec.error, cfg);
   if (!okAt || Date.now() - okAt > Math.max((cfg.interval + 15) * 1000, cfg.grace * 60_000)) return none(rec.error || 'قیمتی از زریار دریافت نشده است.');
+  if (deal && rec.error) return none(rec.error);
   const base = zaryar.toBase(rec.items, cfg);
   if (!Object.keys(base).length) return none(rec.error || 'بازار در زریار بسته است یا قیمت اقلام صفر است.');
   if (okAt !== lastZaryar) { lastZaryar = okAt; await trackChanges(base); }
-  return { base, source: 'api', updatedAt: new Date(okAt).toISOString(), error: rec.error, settings: cfg.zExact ? { ...settings, exactPrices: true } : settings };
+  return { base, source: 'api', updatedAt: new Date(okAt).toISOString(), error: rec.error, settings: { ...settings, zPct: cfg.zPct } };
 }
 let lastZaryar = 0;
 /** وب‌هوک زریار: کلید داخل نشانی و (اگر تنظیم شده) IP فرستنده بررسی می‌شود */
@@ -326,14 +340,15 @@ async function zaryarHook(key, ip, body) {
 
 // قانون: API کار نکند، سایت قیمت نمی‌دهد (و خرید و فروش بسته می‌شود). نرخ قبلی فقط در مهلت کوتاه «grace» معتبر است.
 // قیمت دستی فقط وقتی استفاده می‌شود که مدیر آگاهانه «فقط قیمت دستی» را روشن کرده باشد.
-async function getBasePrices({ force = false } = {}) {
+// deal: قیمت برای ثبت معامله؛ قیمتی که در مهلت قطعی فقط نمایش داده می‌شود برای معامله پذیرفته نیست
+async function getBasePrices({ force = false, deal = false } = {}) {
   const s = await store.get().settings();
   if (s.useManualOnly && !config.onServer) return { base: s.manualPrices || {}, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
   const cfg = await apiConfig(force);
   const none = (error) => ({ base: {}, source: 'none', updatedAt: null, error, settings: s });
   if (!cfg.enabled) return none('دریافت قیمت از API خاموش است.');
   if (cfg.type === 'zaryar' && !(cfg.zBase && cfg.zPass)) return none('زریار هنوز تنظیم نشده است.');
-  if (cfg.type === 'zaryar') return zaryarPrices(cfg, s, none, force);
+  if (cfg.type === 'zaryar') return zaryarPrices(cfg, s, none, force, deal);
   const live = () => ({ base: cache.base, source: 'api', updatedAt: new Date(cache.okAt).toISOString(), error: cache.error, settings: s });
   const usable = () => cache.base && Date.now() - cache.okAt <= Math.max(config.priceCacheSeconds * 1000, cfg.grace * 60_000);
   if (!force && Date.now() - cache.at < (cache.error ? 15 : config.priceCacheSeconds) * 1000) return usable() ? live() : none(cache.error);
@@ -358,8 +373,11 @@ function applyMargins(base, tier, settings) {
   return ITEMS.filter((it) => base[it.key]).map((it) => {
     const b = base[it.key];
     if (it.group === 'market') return { key: it.key, title: it.title, group: it.group, buy: b.buy, sell: b.sell, unit: it.unit || 'toman' };
-    // «دقیقاً مثل زریار»: همان خرید و فروش منبع، بدون حاشیه سود و گرد کردن
-    if (settings.exactPrices) return { key: it.key, title: it.title, group: it.group, unit: 'toman', buy: b.buy, sell: b.sell };
+    // زریار: درصد مستقیم روی همان خرید و فروش زریار؛ درصد صفر یعنی عین قیمت زریار
+    if (settings.zPct) {
+      const p = settings.zPct[tier] || { buy: 0, sell: 0 }; const r = (n, k) => (k ? Math.round((n * (100 + k)) / 100 / 1000) * 1000 : n);
+      return { key: it.key, title: it.title, group: it.group, unit: 'toman', buy: r(b.buy, -p.buy), sell: r(b.sell, p.sell) };
+    }
     const mid = (b.buy + b.sell) / 2;
     const round = (n) => Math.round(n / 1000) * 1000;
     return {

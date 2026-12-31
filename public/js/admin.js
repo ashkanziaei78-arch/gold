@@ -272,8 +272,6 @@
   function renderSettings() {
     const d = data; const p = d.price; const f = $('#settings-form'); const s = d.settings;
     $('#price-source').innerHTML = `<dl class="kv-list"><dt>قیمت سایت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd></dl>${can('api') ? '<p class="help"><a href="#api">تنظیم اتصال زریار</a></p>' : ''}`;
-        f['licensed.buy'].value = s.margins.licensed.buy; f['licensed.sell'].value = s.margins.licensed.sell;
-    f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
     f.notice.value = s.notice || '';
     f.telegram.value = s.telegram ? '@' + s.telegram : '';
@@ -897,10 +895,12 @@
   });
 
   // ---------- API قیمت ----------
-  const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td class="num">${fmt(i.buy)}</td><td class="num">${fmt(i.sell)}</td></tr>`).join('');
+  const PCT = ['retail.sell', 'retail.buy', 'licensed.sell', 'licensed.buy'];
+  const bs = (x, l) => `<td class="num" data-l="${l}"><span class="sub">خرید</span> ${fmt(x.buy)}<br><span class="sub">فروش</span> ${fmt(x.sell)}</td>`;
+  const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th>${bs(i, 'زریار')}${bs(i.retail, 'مشتری')}${bs(i.licensed, 'همکار')}</tr>`).join('');
   function renderApi(r) {
     const f = $('#api-form'); const c = r.config; const st = r.status;
-    f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.zExact.checked = c.zExact; f.hookIps.value = (c.hookIps || []).join(', ');
+    f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; PCT.forEach((k) => { const [t, d] = k.split('.'); f[k].value = c.zPct[t][d]; }); f.hookIps.value = (c.hookIps || []).join(', ');
     f.zPass.value = ''; f.zPass.placeholder = c.hasPass ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : ''; f.newHook.checked = false;
     $('#z-hook').hidden = !c.hookKey; $('#z-hook-url').value = c.hookKey ? `${location.origin}/api/price-hook/${c.hookKey}` : '';
     $('#z-map').innerHTML = ''; syncApi();
@@ -908,7 +908,7 @@
     const text = st.source === 'api' ? (st.error ? 'قطع شده · در مهلت' : 'وصل است') : st.source === 'manual' ? 'قیمت دستی فعال است' : c.enabled ? 'قطع است' : 'خاموش';
     $('#api-pill').innerHTML = pill(st.source === 'api' && !st.error, text);
     $('#api-state').textContent = st.source === 'api' ? `آخرین دریافت: ${time(st.updatedAt)}${st.error ? ' · خطای فعلی: ' + st.error : ''}` : `سایت الان هیچ قیمتی نشان نمی‌دهد. ${st.error || ''}`;
-    $('#api-items').innerHTML = priceRows(r.items) || empty(3, 'قیمتی دریافت نشده است.');
+    $('#api-items').innerHTML = priceRows(r.items) || empty(4, 'قیمتی دریافت نشده است.');
   }
   function syncApi() {
     const f = $('#api-form'); const n = Number(toEn(f.interval.value));
@@ -925,7 +925,7 @@
   const loadApi = async () => { try { renderApi(await api('/admin/price-api')); } catch (err) { msg('api-msg', err.message); } };
   const apiBody = () => {
     const f = $('#api-form');
-    return { type: 'zaryar', enabled: f.enabled.checked, grace: Number(toEn(f.grace.value) || 0), zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, zExact: f.zExact.checked, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
+    return { type: 'zaryar', enabled: f.enabled.checked, grace: Number(toEn(f.grace.value) || 0), zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, zPct: PCT.reduce((o, k) => { const [t, d] = k.split('.'); (o[t] ||= {})[d] = toEn(f[k].value); return o; }, {}), interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
       ...($('#z-map').children.length ? { zMap: Object.fromEntries([...document.querySelectorAll('[data-zid]')].map((x) => [x.dataset.zid, x.value])) } : {}) };
   };
   $('#api-test').addEventListener('click', async (e) => {
@@ -1078,7 +1078,6 @@
     const f = e.target;
     try {
       await api('/admin/settings', { body: {
-        margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
         tradingOpen: f.tradingOpen.checked,
       } });
