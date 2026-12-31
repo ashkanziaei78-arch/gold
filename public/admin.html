@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=2094e761da">
+  <link rel="stylesheet" href="/css/style.css?v=18803a5a5c">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -551,16 +551,39 @@
           <div class="settings">
             <form class="card span-2" id="api-form" novalidate>
               <div class="card-head"><h2>دریافت قیمت از API</h2><span id="api-pill"></span></div>
-              <p class="help">سایت قیمت را فقط از این نشانی می‌گیرد. اگر API خاموش باشد یا پاسخ ندهد، هیچ قیمتی نمایش داده نمی‌شود و خرید و فروش هم انجام نمی‌شود.</p>
+              <p class="help">سایت قیمت را فقط از همین‌جا می‌گیرد. اگر API خاموش باشد یا پاسخ ندهد، هیچ قیمتی نمایش داده نمی‌شود و خرید و فروش هم انجام نمی‌شود.</p>
               <label class="check"><input type="checkbox" name="enabled"> دریافت قیمت از API روشن باشد</label>
+              <div class="grid2">
+                <div class="field"><label for="api-type">نوع اتصال</label><select id="api-type" name="type"><option value="zaryar">زریار</option><option value="generic">API یا صفحه نرخ دیگر</option></select></div>
+                <div class="field"><label for="api-grace">مهلت قطعی (دقیقه)</label><input id="api-grace" name="grace" class="ltr num" inputmode="numeric" aria-describedby="api-grace-h"><small class="hint" id="api-grace-h">اگر API قطع شود، آخرین قیمت حداکثر همین مدت می‌ماند و بعد حذف می‌شود. صفر یعنی حداکثر حدود یک دقیقه.</small></div>
+              </div>
+              <div data-api="generic">
               <div class="field"><label for="api-url">نشانی API</label><input id="api-url" name="url" class="ltr" type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/api/prices"></div>
               <div class="grid2">
                 <div class="field"><label for="api-token">کلید یا توکن API (اگر لازم است)</label><input id="api-token" name="token" class="ltr" autocomplete="off"></div>
                 <div class="field"><label for="api-header">نام هدر کلید</label><input id="api-header" name="header" class="ltr" autocomplete="off" placeholder="Authorization"></div>
                 <div class="field"><label for="api-unit">واحد قیمت در API</label><select id="api-unit" name="unit"><option value="toman">تومان</option><option value="rial">ریال</option></select></div>
-                <div class="field"><label for="api-grace">مهلت قطعی (دقیقه)</label><input id="api-grace" name="grace" class="ltr num" inputmode="numeric" aria-describedby="api-grace-h"><small class="hint" id="api-grace-h">اگر API قطع شود، آخرین قیمت حداکثر همین مدت می‌ماند و بعد حذف می‌شود. صفر یعنی حداکثر حدود یک دقیقه.</small></div>
               </div>
               <label class="check" id="api-rmtoken" hidden><input type="checkbox" name="removeToken"> کلید ذخیره‌شده حذف شود</label>
+              </div>
+              <div data-api="zaryar" hidden>
+                <p class="help">آدرس پایه، نام کاربری و رمز را از پشتیبانی زریار بگیرید. IP سرور سایت هم باید در زریار ثبت شود.</p>
+                <div class="field"><label for="z-base">آدرس پایه (baseurl)</label><input id="z-base" name="zBase" class="ltr" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
+                <div class="grid2">
+                  <div class="field"><label for="z-user">نام کاربری API</label><input id="z-user" name="zUser" class="ltr" autocomplete="off"></div>
+                  <div class="field"><label for="z-pass">رمز API</label><input id="z-pass" name="zPass" type="password" class="ltr" autocomplete="new-password"></div>
+                  <div class="field"><label for="z-unit">واحد پول در زریار</label><select id="z-unit" name="zUnit"><option value="">انتخاب کنید</option><option value="rial">ریال</option><option value="toman">تومان</option></select><small class="hint">در مستندات زریار روشن نیست؛ حتماً بپرسید.</small></div>
+                  <div class="field"><label for="z-int">فاصله درخواست‌ها (ثانیه)</label><input id="z-int" name="interval" class="ltr num" inputmode="numeric" aria-describedby="z-int-h"><small class="hint" id="z-int-h"></small></div>
+                </div>
+                <div id="z-map"></div>
+                <details class="z-hook" id="z-hook" hidden>
+                  <summary>وب‌هوک: دریافت فوری تغییر قیمت (اختیاری)</summary>
+                  <p class="help">این نشانی را به زریار بدهید تا با هر تغییر قیمت، سایت همان لحظه خبردار شود. نشانی محرمانه است. اگر IP فرستنده را از زریار گرفتید، اینجا بنویسید تا فقط همان پذیرفته شود.</p>
+                  <div class="field"><label for="z-hook-url">نشانی وب‌هوک</label><input id="z-hook-url" class="ltr" readonly></div>
+                  <div class="field"><label for="z-ips">IP فرستنده (اختیاری)</label><input id="z-ips" name="hookIps" class="ltr"></div>
+                  <label class="check"><input type="checkbox" name="newHook"> نشانی تازه بساز (نشانی قبلی از کار می‌افتد)</label>
+                </details>
+              </div>
               <div id="api-msg" aria-live="polite"></div>
               <div id="api-test-out"></div>
               <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="api-test">آزمایش بدون ذخیره</button><button class="btn btn-crimson">ذخیره API</button></div>
@@ -676,7 +699,7 @@
   </dialog>
   <script src="/js/common.js?v=f1a3700085"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=a28692af03"></script>
+  <script src="/js/admin.js?v=04ca1765dc"></script>
   <script src="/js/admin-reports.js?v=0ee1a0df39"></script>
 </body>
 </html>

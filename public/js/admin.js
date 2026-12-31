@@ -907,6 +907,10 @@
   const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td class="num">${fmt(i.buy)}</td><td class="num">${fmt(i.sell)}</td></tr>`).join('');
   function renderApi(r) {
     const f = $('#api-form'); const c = r.config; const st = r.status;
+    f.type.value = c.type; f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.hookIps.value = (c.hookIps || []).join(', ');
+    f.zPass.value = ''; f.zPass.placeholder = c.hasPass ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : ''; f.newHook.checked = false;
+    $('#z-hook').hidden = !c.hookKey; $('#z-hook-url').value = c.hookKey ? `${location.origin}/api/price-hook/${c.hookKey}` : '';
+    $('#z-map').innerHTML = ''; syncApi();
     f.enabled.checked = c.enabled; f.url.value = c.url; f.header.value = c.header; f.unit.value = c.unit; f.grace.value = c.grace;
     f.token.value = ''; f.token.placeholder = c.hasToken ? 'ذخیره شده — برای تغییر، کلید جدید را وارد کنید' : 'بدون کلید';
     f.removeToken.checked = false; $('#api-rmtoken').hidden = !c.hasToken;
@@ -916,12 +920,28 @@
       : st.source === 'api' ? `آخرین دریافت: ${time(st.updatedAt)}${st.error ? ' · خطای فعلی: ' + st.error : ''}` : `سایت الان هیچ قیمتی نشان نمی‌دهد. ${st.error || ''}`;
     $('#api-items').innerHTML = priceRows(r.items) || empty(3, 'قیمتی دریافت نشده است.');
   }
+  function syncApi() {
+    const f = $('#api-form'); const n = Number(toEn(f.interval.value));
+    document.querySelectorAll('#api-form [data-api]').forEach((x) => { x.hidden = x.dataset.api !== f.type.value; });
+    $('#z-int-h').textContent = n >= 10 ? `حدود ${fmt(Math.ceil(86400 / n))} درخواست در روز؛ از سقف زریار کمتر باشد.` : 'بین ۱۰ تا ۹۰۰ ثانیه';
+  }
+  $('#api-form').addEventListener('input', syncApi);
+  // هر قلم زریار ← کدام قلم سایت؛ مدیر باید ببیند و تأیید کند
+  function renderZMap(r) {
+    $('#z-map').innerHTML = `<h3 class="sms-group">هر قلم زریار کدام قلم سایت است؟</h3>
+      <p class="help">قیمت‌ها را با خود زریار مقایسه کنید؛ اگر ده برابر کم یا زیادند، واحد پول اشتباه است. در سایت، قیمت آبشده برای <b>هر مثقال</b> و طلای ۱۸ و ۲۴ برای <b>هر گرم</b> است. قلمی که روی «استفاده نشود» باشد در سایت نمی‌آید.</p>
+      <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم در زریار</th><th>خرید (تومان)</th><th>فروش (تومان)</th><th>قلم سایت</th></tr></thead><tbody>${r.zaryar.map((z) => `<tr><th scope="row">${esc(z.title)}<span class="sub">شناسه <span class="num">${esc(z.id)}</span>${z.usable ? '' : z.open ? ' · قیمت صفر' : ' · بازار بسته'}</span></th><td class="num">${fmt(z.buy)}</td><td class="num">${fmt(z.sell)}</td>
+        <td class="z-pick"><select data-zid="${esc(z.id)}" aria-label="قلم سایت برای ${esc(z.title)}"><option value="">استفاده نشود</option>${r.targets.map((t) => `<option value="${esc(t.key)}"${t.key === z.key ? ' selected' : ''}>${esc(t.title)}</option>`).join('')}</select></td></tr>`).join('') || empty(4, 'زریار هیچ قلمی برنگرداند.')}</tbody></table></div>`;
+  }
   const loadApi = async () => { try { renderApi(await api('/admin/price-api')); } catch (err) { msg('api-msg', err.message); } };
-  const apiBody = () => { const f = $('#api-form'); return { enabled: f.enabled.checked, url: f.url.value.trim(), token: f.token.value, header: f.header.value.trim(), unit: f.unit.value, grace: Number(toEn(f.grace.value) || 0), removeToken: f.removeToken.checked }; };
+  const apiBody = () => { const f = $('#api-form'); return { enabled: f.enabled.checked, url: f.url.value.trim(), token: f.token.value, header: f.header.value.trim(), unit: f.unit.value, grace: Number(toEn(f.grace.value) || 0), removeToken: f.removeToken.checked, type: f.type.value,
+    ...(f.type.value === 'zaryar' ? { zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
+      ...($('#z-map').children.length ? { zMap: Object.fromEntries([...document.querySelectorAll('[data-zid]')].map((x) => [x.dataset.zid, x.value])) } : {}) } : {}) }; };
   $('#api-test').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true; $('#api-test-out').innerHTML = ''; msg('api-msg', 'در حال آزمایش…', 'ok');
     try {
       const r = await api('/admin/price-api/test', { body: apiBody() });
+      if (r.zaryar) { renderZMap(r); msg('api-msg', `ورود به زریار موفق بود و ${fmt(r.zaryar.length)} قلم دریافت شد. جدول بالا را بررسی کنید و بعد «ذخیره API» را بزنید.`, 'ok'); return; }
       msg('api-msg', `API پاسخ داد (${fmt(r.ms)} میلی‌ثانیه) و ${fmt(r.items.length)} قلم شناخته شد. هنوز چیزی ذخیره نشده است.`, 'ok');
       $('#api-test-out').innerHTML = `<div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody>${priceRows(r.items)}</tbody></table></div>${r.missing.length ? `<p class="help">در پاسخ نبود: ${esc(r.missing.join('، '))}</p>` : ''}`;
     } catch (err) { msg('api-msg', err.message); } finally { b.disabled = false; }

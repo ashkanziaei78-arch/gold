@@ -2,8 +2,10 @@
 // اتصال به API / صفحه نرخ سایت دیگر (پیش‌فرض: maleksabet.ir/goldprice)
 // هم پاسخ JSON و هم صفحه HTML (جدول نرخ) را پشتیبانی می‌کند.
 const cheerio = require('cheerio');
+const crypto = require('crypto');
 const config = require('./config');
 const store = require('./store');
+const zaryar = require('./zaryar');
 const { parseNumber, toEnDigits } = require('./utils');
 
 // اقلام استاندارد سایت و نام‌های مشابهی که ممکن است در سایت منبع آمده باشد
@@ -120,11 +122,16 @@ async function apiConfig(fresh = false) {
     header: s.header || 'Authorization',
     unit: (own ? s.unit : config.priceSourceUnit) === 'rial' ? 'rial' : 'toman',
     grace: Number.isInteger(s.grace) ? s.grace : 2, // دقیقه
+    // زریار
+    type: s.type === 'zaryar' ? 'zaryar' : 'generic',
+    zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {},
+    interval: s.interval || 60, hookKey: s.hookKey || '', hookIps: s.hookIps || [],
   };
   cfgCache = { at: Date.now(), cfg };
   return cfg;
 }
-const apiView = (c) => ({ enabled: c.enabled, url: c.url, header: c.header, hasToken: !!c.token, unit: c.unit, grace: c.grace });
+const apiView = (c) => ({ enabled: c.enabled, url: c.url, header: c.header, hasToken: !!c.token, unit: c.unit, grace: c.grace,
+  type: c.type, zBase: c.zBase, zUser: c.zUser, hasPass: !!c.zPass, zUnit: c.zUnit, zMap: c.zMap, interval: c.interval, hookKey: c.hookKey, hookIps: c.hookIps });
 const bad = (m) => Object.assign(new Error(m), { status: 400 });
 // سرور نباید به نشانی‌های داخلی خودش درخواست بزند
 function checkUrl(v) {
@@ -133,6 +140,34 @@ function checkUrl(v) {
   const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (config.onServer && (!h.includes('.') || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localhost') || /^(0|10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h) || h.includes(':'))) throw bad('نشانی داخلی پذیرفته نمی‌شود.');
   return u.toString().slice(0, 500);
+}
+function zaryarDraft(b, cur, next) {
+  if (!(b.zBase || cur.zBase)) throw bad('آدرس پایه زریار (baseurl) را وارد کنید.');
+  const u = new URL(checkUrl(b.zBase || cur.zBase));
+  next.zBase = (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/api\/zaryarapi(\/\w+)?$/i, '');
+  next.zUser = String(b.zUser ?? cur.zUser).trim().slice(0, 100);
+  next.zPass = typeof b.zPass === 'string' && b.zPass ? b.zPass.slice(0, 200) : '';
+  // رمز ذخیره‌شده هرگز به دامنه یا کاربر دیگری فرستاده نمی‌شود
+  if (!next.zPass && cur.zPass && next.zBase === cur.zBase && next.zUser === cur.zUser) next.zPass = cur.zPass;
+  if (!next.zUser || !next.zPass) throw bad('نام کاربری و رمز API زریار را وارد کنید (با تغییر آدرس یا کاربر، رمز باید دوباره وارد شود).');
+  next.zUnit = b.zUnit ?? cur.zUnit;
+  if (!['rial', 'toman'].includes(next.zUnit)) throw bad('واحد پول زریار را انتخاب کنید: ریال یا تومان.');
+  next.interval = Number(b.interval ?? cur.interval);
+  if (!Number.isInteger(next.interval) || next.interval < 10 || next.interval > 900) throw bad('فاصله درخواست‌ها باید بین ۱۰ تا ۹۰۰ ثانیه باشد.');
+  if (b.zMap && typeof b.zMap === 'object') {
+    next.zMap = {};
+    for (const [id, key] of Object.entries(b.zMap).slice(0, 200)) {
+      if (!key) continue;
+      if (!/^\d{1,9}$/.test(id) || !ITEMS.some((i) => i.key === key)) throw bad('انتخاب اقلام زریار معتبر نیست.');
+      if (Object.values(next.zMap).includes(key)) throw bad(`برای «${ITEMS.find((i) => i.key === key).title}» دو قلم زریار انتخاب شده است؛ فقط یکی را نگه دارید.`);
+      next.zMap[id] = key;
+    }
+  }
+  if (b.hookIps !== undefined) {
+    next.hookIps = String(b.hookIps).split(/[\s,،]+/).filter(Boolean).slice(0, 20);
+    if (next.hookIps.some((x) => !require('net').isIP(x))) throw bad('IP وب‌هوک معتبر نیست.');
+  }
+  if (!next.hookKey || b.newHook === true) next.hookKey = crypto.randomBytes(24).toString('hex');
 }
 /** ترکیب ورودی فرم با تنظیم فعلی؛ توکن خالی یعنی همان قبلی، مگر دامنه عوض شده باشد */
 async function draftConfig(b) {
@@ -145,16 +180,29 @@ async function draftConfig(b) {
   if (!token && b.removeToken !== true && new URL(url).host === new URL(cur.url).host) token = cur.token;
   const grace = Number(b.grace ?? cur.grace);
   if (!Number.isInteger(grace) || grace < 0 || grace > 30) throw bad('مهلت قطعی باید بین ۰ تا ۳۰ دقیقه باشد.');
-  return { enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled, url, header, token, unit: (b.unit || cur.unit) === 'rial' ? 'rial' : 'toman', grace };
+  const next = { ...cur, enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled, url, header, token, unit: (b.unit || cur.unit) === 'rial' ? 'rial' : 'toman', grace };
+  if (b.type === 'generic' || b.type === 'zaryar') next.type = b.type;
+  if (next.type === 'zaryar') zaryarDraft(b, cur, next);
+  return next;
 }
 async function saveApi(b) {
   const next = await draftConfig(b);
+  if (next.type === 'zaryar' && next.enabled && !Object.keys(next.zMap).length) throw bad('اول «آزمایش بدون ذخیره» را بزنید و مشخص کنید هر قلم زریار کدام قلم سایت است.');
   await store.get().put('secret', API_ID, next);
   cfgCache = { at: 0, cfg: null }; cache = { at: 0, okAt: 0, base: null, error: null };
   return next;
 }
 async function testApi(b) {
   const cfg = await draftConfig(b); const t = Date.now();
+  if (cfg.type === 'zaryar') {
+    const raw = await zaryar.fetchItems(cfg); const k = cfg.zUnit === 'rial' ? 10 : 1; const used = new Set(Object.values(cfg.zMap));
+    const z = Object.entries(raw).map(([id, i]) => {
+      let key = cfg.zMap[id] || ''; const guess = !key && matchItem(i.title);
+      if (guess && !used.has(guess.key)) { key = guess.key; used.add(key); }
+      return { id, title: i.title, buy: Math.round(i.buy / k), sell: Math.round(i.sell / k), open: i.open, usable: zaryar.ok(i), key, saved: !!cfg.zMap[id] };
+    });
+    return { ms: Date.now() - t, zaryar: z, targets: ITEMS.map(({ key, title }) => ({ key, title })) };
+  }
   const base = await fetchSourceOnce(cfg);
   return { ms: Date.now() - t, items: ITEMS.filter((i) => base[i.key]).map((i) => ({ title: i.title, ...base[i.key] })), missing: ITEMS.filter((i) => !base[i.key]).map((i) => i.title) };
 }
@@ -253,6 +301,27 @@ async function getChanges() {
   return out;
 }
 
+async function zaryarPrices(cfg, settings, none, force) {
+  const rec = await zaryar.live(cfg, { force });
+  const okAt = rec.okAt || 0;
+  // مغازه بسته خرابی نیست و پیامک «قطع شدن» ندارد
+  await trackState(!rec.error || rec.closed, rec.error, cfg);
+  if (!okAt || Date.now() - okAt > Math.max((cfg.interval + 15) * 1000, cfg.grace * 60_000)) return none(rec.error || 'قیمتی از زریار دریافت نشده است.');
+  const base = zaryar.toBase(rec.items, cfg);
+  if (!Object.keys(base).length) return none(rec.error || 'بازار در زریار بسته است یا قیمت اقلام صفر است.');
+  if (okAt !== lastZaryar) { lastZaryar = okAt; await trackChanges(base); }
+  return { base, source: 'api', updatedAt: new Date(okAt).toISOString(), error: rec.error, settings };
+}
+let lastZaryar = 0;
+/** وب‌هوک زریار: کلید داخل نشانی و (اگر تنظیم شده) IP فرستنده بررسی می‌شود */
+async function zaryarHook(key, ip, body) {
+  const cfg = await apiConfig();
+  const a = crypto.createHash('sha256').update(String(key)).digest(); const b = crypto.createHash('sha256').update(cfg.hookKey).digest();
+  if (cfg.type !== 'zaryar' || !cfg.enabled || !cfg.hookKey || !crypto.timingSafeEqual(a, b)) return null;
+  if (cfg.hookIps.length && !cfg.hookIps.includes(String(ip).replace(/^::ffff:/, ''))) return null;
+  return zaryar.push(cfg, body);
+}
+
 // قانون: API کار نکند، سایت قیمت نمی‌دهد (و خرید و فروش بسته می‌شود). نرخ قبلی فقط در مهلت کوتاه «grace» معتبر است.
 // قیمت دستی فقط وقتی استفاده می‌شود که مدیر آگاهانه «فقط قیمت دستی» را روشن کرده باشد.
 async function getBasePrices({ force = false } = {}) {
@@ -261,6 +330,7 @@ async function getBasePrices({ force = false } = {}) {
   const cfg = await apiConfig(force);
   const none = (error) => ({ base: {}, source: 'none', updatedAt: null, error, settings: s });
   if (!cfg.enabled) return none('دریافت قیمت از API خاموش است.');
+  if (cfg.type === 'zaryar') return zaryarPrices(cfg, s, none, force);
   const live = () => ({ base: cache.base, source: 'api', updatedAt: new Date(cache.okAt).toISOString(), error: cache.error, settings: s });
   const usable = () => cache.base && Date.now() - cache.okAt <= Math.max(config.priceCacheSeconds * 1000, cfg.grace * 60_000);
   if (!force && Date.now() - cache.at < (cache.error ? 15 : config.priceCacheSeconds) * 1000) return usable() ? live() : none(cache.error);
@@ -300,4 +370,4 @@ function applyMargins(base, tier, settings) {
   });
 }
 
-module.exports = { ITEMS, getBasePrices, apiConfig, apiView, saveApi, testApi, onStateChange: (fn) => { onState = fn; }, trackChanges, getChanges, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => { cache = { at: 0, okAt: 0, base: null, error: null }; cfgCache = { at: 0, cfg: null }; lastOk = null; } };
+module.exports = { ITEMS, zaryarHook, getBasePrices, apiConfig, apiView, saveApi, testApi, onStateChange: (fn) => { onState = fn; }, trackChanges, getChanges, applyMargins, parseHtml, parseJson, matchItem, _clearCache: () => { cache = { at: 0, okAt: 0, base: null, error: null }; cfgCache = { at: 0, cfg: null }; lastOk = null; lastZaryar = 0; zaryar._clear(); } };

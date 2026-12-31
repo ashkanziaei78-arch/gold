@@ -2331,3 +2331,16 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
 .an-row.field { margin: 0; }
 .admin-body .shell { color-scheme: light; }
 .admin-body .shell .field .hint { color: var(--ink-muted); }
+.z-pick select { min-width: 190px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--cream-line); border-radius: 10px; background: #eae0d5; color: var(--ink); font: inherit; font-size: .88rem; }
+#z-map { margin-bottom: 14px; }
+.z-hook { margin-bottom: 14px; }
+.z-hook summary { cursor: pointer; font-weight: 700; color: var(--crimson); padding: 6px 0; }
+.admin-body details.z-hook, .admin-body details.z-hook[open] { background: transparent; border: 1px solid #dbcfc1; border-radius: 12px; padding: 8px 14px; color: var(--ink); }
+.admin-body details.z-hook label { color: var(--ink); }
+@media (max-width: 640px) {
+  #z-map tbody tr { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid #dbcfc1; }
+  #z-map thead { display: none; }
+  #z-map tbody th, #z-map tbody td { border: 0; padding: 4px; }
+  #z-map .z-pick { grid-column: 1 / -1; }
+  #z-map .z-pick select { width: 100%; }
+}

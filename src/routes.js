@@ -172,6 +172,13 @@ router.get('/market', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req,
   res.set('Cache-Control', 'no-store').json(out);
 }));
 
+// وب‌هوک قیمت زریار؛ نشانی کامل در پنل ← API قیمت
+router.post('/price-hook/:key', rateLimiter({ windowMs: 60_000, max: 240 }), a(async (req, res) => {
+  let r; try { r = await prices.zaryarHook(req.params.key, req.ip, req.body); } catch (e) { return res.status(400).json({ error: 'بدنه نامعتبر' }); }
+  if (!r) return res.status(404).json({ error: 'یافت نشد' });
+  res.json({ ok: true, result: r });
+}));
+
 // وضعیت سرویس (برای پایش): اتصال پایگاه داده و منبع قیمت
 router.get('/health', rateLimiter({ windowMs: 60_000, max: 30 }), a(async (req, res) => {
   let db = 'ok';

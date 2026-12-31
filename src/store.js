@@ -133,7 +133,7 @@ class PgBackend {
 }
 
 // کد ورود، قفل‌ها و صف پیامک موقتی‌اند؛ کلید پیامک، درگاه و API در فایل خروجی نمی‌آید
-const NO_EXPORT = ['otp', 'otpq', 'lock', 'smsq', 'secret', 'pricestate'];
+const NO_EXPORT = ['otp', 'otpq', 'lock', 'smsq', 'secret', 'pricestate', 'pricelive'];
 
 class Store {
   constructor(backend) { this.b = backend; }
