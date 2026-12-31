@@ -46,7 +46,7 @@ function priceOf(p, rate, items = []) {
   return Math.round(raw / 1000) * 1000; // گرد به هزار تومان
 }
 
-async function pricedProducts(st, { all = false, deal = false } = {}) {
+async function pricedProducts(st, { all = false, deal = false, tier = 'retail' } = {}) {
   let list = await st.list('product', { limit: 500 });
   const settings = await st.settings();
   if (!list.length && !settings.productsSeeded) {
@@ -79,7 +79,7 @@ async function pricedProducts(st, { all = false, deal = false } = {}) {
     await st.put('product', p.id, p);
   }
   const r = await prices.getBasePrices({ deal });
-  const items = r.source === 'none' ? [] : prices.applyMargins(r.base, 'retail', r.settings);
+  const items = r.source === 'none' ? [] : prices.applyMargins(r.base, tier, r.settings);
   const rate = items.length ? gold24Rate(items) : null;
   return list
     .filter((p) => all || p.active)

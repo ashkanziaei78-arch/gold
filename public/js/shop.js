@@ -45,6 +45,7 @@
     await renderChrome();
     try {
       const r = await api('/products');
+      if (r.tier === 'licensed') $('h1').insertAdjacentHTML('afterend', '<p class="tier-note"><span class="tier licensed">قیمت همکار</span></p>');
       products = r.products; cats = r.categories || {};
       renderCats(); renderList();
     } catch (err) { $('#products').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }

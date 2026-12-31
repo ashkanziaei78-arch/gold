@@ -49,7 +49,7 @@
     if (!s.user || !s.user.type || s.user.status === 'incomplete') { location.replace('/account?next=' + encodeURIComponent('/checkout')); return; }
     if (s.user.type === 'licensed' && (!s.user.licenseDoc || s.user.status !== 'approved')) { location.replace('/account#partner'); return; }
     $('#province').insertAdjacentHTML('beforeend', (s.provinces || []).map((p) => `<option>${esc(p)}</option>`).join(''));
-    try { products = (await api('/products')).products; } catch (err) { $('#co-loading').textContent = err.message; return; }
+    try { const r = await api('/products'); products = r.products; if (r.tier === 'licensed') $('h1').insertAdjacentHTML('afterend', '<p class="tier-note"><span class="tier licensed">قیمت همکار</span></p>'); } catch (err) { $('#co-loading').textContent = err.message; return; }
     $('#co-loading').hidden = true;
     if (!summary()) {
       $('#co-title').textContent = 'سبد خرید خالی است';

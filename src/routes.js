@@ -79,7 +79,7 @@ const orderLink = (req) => `${siteBase(req)}/account`;
 const PAY_WINDOW_MS = 5 * 60_000;
 async function liveTotal(o) {
   if (o.kind === 'shop') {
-    const products = await shop.pricedProducts(st(), { deal: true });
+    const products = await shop.pricedProducts(st(), { deal: true, tier: o.tier === 'licensed' ? 'licensed' : 'retail' });
     let total = 0; const lines = [];
     for (const l of o.lines || []) {
       const p = products.find((x) => x.id === l.productId);
@@ -163,7 +163,7 @@ router.get('/prices', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req,
 router.get('/market', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
   const range = market.RANGES[req.query.range] ? req.query.range : 'week';
   const r = await prices.getBasePrices();
-  const list = prices.applyMargins(r.base, 'retail', r.settings).filter((i) => i.group !== 'market');
+  const list = prices.applyMargins(r.base, auth.tierOf(req.user), r.settings).filter((i) => i.group !== 'market');
   const item = list.find((i) => i.key === req.query.item) || list.find((i) => i.key === 'gold18') || list[0];
   if (!item) return res.status(503).json({ error: 'قیمتی در دسترس نیست.' });
   const out = await market.getMarket(item, range, item.sell);
@@ -665,16 +665,18 @@ router.all('/pay/callback', rateLimiter({ windowMs: 60_000, max: 30 }), a(async 
 
 // ---------------- فروشگاه ----------------
 router.get('/products', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ products: await shop.pricedProducts(st()), categories: shop.CATEGORIES });
+  res.set('Cache-Control', 'no-store').json({ tier: auth.tierOf(req.user), products: await shop.pricedProducts(st(), { tier: auth.tierOf(req.user) }), categories: shop.CATEGORIES });
 }));
 
 router.get('/products/:id', rateLimiter({ windowMs: 60_000, max: 120 }), a(async (req, res) => {
-  const products = await shop.pricedProducts(st());
+  // همکار تأییدشده قیمت همکار و بقیه قیمت مشتری را می‌بینند
+  const tier = auth.tierOf(req.user);
+  const products = await shop.pricedProducts(st(), { tier });
   const key = String(req.params.id);
   const p = products.find((x) => x.id === key || x.slug === key);
   if (!p) return res.status(404).json({ error: 'این محصول پیدا نشد یا دیگر فروخته نمی‌شود.' });
   const related = products.filter((x) => x.id !== p.id).sort((x, y) => (y.category === p.category) - (x.category === p.category)).slice(0, 8);
-  res.set('Cache-Control', 'no-store').json({ product: p, related });
+  res.set('Cache-Control', 'no-store').json({ tier, product: p, related });
 }));
 
 // ---------- نظرات محصولات: پس از تأیید مدیر نمایش داده می‌شوند ----------
@@ -768,7 +770,7 @@ async function checkout(req, res) {
     shipping = { province, city, address, plaque, unit, postalCode, phone };
   }
 
-  const products = await shop.pricedProducts(st(), { deal: true });
+  const products = await shop.pricedProducts(st(), { deal: true, tier: auth.tierOf(u) });
   const lines = [];
   for (const w of want) {
     const p = products.find((x) => x.id === w.id);

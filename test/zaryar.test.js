@@ -74,6 +74,24 @@ test('one token and one request per interval; expired token logs in once', async
   assert.equal(z.gets, g + 2); assert.equal(z.logins, l + 1);
 });
 
+test('partner sees and pays the partner price in the shop; customer and guest the customer price', async () => {
+  await call('/admin/price-api', { type: 'zaryar', zPct: { retail: { sell: 2 }, licensed: { sell: 1 } } });
+  const { makeToken, COOKIE } = require('../src/auth');
+  const mk = async (id, extra) => { await st().put('user', id, { id, mobile: '0913000000' + id.slice(-1), fullName: 'کاربر آزمایشی', createdAt: new Date().toISOString(), ...extra }); return `${COOKIE}=${makeToken({ uid: id })}`; };
+  const partner = await mk('zu1', { nationalCode: '0499370899', type: 'licensed', status: 'approved', licenseDoc: true });
+  const waiting = await mk('zu2', { nationalCode: '0010532129', type: 'licensed', status: 'pending', licenseDoc: true });
+  const customer = await mk('zu3', { nationalCode: '0067749828', type: 'retail', status: 'active' });
+  const as = async (c, p, body) => (await fetch(base + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Cookie: c }, body: body ? JSON.stringify(body) : undefined })).json();
+  const price = async (c) => { const p = (await as(c, '/products')).products.find((x) => x.priceKey === 'emami'); assert.equal((await as(c, '/products/' + p.id)).product.price, p.price); return p; };
+  const pp = await price(partner);
+  assert.equal(pp.price, 259570000); assert.equal((await as(partner, '/prices')).items.find((i) => i.key === 'emami').sell, 259570000);
+  for (const c of [customer, waiting, '']) assert.equal((await price(c)).price, 262140000);
+  const order = { items: [{ id: pp.id, qty: 2 }], delivery: 'pickup' };
+  assert.equal((await as(partner, '/checkout', order)).order.total, 519140000);
+  assert.equal((await as(customer, '/checkout', order)).order.total, 524280000);
+  await call('/admin/price-api', { type: 'zaryar', zPct: {} });
+});
+
 test('failure: last price only within grace, then nothing; daily cap is not hammered', async () => {
   z.fail = { Message: 'x', Code: 469 }; await age(40);
   assert.equal((await call('/prices', null, false)).json.items.length, 2);

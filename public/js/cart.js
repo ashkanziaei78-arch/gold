@@ -74,7 +74,7 @@
     const s = await renderChrome();
     user = s.user;
     if (user) loadMyOrders();
-    try { products = (await api('/products')).products; } catch (err) { $('#cart-lines').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    try { const r = await api('/products'); products = r.products; if (r.tier === 'licensed') $('h1').insertAdjacentHTML('afterend', '<p class="tier-note"><span class="tier licensed">قیمت همکار</span></p>'); } catch (err) { $('#cart-lines').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     render();
   })();
 })();

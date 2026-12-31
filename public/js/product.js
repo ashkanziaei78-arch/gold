@@ -33,6 +33,7 @@
   async function load() {
     const [r, pr] = await Promise.all([api('/products/' + encodeURIComponent(id)), api('/prices').catch(() => null)]);
     product = r.product;
+    if (r.tier === 'licensed' && !$('.tier-note')) $('#pd-price').insertAdjacentHTML('beforebegin', '<p class="tier-note"><span class="tier licensed">قیمت همکار</span></p>');
     updatedAt = pr && pr.updatedAt;
     if (!product.image && !$('#pd-media img')) $('#pd-media').insertAdjacentHTML('afterbegin', barArt(product));
     $('#pd-related').hidden = !r.related.length;

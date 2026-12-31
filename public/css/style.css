@@ -2352,3 +2352,7 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
   #api-items tr:has(th) :is(th, td) { border: 0; padding: 4px; font-size: .82rem; }
   #api-items td[data-l]::before { content: attr(data-l); display: block; font-weight: 700; color: var(--crimson); }
 }
+.tier-note { margin: 8px 0; }
+.tier-note .tier.licensed { background: #6b1a4d; color: #f7f1ea; }
+#pd-buy #q-plus, #pd-buy #q-minus { color: #f7f1ea; }
+#steps [aria-current] :is(b, i, .num, .n) { color: #f7f1ea; }
