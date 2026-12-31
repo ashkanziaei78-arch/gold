@@ -907,7 +907,7 @@
   const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td class="num">${fmt(i.buy)}</td><td class="num">${fmt(i.sell)}</td></tr>`).join('');
   function renderApi(r) {
     const f = $('#api-form'); const c = r.config; const st = r.status;
-    f.type.value = c.type; f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.hookIps.value = (c.hookIps || []).join(', ');
+    f.type.value = c.type; f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.zExact.checked = c.zExact; f.hookIps.value = (c.hookIps || []).join(', ');
     f.zPass.value = ''; f.zPass.placeholder = c.hasPass ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : ''; f.newHook.checked = false;
     $('#z-hook').hidden = !c.hookKey; $('#z-hook-url').value = c.hookKey ? `${location.origin}/api/price-hook/${c.hookKey}` : '';
     $('#z-map').innerHTML = ''; syncApi();
@@ -935,7 +935,7 @@
   }
   const loadApi = async () => { try { renderApi(await api('/admin/price-api')); } catch (err) { msg('api-msg', err.message); } };
   const apiBody = () => { const f = $('#api-form'); return { enabled: f.enabled.checked, url: f.url.value.trim(), token: f.token.value, header: f.header.value.trim(), unit: f.unit.value, grace: Number(toEn(f.grace.value) || 0), removeToken: f.removeToken.checked, type: f.type.value,
-    ...(f.type.value === 'zaryar' ? { zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
+    ...(f.type.value === 'zaryar' ? { zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, zExact: f.zExact.checked, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
       ...($('#z-map').children.length ? { zMap: Object.fromEntries([...document.querySelectorAll('[data-zid]')].map((x) => [x.dataset.zid, x.value])) } : {}) } : {}) }; };
   $('#api-test').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true; $('#api-test-out').innerHTML = ''; msg('api-msg', 'در حال آزمایش…', 'ok');

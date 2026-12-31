@@ -124,14 +124,14 @@ async function apiConfig(fresh = false) {
     grace: Number.isInteger(s.grace) ? s.grace : 2, // دقیقه
     // زریار
     type: s.type === 'zaryar' ? 'zaryar' : 'generic',
-    zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {},
+    zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {}, zExact: s.zExact !== false,
     interval: s.interval || 60, hookKey: s.hookKey || '', hookIps: s.hookIps || [],
   };
   cfgCache = { at: Date.now(), cfg };
   return cfg;
 }
 const apiView = (c) => ({ enabled: c.enabled, url: c.url, header: c.header, hasToken: !!c.token, unit: c.unit, grace: c.grace,
-  type: c.type, zBase: c.zBase, zUser: c.zUser, hasPass: !!c.zPass, zUnit: c.zUnit, zMap: c.zMap, interval: c.interval, hookKey: c.hookKey, hookIps: c.hookIps });
+  type: c.type, zBase: c.zBase, zUser: c.zUser, hasPass: !!c.zPass, zUnit: c.zUnit, zMap: c.zMap, zExact: c.zExact, interval: c.interval, hookKey: c.hookKey, hookIps: c.hookIps });
 const bad = (m) => Object.assign(new Error(m), { status: 400 });
 // سرور نباید به نشانی‌های داخلی خودش درخواست بزند
 function checkUrl(v) {
@@ -152,6 +152,7 @@ function zaryarDraft(b, cur, next) {
   if (!next.zUser || !next.zPass) throw bad('نام کاربری و رمز API زریار را وارد کنید (با تغییر آدرس یا کاربر، رمز باید دوباره وارد شود).');
   next.zUnit = b.zUnit ?? cur.zUnit;
   if (!['rial', 'toman'].includes(next.zUnit)) throw bad('واحد پول زریار را انتخاب کنید: ریال یا تومان.');
+  if (typeof b.zExact === 'boolean') next.zExact = b.zExact;
   next.interval = Number(b.interval ?? cur.interval);
   if (!Number.isInteger(next.interval) || next.interval < 10 || next.interval > 900) throw bad('فاصله درخواست‌ها باید بین ۱۰ تا ۹۰۰ ثانیه باشد.');
   if (b.zMap && typeof b.zMap === 'object') {
@@ -310,7 +311,7 @@ async function zaryarPrices(cfg, settings, none, force) {
   const base = zaryar.toBase(rec.items, cfg);
   if (!Object.keys(base).length) return none(rec.error || 'بازار در زریار بسته است یا قیمت اقلام صفر است.');
   if (okAt !== lastZaryar) { lastZaryar = okAt; await trackChanges(base); }
-  return { base, source: 'api', updatedAt: new Date(okAt).toISOString(), error: rec.error, settings };
+  return { base, source: 'api', updatedAt: new Date(okAt).toISOString(), error: rec.error, settings: cfg.zExact ? { ...settings, exactPrices: true } : settings };
 }
 let lastZaryar = 0;
 /** وب‌هوک زریار: کلید داخل نشانی و (اگر تنظیم شده) IP فرستنده بررسی می‌شود */
@@ -355,6 +356,8 @@ function applyMargins(base, tier, settings) {
   return ITEMS.filter((it) => base[it.key]).map((it) => {
     const b = base[it.key];
     if (it.group === 'market') return { key: it.key, title: it.title, group: it.group, buy: b.buy, sell: b.sell, unit: it.unit || 'toman' };
+    // «دقیقاً مثل زریار»: همان خرید و فروش منبع، بدون حاشیه سود و گرد کردن
+    if (settings.exactPrices) return { key: it.key, title: it.title, group: it.group, unit: 'toman', buy: b.buy, sell: b.sell };
     const mid = (b.buy + b.sell) / 2;
     const round = (n) => Math.round(n / 1000) * 1000;
     return {

@@ -56,7 +56,10 @@ test('unit and item mapping must be chosen by the admin; wrong password is expla
 test('site shows only open, positive, mapped items in toman', async () => {
   const p = (await call('/prices', null, false)).json;
   assert.equal(p.source, 'api'); assert.deepEqual(p.items.map((i) => i.key).sort(), ['abshodeh', 'emami']);
-  assert.ok(p.items.find((i) => i.key === 'emami').sell > 255000000 && p.items.find((i) => i.key === 'emami').sell < 265000000);
+  const e = p.items.find((i) => i.key === 'emami'); assert.equal(e.buy, 255000000); assert.equal(e.sell, 257000000); // دقیقاً مثل زریار
+  await call('/admin/price-api', { type: 'zaryar', zExact: false });
+  assert.notEqual((await call('/prices', null, false)).json.items.find((i) => i.key === 'emami').sell, 257000000); // با حاشیه سود
+  await call('/admin/price-api', { type: 'zaryar', zExact: true });
 });
 
 test('one token and one request per interval; expired token logs in once', async () => {
