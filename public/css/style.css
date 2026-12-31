@@ -2344,3 +2344,4 @@ html[data-theme="light"] .msg.warn { background: #f7ecd2; color: #6b4b06; }
   #z-map .z-pick { grid-column: 1 / -1; }
   #z-map .z-pick select { width: 100%; }
 }
+.admin-body #settings-form .card a { color: var(--crimson); }

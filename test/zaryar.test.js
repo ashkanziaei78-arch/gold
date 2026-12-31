@@ -107,3 +107,15 @@ test('saved password is never sent to another address, and switching back to the
   assert.equal((await call('/admin/price-api/test', { type: 'zaryar', zBase: 'http://127.0.0.1:9' })).status, 400);
   assert.equal((await call('/admin/price-api', { type: 'generic' })).json.config.type, 'generic');
 });
+
+test('on the real server Zaryar is the only price source: old source and manual prices are ignored', async () => {
+  const { spawn } = require('child_process'); const d = fs.mkdtempSync(path.join(os.tmpdir(), 'msc-zp-'));
+  fs.writeFileSync(path.join(d, 'db.json'), JSON.stringify({ setting: { main: { useManualOnly: true, manualPrices: { emami: { buy: 1000000, sell: 1100000 } } } }, secret: { priceapi: { type: 'generic', url: 'http://127.0.0.1:' + mock.address().port + '/x' } } }));
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const p = spawn(process.execPath, [path.join(__dirname, '../server.js')], { env: { ...process.env, NODE_ENV: 'production', PORT: String(port), DATA_DIR: d, SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: 'long-secret-pass' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise((ok) => p.stdout.once('data', ok));
+    const r = await (await fetch(`http://127.0.0.1:${port}/api/prices`)).json();
+    assert.equal(r.source, 'none'); assert.deepEqual(r.items, []);
+  } finally { p.kill(); }
+});

@@ -123,7 +123,8 @@ async function apiConfig(fresh = false) {
     unit: (own ? s.unit : config.priceSourceUnit) === 'rial' ? 'rial' : 'toman',
     grace: Number.isInteger(s.grace) ? s.grace : 2, // دقیقه
     // زریار
-    type: s.type === 'zaryar' ? 'zaryar' : 'generic',
+    // روی سایت واقعی تنها منبع قیمت زریار است؛ منبع عمومی فقط برای توسعه و آزمون محلی مانده
+    type: config.onServer || s.type === 'zaryar' ? 'zaryar' : 'generic',
     zBase: s.zBase || '', zUser: s.zUser || '', zPass: s.zPass || '', zUnit: s.zUnit || '', zMap: s.zMap || {}, zExact: s.zExact !== false,
     interval: s.interval || 60, hookKey: s.hookKey || '', hookIps: s.hookIps || [],
   };
@@ -182,7 +183,7 @@ async function draftConfig(b) {
   const grace = Number(b.grace ?? cur.grace);
   if (!Number.isInteger(grace) || grace < 0 || grace > 30) throw bad('مهلت قطعی باید بین ۰ تا ۳۰ دقیقه باشد.');
   const next = { ...cur, enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled, url, header, token, unit: (b.unit || cur.unit) === 'rial' ? 'rial' : 'toman', grace };
-  if (b.type === 'generic' || b.type === 'zaryar') next.type = b.type;
+  if (!config.onServer && (b.type === 'generic' || b.type === 'zaryar')) next.type = b.type;
   if (next.type === 'zaryar') zaryarDraft(b, cur, next);
   return next;
 }
@@ -327,10 +328,11 @@ async function zaryarHook(key, ip, body) {
 // قیمت دستی فقط وقتی استفاده می‌شود که مدیر آگاهانه «فقط قیمت دستی» را روشن کرده باشد.
 async function getBasePrices({ force = false } = {}) {
   const s = await store.get().settings();
-  if (s.useManualOnly) return { base: s.manualPrices || {}, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
+  if (s.useManualOnly && !config.onServer) return { base: s.manualPrices || {}, source: 'manual', updatedAt: s.manualUpdatedAt || null, error: null, settings: s };
   const cfg = await apiConfig(force);
   const none = (error) => ({ base: {}, source: 'none', updatedAt: null, error, settings: s });
   if (!cfg.enabled) return none('دریافت قیمت از API خاموش است.');
+  if (cfg.type === 'zaryar' && !(cfg.zBase && cfg.zPass)) return none('زریار هنوز تنظیم نشده است.');
   if (cfg.type === 'zaryar') return zaryarPrices(cfg, s, none, force);
   const live = () => ({ base: cache.base, source: 'api', updatedAt: new Date(cache.okAt).toISOString(), error: cache.error, settings: s });
   const usable = () => cache.base && Date.now() - cache.okAt <= Math.max(config.priceCacheSeconds * 1000, cfg.grace * 60_000);

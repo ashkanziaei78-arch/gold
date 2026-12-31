@@ -16,7 +16,7 @@
   <title>پنل مدیریت | ملک ثابت کوین</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#003336">
-  <link rel="stylesheet" href="/css/style.css?v=18803a5a5c">
+  <link rel="stylesheet" href="/css/style.css?v=24d09d7443">
 </head>
 <body class="admin-body">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -550,23 +550,13 @@
         <section data-pane="api" hidden>
           <div class="settings">
             <form class="card span-2" id="api-form" novalidate>
-              <div class="card-head"><h2>دریافت قیمت از API</h2><span id="api-pill"></span></div>
-              <p class="help">سایت قیمت را فقط از همین‌جا می‌گیرد. اگر API خاموش باشد یا پاسخ ندهد، هیچ قیمتی نمایش داده نمی‌شود و خرید و فروش هم انجام نمی‌شود.</p>
-              <label class="check"><input type="checkbox" name="enabled"> دریافت قیمت از API روشن باشد</label>
+              <div class="card-head"><h2>قیمت از زریار</h2><span id="api-pill"></span></div>
+              <p class="help">تنها منبع قیمت سایت زریار است. اگر خاموش باشد یا پاسخ ندهد، هیچ قیمتی نمایش داده نمی‌شود و خرید و فروش هم انجام نمی‌شود.</p>
+              <label class="check"><input type="checkbox" name="enabled"> دریافت قیمت از زریار روشن باشد</label>
               <div class="grid2">
-                <div class="field"><label for="api-type">نوع اتصال</label><select id="api-type" name="type"><option value="zaryar">زریار</option><option value="generic">API یا صفحه نرخ دیگر</option></select></div>
-                <div class="field"><label for="api-grace">مهلت قطعی (دقیقه)</label><input id="api-grace" name="grace" class="ltr num" inputmode="numeric" aria-describedby="api-grace-h"><small class="hint" id="api-grace-h">اگر API قطع شود، آخرین قیمت حداکثر همین مدت می‌ماند و بعد حذف می‌شود. صفر یعنی حداکثر حدود یک دقیقه.</small></div>
+                <div class="field"><label for="api-grace">مهلت قطعی (دقیقه)</label><input id="api-grace" name="grace" class="ltr num" inputmode="numeric" aria-describedby="api-grace-h"><small class="hint" id="api-grace-h">اگر زریار قطع شود، آخرین قیمت حداکثر همین مدت می‌ماند و بعد حذف می‌شود. صفر یعنی حداکثر حدود یک دقیقه.</small></div>
               </div>
-              <div data-api="generic">
-              <div class="field"><label for="api-url">نشانی API</label><input id="api-url" name="url" class="ltr" type="url" inputmode="url" autocomplete="off" placeholder="https://example.com/api/prices"></div>
-              <div class="grid2">
-                <div class="field"><label for="api-token">کلید یا توکن API (اگر لازم است)</label><input id="api-token" name="token" class="ltr" autocomplete="off"></div>
-                <div class="field"><label for="api-header">نام هدر کلید</label><input id="api-header" name="header" class="ltr" autocomplete="off" placeholder="Authorization"></div>
-                <div class="field"><label for="api-unit">واحد قیمت در API</label><select id="api-unit" name="unit"><option value="toman">تومان</option><option value="rial">ریال</option></select></div>
-              </div>
-              <label class="check" id="api-rmtoken" hidden><input type="checkbox" name="removeToken"> کلید ذخیره‌شده حذف شود</label>
-              </div>
-              <div data-api="zaryar" hidden>
+              <div>
                 <p class="help">آدرس پایه، نام کاربری و رمز را از پشتیبانی زریار بگیرید. IP سرور سایت هم باید در زریار ثبت شود.</p>
                 <div class="field"><label for="z-base">آدرس پایه (baseurl)</label><input id="z-base" name="zBase" class="ltr" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>
                 <div class="grid2">
@@ -586,8 +576,7 @@
                 </details>
               </div>
               <div id="api-msg" aria-live="polite"></div>
-              <div id="api-test-out"></div>
-              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="api-test">آزمایش بدون ذخیره</button><button class="btn btn-crimson">ذخیره API</button></div>
+              <div class="save-bar"><button type="button" class="btn btn-ink-outline btn-sm" id="api-test">آزمایش بدون ذخیره</button><button class="btn btn-crimson">ذخیره</button></div>
             </form>
             <article class="card span-2">
               <div class="card-head"><h2>قیمت‌های دریافت‌شده</h2><button type="button" class="btn btn-ink-outline btn-sm" id="refresh-prices"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>دریافت دوباره</button></div>
@@ -649,14 +638,13 @@
         <section data-pane="settings" hidden>
           <form id="settings-form" class="settings">
             <article class="card">
-              <div class="card-head"><h2>معاملات و روش قیمت</h2></div>
+              <div class="card-head"><h2>معاملات</h2></div>
               <div id="price-source"></div>
               <label class="check"><input type="checkbox" name="tradingOpen"> معاملات باز است</label>
-              <label class="check"><input type="checkbox" name="useManualOnly"> قیمت دستی جای API استفاده شود</label>
             </article>
             <article class="card">
               <div class="card-head"><h2>حاشیه سود</h2></div>
-              <p class="help">درصد نسبت به میانگین خرید و فروش منبع.</p>
+              <p class="help">درصد نسبت به میانگین خرید و فروش زریار. تا وقتی در «API قیمت» تیک «دقیقاً مثل زریار» روشن است، این حاشیه‌ها اعمال نمی‌شوند.</p>
               <div class="grid2">
                 <div class="field"><label for="m-lb">همکاران · خرید از آن‌ها</label><input id="m-lb" name="licensed.buy" class="ltr num"></div>
                 <div class="field"><label for="m-ls">همکاران · فروش به آن‌ها</label><input id="m-ls" name="licensed.sell" class="ltr num"></div>
@@ -672,11 +660,6 @@
                 <div class="field"><label for="notice-in">پیام بالای سایت (خالی یعنی بدون پیام)</label><input id="notice-in" name="notice">
                   <label for="tg-in" class="mt">کانال تلگرام (در پاورقی سایت)</label><input id="tg-in" name="telegram" class="ltr" placeholder="@maleksabet یا https://t.me/maleksabet"></div>
               </div>
-            </article>
-            <article class="card span-2">
-              <div class="card-head"><h2>قیمت دستی (تومان)</h2></div>
-              <p class="help">این قیمت‌ها فقط وقتی نمایش داده می‌شوند که تیک «قیمت دستی جای API استفاده شود» را بزنید. با قطع شدن API خودبه‌خود استفاده نمی‌شوند.</p>
-              <div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید</th><th>فروش</th></tr></thead><tbody id="manual"></tbody></table></div>
             </article>
             <div class="save-bar span-2"><span id="settings-msg"></span><button class="btn btn-crimson">ذخیره تنظیمات</button></div>
           </form>
@@ -700,7 +683,7 @@
   </dialog>
   <script src="/js/common.js?v=f1a3700085"></script>
   <script src="/js/scroll-fx.js?v=f94977d77e"></script>
-  <script src="/js/admin.js?v=47460be1c0"></script>
+  <script src="/js/admin.js?v=cbf27eea63"></script>
   <script src="/js/admin-reports.js?v=0ee1a0df39"></script>
 </body>
 </html>

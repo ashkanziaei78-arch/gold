@@ -2,7 +2,7 @@
 (() => {
   const { api, site, fmt, esc, $, time, toEn, stepper, flowOf, stageTitle, toast } = MSC;
   const STATUS = { pending: 'در انتظار بررسی', confirmed: 'منتظر پرداخت', paid: 'پرداخت شده', ready: 'آماده تحویل', shipped: 'ارسال شد', done: 'انجام شده', cancelled: 'لغو', approved: 'تأیید شده', rejected: 'رد شده', active: 'فعال', incomplete: 'ناقص', valid: 'معتبر', sold: 'فروخته شده', blocked: 'مسدود' };
-  const SOURCE = { api: 'متصل به منبع قیمت', manual: 'قیمت دستی', none: 'قیمت قطع است' };
+  const SOURCE = { api: 'متصل به زریار', manual: 'قیمت دستی', none: 'قیمت قطع است' };
   const TITLES = { dashboard: 'داشبورد', reports: 'گزارش و حسابداری', orders: 'سفارش‌ها', users: 'مشتریان و همکاران', coins: 'بارکد و کد سکه‌ها', products: 'محصولات', comments: 'نظرات', banners: 'بنرها', content: 'محتوای سایت', blog: 'وبلاگ', sms: 'پیامک', api: 'API قیمت', payment: 'درگاه پرداخت', admins: 'مدیران و دسترسی', settings: 'قیمت و تنظیمات' };
   const ORDER_ST = ['pending', 'confirmed', 'paid', 'ready', 'shipped', 'done', 'cancelled'];
   const msg = (id, text, kind = 'error') => { $('#' + id).innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
@@ -271,7 +271,7 @@
   // ---------- تنظیمات ----------
   function renderSettings() {
     const d = data; const p = d.price; const f = $('#settings-form'); const s = d.settings;
-    $('#price-source').innerHTML = `<dl class="kv-list"><dt>قیمت سایت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd></dl>${can('api') ? '<p class="help"><a href="#api">تنظیم API قیمت</a></p>' : ''}`;
+    $('#price-source').innerHTML = `<dl class="kv-list"><dt>قیمت سایت</dt><dd>${SOURCE[p.source] || esc(p.source)}${p.updatedAt ? ' · ' + time(p.updatedAt) : ''}</dd></dl>${can('api') ? '<p class="help"><a href="#api">تنظیم اتصال زریار</a></p>' : ''}`;
         f['licensed.buy'].value = s.margins.licensed.buy; f['licensed.sell'].value = s.margins.licensed.sell;
     f['retail.buy'].value = s.margins.retail.buy; f['retail.sell'].value = s.margins.retail.sell;
     f.retailOrderCap.value = s.retailOrderCap || 1000000000;
@@ -279,13 +279,6 @@
     f.telegram.value = s.telegram ? '@' + s.telegram : '';
     f.branches.value = (s.branches || []).map((b) => [b.city, b.address, b.phone].join(' | ')).join('\n');
     f.tradingOpen.checked = s.tradingOpen;
-    f.useManualOnly.checked = s.useManualOnly;
-    $('#manual').innerHTML = d.items.map((it) => {
-      const m = s.manualPrices[it.key] || {}; const b = p.base[it.key] || {};
-      return `<tr><th scope="row">${esc(it.title)}</th>
-        <td><input class="ltr num" aria-label="خرید ${esc(it.title)}" name="m.${esc(it.key)}.buy" value="${esc(m.buy ?? '')}" placeholder="${esc(b.buy ?? '')}"></td>
-        <td><input class="ltr num" aria-label="فروش ${esc(it.title)}" name="m.${esc(it.key)}.sell" value="${esc(m.sell ?? '')}" placeholder="${esc(b.sell ?? '')}"></td></tr>`;
-    }).join('');
   }
 
   // ---------- بنرهای صفحه اصلی ----------
@@ -907,22 +900,18 @@
   const priceRows = (items) => items.map((i) => `<tr><th scope="row">${esc(i.title)}</th><td class="num">${fmt(i.buy)}</td><td class="num">${fmt(i.sell)}</td></tr>`).join('');
   function renderApi(r) {
     const f = $('#api-form'); const c = r.config; const st = r.status;
-    f.type.value = c.type; f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.zExact.checked = c.zExact; f.hookIps.value = (c.hookIps || []).join(', ');
+    f.zBase.value = c.zBase; f.zUser.value = c.zUser; f.zUnit.value = c.zUnit; f.interval.value = c.interval; f.zExact.checked = c.zExact; f.hookIps.value = (c.hookIps || []).join(', ');
     f.zPass.value = ''; f.zPass.placeholder = c.hasPass ? 'ذخیره شده — برای تغییر، رمز جدید را وارد کنید' : ''; f.newHook.checked = false;
     $('#z-hook').hidden = !c.hookKey; $('#z-hook-url').value = c.hookKey ? `${location.origin}/api/price-hook/${c.hookKey}` : '';
     $('#z-map').innerHTML = ''; syncApi();
-    f.enabled.checked = c.enabled; f.url.value = c.url; f.header.value = c.header; f.unit.value = c.unit; f.grace.value = c.grace;
-    f.token.value = ''; f.token.placeholder = c.hasToken ? 'ذخیره شده — برای تغییر، کلید جدید را وارد کنید' : 'بدون کلید';
-    f.removeToken.checked = false; $('#api-rmtoken').hidden = !c.hasToken;
+    f.enabled.checked = c.enabled; f.grace.value = c.grace;
     const text = st.source === 'api' ? (st.error ? 'قطع شده · در مهلت' : 'وصل است') : st.source === 'manual' ? 'قیمت دستی فعال است' : c.enabled ? 'قطع است' : 'خاموش';
     $('#api-pill').innerHTML = pill(st.source === 'api' && !st.error, text);
-    $('#api-state').textContent = st.source === 'manual' ? 'در «قیمت و تنظیمات» قیمت دستی روشن است، پس API فعلاً استفاده نمی‌شود.'
-      : st.source === 'api' ? `آخرین دریافت: ${time(st.updatedAt)}${st.error ? ' · خطای فعلی: ' + st.error : ''}` : `سایت الان هیچ قیمتی نشان نمی‌دهد. ${st.error || ''}`;
+    $('#api-state').textContent = st.source === 'api' ? `آخرین دریافت: ${time(st.updatedAt)}${st.error ? ' · خطای فعلی: ' + st.error : ''}` : `سایت الان هیچ قیمتی نشان نمی‌دهد. ${st.error || ''}`;
     $('#api-items').innerHTML = priceRows(r.items) || empty(3, 'قیمتی دریافت نشده است.');
   }
   function syncApi() {
     const f = $('#api-form'); const n = Number(toEn(f.interval.value));
-    document.querySelectorAll('#api-form [data-api]').forEach((x) => { x.hidden = x.dataset.api !== f.type.value; });
     $('#z-int-h').textContent = n >= 10 ? `حدود ${fmt(Math.ceil(86400 / n))} درخواست در روز؛ از سقف زریار کمتر باشد.` : 'بین ۱۰ تا ۹۰۰ ثانیه';
   }
   $('#api-form').addEventListener('input', syncApi);
@@ -934,20 +923,20 @@
         <td class="z-pick"><select data-zid="${esc(z.id)}" aria-label="قلم سایت برای ${esc(z.title)}"><option value="">استفاده نشود</option>${r.targets.map((t) => `<option value="${esc(t.key)}"${t.key === z.key ? ' selected' : ''}>${esc(t.title)}</option>`).join('')}</select></td></tr>`).join('') || empty(4, 'زریار هیچ قلمی برنگرداند.')}</tbody></table></div>`;
   }
   const loadApi = async () => { try { renderApi(await api('/admin/price-api')); } catch (err) { msg('api-msg', err.message); } };
-  const apiBody = () => { const f = $('#api-form'); return { enabled: f.enabled.checked, url: f.url.value.trim(), token: f.token.value, header: f.header.value.trim(), unit: f.unit.value, grace: Number(toEn(f.grace.value) || 0), removeToken: f.removeToken.checked, type: f.type.value,
-    ...(f.type.value === 'zaryar' ? { zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, zExact: f.zExact.checked, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
-      ...($('#z-map').children.length ? { zMap: Object.fromEntries([...document.querySelectorAll('[data-zid]')].map((x) => [x.dataset.zid, x.value])) } : {}) } : {}) }; };
+  const apiBody = () => {
+    const f = $('#api-form');
+    return { type: 'zaryar', enabled: f.enabled.checked, grace: Number(toEn(f.grace.value) || 0), zBase: f.zBase.value.trim(), zUser: f.zUser.value.trim(), zPass: f.zPass.value, zUnit: f.zUnit.value, zExact: f.zExact.checked, interval: Number(toEn(f.interval.value)), hookIps: toEn(f.hookIps.value), newHook: f.newHook.checked,
+      ...($('#z-map').children.length ? { zMap: Object.fromEntries([...document.querySelectorAll('[data-zid]')].map((x) => [x.dataset.zid, x.value])) } : {}) };
+  };
   $('#api-test').addEventListener('click', async (e) => {
-    const b = e.currentTarget; b.disabled = true; $('#api-test-out').innerHTML = ''; msg('api-msg', 'در حال آزمایش…', 'ok');
+    const b = e.currentTarget; b.disabled = true;  msg('api-msg', 'در حال آزمایش…', 'ok');
     try {
       const r = await api('/admin/price-api/test', { body: apiBody() });
-      if (r.zaryar) { renderZMap(r); msg('api-msg', `ورود به زریار موفق بود و ${fmt(r.zaryar.length)} قلم دریافت شد. جدول بالا را بررسی کنید و بعد «ذخیره API» را بزنید.`, 'ok'); return; }
-      msg('api-msg', `API پاسخ داد (${fmt(r.ms)} میلی‌ثانیه) و ${fmt(r.items.length)} قلم شناخته شد. هنوز چیزی ذخیره نشده است.`, 'ok');
-      $('#api-test-out').innerHTML = `<div class="table-wrap"><table class="dtable"><thead><tr><th>قلم</th><th>خرید (تومان)</th><th>فروش (تومان)</th></tr></thead><tbody>${priceRows(r.items)}</tbody></table></div>${r.missing.length ? `<p class="help">در پاسخ نبود: ${esc(r.missing.join('، '))}</p>` : ''}`;
+      renderZMap(r); msg('api-msg', `ورود به زریار موفق بود و ${fmt(r.zaryar.length)} قلم دریافت شد. جدول بالا را بررسی کنید و بعد «ذخیره» را بزنید.`, 'ok');
     } catch (err) { msg('api-msg', err.message); } finally { b.disabled = false; }
   });
   $('#api-form').addEventListener('submit', async (e) => {
-    e.preventDefault(); $('#api-test-out').innerHTML = '';
+    e.preventDefault(); 
     try { const r = await api('/admin/price-api', { body: apiBody() }); renderApi(r); msg('api-msg', r.status.source === 'none' ? 'ذخیره شد، ولی الان قیمتی دریافت نمی‌شود و سایت قیمت نشان نمی‌دهد.' : 'تنظیمات API ذخیره شد.', r.status.source === 'none' ? 'error' : 'ok'); load({ keepSettings: true }); } catch (err) { msg('api-msg', err.message); }
   });
 
@@ -1087,13 +1076,11 @@
   $('#settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
-    const manualPrices = {};
-    for (const it of data.items) manualPrices[it.key] = { buy: toEn(f[`m.${it.key}.buy`].value), sell: toEn(f[`m.${it.key}.sell`].value) };
     try {
       await api('/admin/settings', { body: {
         margins: { licensed: { buy: toEn(f['licensed.buy'].value), sell: toEn(f['licensed.sell'].value) }, retail: { buy: toEn(f['retail.buy'].value), sell: toEn(f['retail.sell'].value) } },
         retailOrderCap: toEn(f.retailOrderCap.value), notice: f.notice.value, branches: f.branches.value, telegram: f.telegram.value,
-        tradingOpen: f.tradingOpen.checked, useManualOnly: f.useManualOnly.checked, manualPrices,
+        tradingOpen: f.tradingOpen.checked,
       } });
       msg('settings-msg', 'تنظیمات ذخیره شد.', 'ok');
       load();
