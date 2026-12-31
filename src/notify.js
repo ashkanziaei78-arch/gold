@@ -278,4 +278,12 @@ async function toUser(user, event, settings, smsCfg, { link = '', reason = '' } 
   }
 }
 
-module.exports = { adminAlert, ADMIN_EVENTS, quietCfg, allowedNow, nextAllowed, flushQueue, toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };
+/** پیامک آزمایشی یک ردیف با داده نمونه، حتی اگر آن ردیف خاموش باشد؛ خطای sms.ir را پرتاب می‌کند */
+async function sendSample(key, mobile, settings, smsCfg, link) {
+  const row = smsTexts(settings)[key];
+  const v = { name: 'مشتری آزمایشی', mobile: '09120000000', order: 'TEST', amount: fa(0), items: 'کالای آزمایشی × ۱', shop: 'فروشگاه آزمایشی', detail: 'پیام آزمایشی', reason: 'آزمایشی', tracking: '\nکد رهگیری: 0000', time: '—', link, brand: config.brandFa };
+  const P = { order: { NAME: v.name, ORDER: v.order, AMOUNT: v.amount, LINK: link, TRACKING: '0000' }, account: { NAME: v.name, SHOP: v.shop, REASON: v.reason, LINK: link }, admin: { ORDER: v.order, NAME: v.name, AMOUNT: v.amount, MOBILE: v.mobile, DETAIL: v.detail } };
+  await smsir.send({ ...smsCfg, customerTemplateId: row.templateId || (key === 'admin_new_order' ? smsCfg.adminTemplateId : '') }, 'customer', mobile, { params: P[row.group], text: fill(row.text, v) });
+}
+
+module.exports = { sendSample, adminAlert, ADMIN_EVENTS, quietCfg, allowedNow, nextAllowed, flushQueue, toUser, ACCOUNT_EVENTS, ALL_KEYS, channels, toAdmin, toCustomer, flowOf, smsTexts, fill, STAGES, STAGE_TITLE, DEFAULT_TEXTS, orderText, adminMobiles, shortId };

@@ -126,6 +126,26 @@ test('admin SMS: several numbers, ready texts per event, switchable', async () =
   sms.length = 0; await notify.adminAlert('admin_paid', vars, ...(await conf())); assert.equal(sms.length, 0);
 });
 
+test('SMS templates: values fit the 25-character limit and every row can be tested', async () => {
+  const smsir = require('../src/smsir'); const notify = require('../src/notify');
+  assert.equal(smsir.paramValue('https://maleksabettala.ir/account'), 'maleksabettala.ir/account');
+  assert.equal(smsir.paramValue('https://maleksabettala.ir/account/orders'), 'maleksabettala.ir');
+  assert.equal(smsir.paramValue(''), '-'); assert.equal(smsir.paramValue('ا'.repeat(60)).length, 25);
+  const smsTexts = Object.fromEntries(notify.ALL_KEYS.map((k, i) => [k, { on: notify.smsTexts({})[k].on, text: '', templateId: String(1000 + i) }]));
+  await call('owner', '/admin/settings', { smsTexts });
+  await call('owner', '/admin/integrations', { smsir: { otpTemplateId: '999' } });
+  assert.equal((await call('owner', '/admin/integrations/sms-test', { key: 'paid' })).status, 400);
+  for (const key of ['', 'paid', 'partner_rejected', 'admin_new_order']) {
+    sms.length = 0;
+    const r = await call('owner', '/admin/integrations/sms-test', { mobile: '09120000099', key });
+    assert.equal(r.json.sent, 'ok', key + JSON.stringify(r.json));
+    const b = sms[0]; assert.equal(b.templateId, key ? 1000 + notify.ALL_KEYS.indexOf(key) : 999);
+    assert.ok(b.parameters.every((x) => x.value.length >= 1 && x.value.length <= 25), key);
+  }
+  await call('owner', '/admin/settings', { smsTexts: Object.fromEntries(notify.ALL_KEYS.map((k) => [k, { on: true, text: '', templateId: '' }])) });
+  await call('owner', '/admin/integrations', { smsir: { otpTemplateId: '' } });
+});
+
 test('price outage alerts admins once, then once when it is back', async () => {
   const st = require('../src/store').get();
   await call('owner', '/admin/price-api', { grace: 0 });

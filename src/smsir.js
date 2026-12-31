@@ -58,6 +58,17 @@ async function call(c, path, body) {
   return j.data;
 }
 
+/**
+ * مقدار متغیر قالب: sms.ir برای هر متغیر سقف ۲۵ نویسه دارد و مقدار خالی یا بلندتر کل پیامک را رد می‌کند.
+ * نشانی سایت بدون https و در صورت بلند بودن فقط دامنه فرستاده می‌شود تا لینک نصفه نرود.
+ */
+const PARAM_MAX = 25;
+function paramValue(value) {
+  let v = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (/^https?:\/\//.test(v)) { v = v.replace(/^https?:\/\//, ''); if (v.length > PARAM_MAX) v = v.split('/')[0]; if (v.length > PARAM_MAX) v = '-'; }
+  return v.length > PARAM_MAX ? v.slice(0, PARAM_MAX - 1).trimEnd() + '…' : v || '-';
+}
+
 /** آیا برای این نوع پیام راه ارسال داریم؟ kind: otp | admin | customer */
 function canSend(c, kind) {
   if (!c.apiKey) return false;
@@ -73,7 +84,7 @@ async function send(c, kind, mobile, { params = {}, text = '' }) {
   if (templateId) {
     return call(c, '/send/verify', {
       mobile, templateId: Number(templateId),
-      parameters: Object.entries(params).map(([name, value]) => ({ name, value: String(value) })),
+      parameters: Object.entries(params).map(([name, value]) => ({ name, value: paramValue(value) })),
     });
   }
   if (c.lineNumber && text) {
@@ -85,4 +96,4 @@ async function send(c, kind, mobile, { params = {}, text = '' }) {
 /** اعتبار باقی‌مانده حساب (برای آزمایش اتصال) */
 const credit = (c) => call(c, '/credit');
 
-module.exports = { settings, publicView, save, send, canSend, credit };
+module.exports = { settings, publicView, save, send, canSend, credit, paramValue };

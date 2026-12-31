@@ -1378,17 +1378,22 @@ router.post('/admin/integrations', a(async (req, res) => {
   } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
   res.json(await integrationsFor(req.admin));
 }));
-router.post('/admin/integrations/sms-test', rateLimiter({ windowMs: 60_000, max: 5 }), a(async (req, res) => {
+// key: آزمایش یک ردیف از متن‌ها با داده نمونه. بدون key: کد ورود (اگر قالبش ثبت شده) یا متن ساده از خط
+router.post('/admin/integrations/sms-test', rateLimiter({ windowMs: 60_000, max: 20 }), a(async (req, res) => {
   const c = await smsir.settings(st());
   if (!c.apiKey) return res.status(400).json({ error: 'اول کلید API پنل sms.ir را ذخیره کنید.' });
   let credit;
   try { credit = await smsir.credit(c); } catch (e) { return res.status(502).json({ error: 'اتصال به sms.ir برقرار نشد: ' + e.message }); }
   const mobile = req.body.mobile ? normalizeMobile(req.body.mobile) : '';
   if (req.body.mobile && !mobile) return res.status(400).json({ error: 'شماره موبایل آزمایشی معتبر نیست.' });
+  const key = notify.ALL_KEYS.includes(req.body.key) ? req.body.key : '';
+  if (key && !mobile) return res.status(400).json({ error: 'اول «شماره برای پیامک آزمایشی» را در بخش پنل پیامک بنویسید.' });
   let sent = null;
   if (mobile) {
     try {
-      await smsir.send(c, 'admin', mobile, { params: { ORDER: 'TEST', NAME: 'آزمایش', AMOUNT: '۰' }, text: `${config.brandFa}\nپیامک آزمایشی — اتصال sms.ir برقرار است.` });
+      if (key) await notify.sendSample(key, mobile, await st().settings(), c, orderLink(req));
+      else if (c.otpTemplateId) await smsir.send(c, 'otp', mobile, { params: { CODE: '12345' } });
+      else await smsir.send(c, 'admin', mobile, { params: { ORDER: 'TEST', NAME: 'آزمایش', AMOUNT: '۰' }, text: `${config.brandFa}\nپیامک آزمایشی — اتصال sms.ir برقرار است.` });
       sent = 'ok';
     } catch (e) { sent = e.message; }
   }

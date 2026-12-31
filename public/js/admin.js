@@ -1103,14 +1103,20 @@
         ${g === 'admin' ? '' : `<label class="check any-time"><input type="checkbox" name="anyTime" ${v.anyTime ? 'checked' : ''}> فوری، حتی بیرون از ساعات مجاز</label>`}
         <textarea name="text" rows="5" maxlength="600" aria-label="متن پیامک ${esc(v.title)}">${esc(v.text)}</textarea>
         <div class="sms-text-foot"><label>شناسه قالب sms.ir (اختیاری) <input name="templateId" class="ltr num" inputmode="numeric" value="${esc(v.templateId || '')}"></label>
-        <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button>${g === 'admin' ? `<button type="button" class="btn btn-ink-outline btn-xs" data-test-text="${esc(k)}">آزمایش</button>` : ''}</div>
+        <button type="button" class="btn btn-ink-outline btn-xs" data-reset-text="${esc(k)}">متن پیش‌فرض</button><button type="button" class="btn btn-ink-outline btn-xs" data-test-text="${esc(k)}">آزمایش</button></div>
       </fieldset>`).join('');
     }).join('');
   }
+  const smsGroup = (k) => ((data.smsTexts || {})[k] || {}).group;
   $('#texts-list').addEventListener('click', async (e) => {
     const t = e.target.closest('[data-test-text]');
     if (t) {
       t.disabled = true;
+      const mobile = toEn($('#smsir-form').testMobile.value).trim();
+      if (mobile || smsGroup(t.dataset.testText) !== 'admin') {
+        try { const r = await api('/admin/integrations/sms-test', { body: { mobile, key: t.dataset.testText } }); toast(r.sent === 'ok' ? `پیامک آزمایشی به ${mobile} ارسال شد.` : 'ارسال ناموفق: ' + r.sent); } catch (err) { toast(err.message); } finally { t.disabled = false; }
+        return;
+      }
       try { const { result } = await api('/admin/notify/test', { body: { event: t.dataset.testText } }); toast(result.sms === 'ok' || result.telegram === 'ok' ? 'متن ذخیره‌شده برای مدیرها ارسال شد.' : result.sms === 'error' ? 'ارسال پیامک ناموفق بود.' : 'برای این پیامک، شماره خط یا شناسه قالب ثبت نشده است.'); } catch (err) { toast(err.message); } finally { t.disabled = false; }
       return;
     }
